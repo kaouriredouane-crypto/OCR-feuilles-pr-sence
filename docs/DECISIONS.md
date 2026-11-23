@@ -177,3 +177,58 @@ qu'après validation de l'utilisateur.
 - NOTE / VALIDATION étant vide, la migration reprend surtout les **valeurs** : pour chaque enseignant, les cellules
   qui diffèrent du résultat OCR recalculé (reprise du cache, Q5) sont proposées comme **corrections manuelles à
   confirmer** (jamais appliquées sans validation), et les éventuelles notes deviennent des validations.
+
+---
+
+## Phase 1 — 23/11/2026
+
+### D-033 — Copie chiffrée de TOUS les fichiers du ZIP (pas seulement des fichiers rattachés)
+- **Raison** : un fichier non attribué doit pouvoir être rattaché à la main plus tard, même si le ZIP a été déplacé.
+  Volume quasi identique (presque tous les fichiers sont rattachés). Déduplication par empreinte SHA-256.
+  Complète D-016.
+
+### D-034 — Interface en JavaScript standard (modules natifs), sans Alpine.js (remplace D-004)
+- **Raison** : la version « CSP » d'Alpine limite fortement les expressions ; un petit utilitaire maison (`h()`,
+  ≈ 150 lignes dans `web/js/core.js`) suffit, sans dépendance ni `unsafe-eval`, et marche dans tous les navigateurs.
+- **Écarté** : Alpine standard (exige `unsafe-eval`), HTMX.
+
+### D-035 — Icônes de statut en caractères Unicode (✓ ⚠ ✗ ✎) plutôt que Lucide
+- **Raison** : aucune dépendance, rendu identique partout ; l'information n'est jamais portée par la couleur seule.
+
+### D-036 — Tabulator 6.7.1 (MIT) copié dans `web/vendor/tabulator/` avec sa licence (applique D-005)
+
+### D-037 — Le programme n'écrit rien dans son dossier : code Python précompilé
+- Constaté sous Wine : Python écrivait des `__pycache__` dans le dossier de l'application. Le paquet contient
+  désormais le code précompilé (`.pyc` en mode « unchecked-hash », jamais revalidé) et le programme interdit toute
+  écriture de bytecode (`sys.dont_write_bytecode`, `PYTHONDONTWRITEBYTECODE=1`). Effet secondaire : démarrage
+  22 s → 5 s sous Wine. Vérifié : aucun fichier modifié dans le dossier après un parcours complet.
+
+### D-038 — Modèle de l'export construit par programme, référentiel inchangé
+- La disposition réelle (Département d'attache en C, avant Grade, D-031) est obtenue en insérant la colonne dans
+  une copie de `referentiels/Template_OCR.xlsx` au moment de l'export. Le référentiel n'a pas été remplacé (pas
+  d'accord explicite reçu) ; NOTE / VALIDATION, CONTRÔLE GRADE, RIB, SCORE RIB, BANQUE sont ajoutées par `excel_io`
+  exactement comme en v1.8. Test : les 26 titres sont identiques à ceux du fichier de travail réel.
+
+### D-039 — Télémétrie FastAPI désactivée explicitement (complète D-010)
+- FastAPI 0.165 contient un module de télémétrie OpenTelemetry (inactif sans SDK). Il est en plus désactivé
+  (`telemetry={tracing, metrics, logs: False}`) ; test « aucun appel réseau sortant ».
+
+### D-040 — Pas d'icône dans la zone de notification ; bouton « Quitter l'application »
+- Une icône de zone de notification exige une bibliothèque Go avec cgo ou des appels Win32 complexes. Le bouton
+  « Quitter l'application » (en haut à droite) arrête proprement le serveur ; un nouveau double-clic relance.
+
+### D-041 — Doublons probables : décision enregistrée, fusion des fiches en phase 2
+- « Même personne » / « Personnes différentes » est enregistré et historisé ; la fusion effective (reprise des pièces,
+  résultats, corrections) sera faite en phase 2 avec la fiche enseignant.
+
+### D-042 — Grille calculée à la demande (pas encore de table matérialisée `teacher_grid`)
+- Suffisant pour le volume actuel ; la table matérialisée prévue (ARCHITECTURE § 3.6) sera ajoutée si le test de
+  charge 4 000 enseignants (phase 4) dépasse 2 s.
+
+### D-043 — Rattachement : présélection indexée + décision par `engine.match_files`
+- Pour 8 000 fichiers × 4 000 enseignants, appeler `match_files` sur tout serait trop lent. Un index des mots des
+  noms de fichiers présélectionne les candidats avec exactement le même critère que le moteur (mot identique ou
+  similarité ≥ 88 % pour 5 lettres et plus), puis `match_files` décide. Test : résultats identiques au moteur.
+
+### D-044 — Processus de lecture en mode « spawn » partout
+- Même comportement sous Linux (tests) que sous Windows ; évite les blocages de `fork` avec des fils actifs.

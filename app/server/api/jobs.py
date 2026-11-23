@@ -70,3 +70,28 @@ async def events(request: Request):
                 yield ": ping\n\n"
             await asyncio.sleep(1.5)
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+
+# ---- reprise de l'ancien cache v1.x (D-018)
+@router.get("/legacy-cache")
+def legacy_status():
+    from ..services import legacy
+    return legacy.status()
+
+
+@router.post("/legacy-cache/import")
+def legacy_import():
+    from ..services import legacy
+    st = get_state()
+    r = legacy.import_all(st)
+    audit(st.db, "reprise de l'ancien cache v1.x", None, None, r)
+    return r | legacy.status()
+
+
+@router.post("/legacy-cache/delete")
+def legacy_delete():
+    from ..services import legacy
+    st = get_state()
+    r = legacy.delete()
+    audit(st.db, "ancien cache v1.x supprimé", None, None, r)
+    return r

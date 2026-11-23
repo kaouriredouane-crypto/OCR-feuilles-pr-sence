@@ -1,5 +1,5 @@
 // Onglet Traitement OCR : proposition, file d'attente, progression en direct, pause / reprise / annulation, erreurs.
-import { api, h, clear, toast, showError, confirmBox, duration, dateTimeFR, fill, put } from "../core.js";
+import { api, h, clear, toast, showError, confirmBox, duration, dateTimeFR, fill, put, sizeFR } from "../core.js";
 
 let es, panel, propCard;
 
@@ -8,7 +8,9 @@ export function leave() { if (es) { es.close(); es = null; } }
 export async function render(main) {
   propCard = h("div.card");
   panel = h("div.card");
-  put(main, h("h1", "Traitement OCR"), propCard, panel);
+  const legacyCard = h("div.card.hidden");
+  put(main, h("h1", "Traitement OCR"), legacyCard, propCard, panel);
+  renderLegacy(legacyCard);
   await renderProposal();
   renderJob(await api("/jobs/current"));
   es = new EventSource("/api/events");
@@ -72,4 +74,31 @@ async function showErrors(id) {
   modal("Journal des erreurs", h("div.scroll", h("table.simple", h("tbody", rows.map((r) =>
     h("tr", h("td", `${r.nom} ${r.prenom}`), h("td", r.error))))),
   h("p.small.muted", "Un fichier illisible (mot de passe, fichier abîmé) est signalé dans les observations du dossier ; les autres pièces sont analysées.")));
+}
+
+// ---- reprise des lectures de la v1.8 (aucune relecture OCR)
+async function renderLegacy(card) {
+  let st;
+  try { st = await api("/legacy-cache"); } catch { return; }
+  if (!st.present) { card.classList.add("hidden"); return; }
+  card.classList.remove("hidden");
+  const all = st.already >= st.count;
+  fill(card, h("h2", "Lectures de l'ancienne version (v1.8)"),
+    h("p", `L'ancienne version a laissé ${st.count} lecture(s) de pièces (${sizeFR(st.size)}) `, h("b", "non chiffrées"),
+      " sur ce PC. Les reprendre évite de relire ces fichiers : le premier traitement sera beaucoup plus rapide."),
+    all ? h("div.notice", `Les ${st.count} lectures ont été reprises et chiffrées.`) :
+      h("p", `Déjà reprises : ${st.already} / ${st.count}.`),
+    h("div.row",
+      all ? null : h("button.primary", { onclick: async (e) => {
+        e.target.disabled = true; e.target.textContent = "Reprise en cours…";
+        try { const r = await api("/legacy-cache/import", { method: "POST" }); toast(`${r.imported} lecture(s) reprise(s).`, "ok"); }
+        catch (err) { showError(err); }
+        renderLegacy(card); renderProposal();
+      } }, "Reprendre les lectures"),
+      all ? h("button.danger", { onclick: async () => {
+        if (!await confirmBox("Supprimer l'ancien dossier", "Les anciennes lectures non chiffrées vont être supprimées " +
+          `(${st.path}). Elles sont déjà reprises et chiffrées dans l'application.`, "Supprimer", true)) return;
+        try { await api("/legacy-cache/delete", { method: "POST" }); toast("Ancien dossier supprimé.", "ok"); renderLegacy(card); }
+        catch (err) { showError(err); }
+      } }, "Supprimer l'ancien dossier non chiffré") : null));
 }

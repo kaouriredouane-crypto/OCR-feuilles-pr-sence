@@ -1,6 +1,6 @@
 # Architecture — Application locale « Contrôle des dossiers vacataires »
 
-Version : phase 0 (cadrage), 23/11/2026 — **à valider avant tout code applicatif**.
+Version : phase 0 validée le 23/11/2026 ; mise à jour phase 1 (décisions D-033 à D-044).
 Les points marqués **[À VALIDER]** renvoient à `docs/QUESTIONS_OUVERTES.md`.
 
 ---
@@ -388,11 +388,11 @@ aucune API propre à un navigateur ; le lanceur ouvre le navigateur par défaut.
 
 | Besoin | Choix | Licence | Taille | Raison / alternatives écartées |
 |---|---|---|---|---|
-| Interactivité | **Alpine.js 3 — version CSP** (`@alpinejs/csp`) | MIT | ≈ 45 Ko | Déclaratif, sans compilation. Version CSP car la version standard exige `unsafe-eval`. Écartés : HTMX (rendu côté serveur → gabarits Jinja2 en plus, API JSON moins réutilisable pour le partage et les tests), Vue/React (trop lourds sans compilation). |
-| Grille de données | **Tabulator 6** | MIT | ≈ 400 Ko | Défilement virtuel (4 000 lignes fluides), tri/filtres, choix et ordre des colonnes, sélection multiple, aucune dépendance. Écartés : AG Grid Community (> 1 Mo), Grid.js (pas de défilement virtuel). |
+| Interactivité | ~~Alpine.js~~ → **JavaScript standard** (D-034) | — | 0 | Déclaratif, sans compilation. Version CSP car la version standard exige `unsafe-eval`. Écartés : HTMX (rendu côté serveur → gabarits Jinja2 en plus, API JSON moins réutilisable pour le partage et les tests), Vue/React (trop lourds sans compilation). |
+| Grille de données | **Tabulator 6.7.1** | MIT | ≈ 450 Ko | Défilement virtuel (4 000 lignes fluides), tri/filtres, choix et ordre des colonnes, sélection multiple, aucune dépendance. Écartés : AG Grid Community (> 1 Mo), Grid.js (pas de défilement virtuel). |
 | Graphiques | **Chart.js 4** | MIT | ≈ 200 Ko | Suffisant (barres, secteurs, courbes), export PNG pour le PDF. Écarté : ECharts (≈ 1 Mo). |
 | Visionneuse PDF | **aucune** : rendu PNG côté serveur (PyMuPDF) | — | 0 | Mêmes coordonnées que le moteur (rendu à DPI connu), fonctionne pareil pour PDF, images, DOCX ; évite PDF.js (≈ 3 Mo + *worker*). |
-| Icônes | **Lucide** (SVG, sous-ensemble) | ISC | ≈ 20 Ko | Icônes en plus des couleurs (accessibilité). |
+| Icônes | ~~Lucide~~ → **caractères Unicode** ✓ ⚠ ✗ (D-035) | — | 0 | Icônes en plus des couleurs (accessibilité). |
 
 Export PDF (listes, tableau de bord) : côté serveur avec PyMuPDF (`fitz.Story`, HTML → PDF), graphiques envoyés
 en PNG par le navigateur. Aucune dépendance Python supplémentaire. Excel : openpyxl ; CSV : module standard

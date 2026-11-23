@@ -2,9 +2,8 @@
 import os
 
 from fastapi import APIRouter
-from pydantic import BaseModel
-
 from ocr_dossiers import config as C
+from pydantic import BaseModel
 
 from .. import paths
 from ..crypto import MIN_PASSWORD

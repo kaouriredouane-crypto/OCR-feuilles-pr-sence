@@ -43,7 +43,10 @@ def err(status, msg, code=None):
 
 
 def create_app():
-    app = FastAPI(title="Contrôle des dossiers vacataires", docs_url=None, redoc_url=None, openapi_url=None)
+    # télémétrie OpenTelemetry intégrée à FastAPI : entièrement désactivée (aucune donnée ne sort, D-010)
+    app = FastAPI(title="Contrôle des dossiers vacataires", docs_url=None, redoc_url=None, openapi_url=None,
+                  telemetry={"tracing": False, "metrics": False, "logs": False, "operation_spans": False,
+                             "auto_configure": False})
 
     @app.middleware("http")
     async def security(request: Request, call_next):

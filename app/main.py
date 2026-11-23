@@ -3,9 +3,12 @@
   main.py [--serve] [--port N] [--open]   serveur local (défaut) — lancé par ControleDossiers.exe
   main.py fichier.xlsx source.zip         ancien mode ligne de commande du moteur v1.x (conservé)
 """
-import multiprocessing
-import os
 import sys
+
+sys.dont_write_bytecode = True        # aucune écriture dans le dossier de l'application (code précompilé)
+
+import multiprocessing  # noqa: E402
+import os  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

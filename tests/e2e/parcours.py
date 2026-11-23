@@ -40,7 +40,7 @@ def fixtures(work):
     return si, z
 
 
-def main(url, work, zip_for_server=None):
+def main(url, work, zip_for_server=None, legacy=False):
     from playwright.sync_api import expect, sync_playwright
     os.makedirs(os.path.join(work, "captures"), exist_ok=True)
     si, z = fixtures(work)
@@ -74,6 +74,17 @@ def main(url, work, zip_for_server=None):
         shot(page, "02_code_de_secours")
         page.click("text=J'ai noté mon code")
 
+        if legacy:                         # reprise de l'ancien cache v1.8 (D-018), avant tout traitement
+            page.click("a[data-tab=traitement]")
+            expect(page.locator("h2", has_text="Lectures de l'ancienne version")).to_be_visible()
+            shot(page, "02b_ancien_cache_trouve")
+            page.click("text=Reprendre les lectures")
+            expect(page.locator(".notice", has_text="ont été reprises et chiffrées")).to_be_visible(timeout=60_000)
+            page.click("text=Supprimer l'ancien dossier non chiffré")
+            page.locator(".modal button", has_text="Supprimer").click()
+            expect(page.locator("h2", has_text="Lectures de l'ancienne version")).to_be_hidden()
+            page.click("a[data-tab=imports]")
+
         # 2. import SI
         expect(page.locator("h1", has_text="Imports")).to_be_visible()
         page.set_input_files("#si-file", si)
@@ -99,6 +110,8 @@ def main(url, work, zip_for_server=None):
         time.sleep(2)
         shot(page, "06_traitement_en_cours")
         expect(page.locator("h2", has_text="terminé")).to_be_visible(timeout=600_000)
+        if legacy:
+            expect(page.locator("p", has_text="Fichiers à lire : 0 / 0")).to_be_visible()
         shot(page, "07_traitement_termine")
 
         # 5. enseignants
@@ -143,4 +156,4 @@ def main(url, work, zip_for_server=None):
 if __name__ == "__main__":
     a = sys.argv[1:]
     zs = a[a.index("--chemin-zip-vu-par-le-serveur") + 1] if "--chemin-zip-vu-par-le-serveur" in a else None
-    main(a[0], a[1], zs)
+    main(a[0], a[1], zs, legacy="--reprise-v1" in a)

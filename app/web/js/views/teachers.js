@@ -117,7 +117,8 @@ async function openDetail(id) {
   const t = d.teacher;
   const kv = (obj, labels, status) => h("dl.kv", Object.entries(obj).flatMap(([k, v]) => {
     const st = status ? status[k] : null;
-    return [h("dt", labels ? (labels[k] || k) : k), h("dd" + (st ? ".st-" + st : ""), st && STATUS_ICON[st] ? STATUS_ICON[st] + " " : "", v === "" || v === null ? "—" : String(v))];
+    return [h("dt", labels ? (labels[k] || k) : k), h("dd" + (st ? ".st-" + st : ""), st && STATUS_ICON[st] ? STATUS_ICON[st] + " " : "",
+      v === "" || v === null ? "—" : String(v) + (["score", "rib_score"].includes(k) ? " %" : ""))];
   }));
   const close = () => drawer.remove();
   const drawer = h("aside.drawer", { role: "dialog", "aria-label": `Détail ${t.nom} ${t.prenom}` },
