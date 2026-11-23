@@ -159,3 +159,21 @@ qu'après validation de l'utilisateur.
 - **Tests** : bout en bout sur Chromium (moteur de Chrome et Edge) à chaque livraison ; Firefox testé si un
   binaire hors ligne peut être obtenu dans l'environnement de développement, sinon liste de vérification manuelle
   fournie. Point à vérifier en phase 3 : déchiffrement de l'instantané protégé ouvert en `file://` sous Firefox.
+
+### D-031 — Disposition réelle du fichier de travail v1.8 et export « Format modèle OCR » (23/11/2026)
+- Constaté sur la structure du fichier de travail de l'utilisateur (aucune donnée reprise) : 26 colonnes, ordre
+  Nom, Prenom, **Departement d'attache (C)**, Grade (D), … OBSERVATIONS, Score, NOTE / VALIDATION,
+  CONTRÔLE GRADE (C), RIB, SCORE RIB, BANQUE ; ≈ 1 200 enseignants, ≈ 8 200 fichiers par traitement ;
+  NOTE / VALIDATION vide à ce jour.
+- **Correction de D-023** : la colonne « Département d'attache » est placée **avant** « Grade » (disposition réelle),
+  et non après.
+- **Colonnes SI supplémentaires à volonté** (demande de l'utilisateur) : l'écran d'export « Format modèle OCR »
+  propose de cocher n'importe quelle autre colonne importée du SI ; elles sont ajoutées **à droite** des colonnes
+  du modèle, titrées « SI – <titre d'origine> ». Le préfixe évite qu'`excel_io.resolve_columns` (colonnes
+  retrouvées par titre) ne confonde par exemple « RIB » du SI avec la colonne RIB contrôlée. Choix mémorisé.
+  Test dédié en phase 1 (toutes les colonnes SI cochées → colonnes du modèle inchangées).
+
+### D-032 — Migration v1.x (phase 2) adaptée au fichier réel
+- NOTE / VALIDATION étant vide, la migration reprend surtout les **valeurs** : pour chaque enseignant, les cellules
+  qui diffèrent du résultat OCR recalculé (reprise du cache, Q5) sont proposées comme **corrections manuelles à
+  confirmer** (jamais appliquées sans validation), et les éventuelles notes deviennent des validations.

@@ -362,9 +362,9 @@ Toutes les 30 min si un compteur de modifications a bougé : API de sauvegarde S
 sauvegarde complète » / « Restaurer » (avec confirmation et sauvegarde préalable de l'état courant).
 
 ### 6.7 Export « Format modèle OCR »
-Copie de `Template_OCR.xlsx` dans `tmp\` → lignes A/B/C (nom, prénom, grade SI) + « Département d'attache » →
+Copie du modèle dans `tmp\` → Nom, Prénom, Département d'attache (C), Grade SI (D) [disposition réelle, D-031] →
 `excel_io.write_results` avec les **valeurs affichées** (corrections incluses) → colonne NOTE / VALIDATION
-remplie depuis `validation` → téléchargement. Mêmes couleurs, légende et feuille « Détail fichiers » que la v1.8.
+remplie depuis `validation` → colonnes SI cochées ajoutées à droite (« SI – <titre> », D-031) → téléchargement. Mêmes couleurs, légende et feuille « Détail fichiers » que la v1.8.
 
 ---
 
