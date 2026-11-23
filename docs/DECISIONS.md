@@ -1,0 +1,75 @@
+# Journal des décisions
+
+Format : date — décision — raison — alternatives écartées. Les décisions structurantes (schéma, chiffrement, format
+de sauvegarde, suppression) sont **proposées** ici et dans `QUESTIONS_OUVERTES.md` : elles ne sont appliquées
+qu'après validation de l'utilisateur.
+
+---
+
+## Phase 0 — 23/11/2026
+
+### D-001 — Contournement Wine : lancer Wine sans la variable `TMPDIR`
+- **Constat** : dans l'environnement de développement, toute commande `wine` plantait (`free(): invalid pointer`,
+  le piège « environnement » de l'Annexe B). Analyse (gdb + désassemblage de `ntdll.so`) : le paquet Wine
+  d'Ubuntu (9.0 et 10.0 testés) appelle `free()` sur la valeur renvoyée par `getenv("TMPDIR")` quand cette
+  variable est définie — ce qui est le cas ici (`TMPDIR=/tmp`).
+- **Décision** : lancer Wine avec `env -u TMPDIR wine …`. Wine, le runtime et les 66 tests fonctionnent.
+  Annexe B mise à jour (tableau des pièges). Sans effet sur le produit livré (concerne seulement l'environnement de test).
+- **Écarté** : changer d'environnement ; tester seulement sous Linux.
+
+### D-002 — Le serveur reproduit la boucle de `engine.read_all` au lieu de l'appeler
+- **Raison** : `read_all` écrit le cache **en clair** (exigence : cache chiffré) et ne permet ni pause, ni reprise,
+  ni progression par enseignant. On réutilise `engine._cache_key`, `_needs_sig`, `_worker_init`, `_read_job`
+  à l'identique (aucune modification du moteur) ; un test garantit l'équivalence des résultats.
+- **Écarté** : modifier `read_all` pour accepter un « cache » chiffré (modification du moteur, à éviter sans besoin) ;
+  appeler `read_all` puis chiffrer après coup (le clair touche le disque).
+
+### D-003 — Pas d'ORM, SQL explicite + migrations numérotées
+- **Raison** : moins de dépendances dans le runtime Windows, requêtes lisibles et indexées, compatible SQLCipher.
+- **Écarté** : SQLAlchemy (lourd, couche d'abstraction inutile pour une base locale), Peewee.
+
+### D-004 — Interface : Alpine.js (version CSP) + API JSON
+- **Raison** : sans compilation, léger ; la version CSP évite `unsafe-eval` et permet une politique CSP stricte.
+  L'API JSON sert aussi au serveur de partage et aux tests.
+- **Écarté** : HTMX (gabarits côté serveur en plus), Vue/React (inadaptés sans outil de compilation).
+
+### D-005 — Grille : Tabulator 6
+- **Raison** : défilement virtuel (4 000 lignes), tri, filtres, choix/ordre des colonnes, sélection multiple, MIT,
+  aucune dépendance. Chargement de la liste filtrée côté navigateur (≈ 2–3 Mo JSON pour 4 000 lignes) : tri et
+  filtres instantanés ; bascule vers une pagination serveur si le test de charge le demande.
+- **Écarté** : AG Grid Community (> 1 Mo), Grid.js (pas de défilement virtuel), grille maison.
+
+### D-006 — Graphiques : Chart.js 4
+- **Raison** : couvre tous les graphiques demandés, ≈ 200 Ko, export PNG (PDF du tableau de bord).
+- **Écarté** : ECharts (≈ 1 Mo).
+
+### D-007 — Visionneuse : pages rendues en PNG par le serveur (PyMuPDF), pas de PDF.js
+- **Raison** : PyMuPDF est déjà dans le runtime ; mêmes coordonnées que le moteur ; même traitement pour PDF,
+  images et DOCX ; zones surlignées en SVG par-dessus l'image.
+- **Écarté** : PDF.js (≈ 3 Mo, *worker* JS, coordonnées à convertir).
+
+### D-008 — Export PDF avec PyMuPDF (`fitz.Story`)
+- **Raison** : aucune nouvelle dépendance Python.
+- **Écarté** : ReportLab (dépendance de plus), impression navigateur seule (rendu moins maîtrisé).
+
+### D-009 — Pillow épinglé `<14`
+- **Raison** : le moteur utilise `Image.getdata()`, annoncé supprimé dans Pillow 14 (avertissements dans les tests).
+  Pillow 13.0.0 dans le runtime. (Remplacer l'appel serait une modification du moteur : à proposer plus tard.)
+
+### D-010 — Télémétrie : `opentelemetry-api` (dépendance obligatoire de FastAPI 0.165) neutralisé
+- **Raison** : la bibliothèque API seule n'envoie rien sans SDK/exportateur (aucun installé). On fixe
+  `OTEL_SDK_DISABLED=true` et un test bloque tout socket sortant pendant les tests d'API.
+- **Écarté** : épingler une vieille version de FastAPI sans cette dépendance (failles corrigées perdues).
+
+### D-011 — Données utilisateur dans `%LOCALAPPDATA%\ControleDossiers\`, calculé par le serveur
+- **Constat** : sous Wine, la variable `LOCALAPPDATA` passée en ligne de commande est remplacée par celle de Wine.
+  Le serveur déterminera le dossier via l'API Windows (`SHGetKnownFolderPath`), avec repli sur la variable.
+- Le nouveau cache est dans `cache-v2\` (chiffré) : l'ancien `cache\` en clair de la v1.x n'est jamais réutilisé tel quel (voir Q5).
+
+### D-012 — Messages de progression en direct par SSE (Server-Sent Events)
+- **Raison** : natif dans le navigateur (`EventSource`) et dans Starlette, sans bibliothèque ; plus simple que
+  WebSocket pour un flux serveur → navigateur.
+
+### D-013 — Port local
+- Port par défaut 8741 (paramétrable) ; s'il est occupé par un autre programme, le serveur prend le suivant libre et
+  l'écrit dans `server.json`, que le lanceur lit (instance unique : `/api/health` renvoie un identifiant d'instance).
