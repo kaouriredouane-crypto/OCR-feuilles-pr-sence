@@ -79,3 +79,8 @@ qu'après validation de l'utilisateur.
   (`cryptography`). Clé de données aléatoire enveloppée par Argon2id(mot de passe) ET Argon2id(code de secours),
   sous-clés dérivées par HKDF (détail : ARCHITECTURE § 4.1).
 - Plan B si la roue SQLCipher devenait inutilisable : base SQLite en mémoire enregistrée chiffrée (option C).
+
+### D-015 — Clé de données gardée en mémoire après expiration de session (validé par l'utilisateur le 23/11/2026, Q2)
+- Après 30 min d'inactivité, l'interface se verrouille (connexion demandée) mais la clé de données reste en mémoire
+  du serveur : l'OCR, les sauvegardes et le partage LAN continuent. Elle n'est jamais écrite sur disque ;
+  « Quitter l'application » l'efface. Au démarrage, la reprise des traitements attend la première connexion.

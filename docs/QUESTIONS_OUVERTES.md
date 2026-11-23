@@ -15,7 +15,7 @@ Chaque question indique ma **recommandation**. Répondez simplement « OK pour t
 - C. Base SQLite normale tenue en mémoire, enregistrée chiffrée (AES-GCM) à intervalles : simple, mais risque de
   perdre les dernières minutes en cas de coupure, et mémoire plus élevée. Plan B seulement.
 
-### Q2 — Travail de fond après expiration de la session
+### Q2 — Travail de fond après expiration de la session — ✅ VALIDÉE le 23/11/2026 : recommandation retenue
 Après 30 min d'inactivité, l'écran se verrouille (connexion demandée). **Recommandé** : la clé de données reste en
 mémoire du serveur tant que l'application est ouverte, pour que l'OCR, les sauvegardes et le partage LAN
 continuent. Elle n'est jamais écrite sur disque ; « Quitter l'application » l'efface.
