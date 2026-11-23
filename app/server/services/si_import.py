@@ -1,0 +1,523 @@
+"""Import de l'extrait SI : lecture Excel/CSV, détection des champs, écarts entre imports, doublons, annulation.
+
+Règles (MASTER_PROMPT § 7.2 et § 8, décisions D-021, D-022, D-026) :
+- toutes les colonnes sont conservées (raw_json), y compris celles qui ne sont pas reconnues ;
+- identité : matricule › N CNIE › N passeport › nom + prénom normalisés (première clé disponible des deux côtés) ;
+- une CIN différente pour un même nom n'est jamais fusionnée : doublon probable à confirmer ;
+- les enseignants absents du nouvel extrait passent « sortis » (archivés, jamais supprimés).
+"""
+import csv
+import datetime as dt
+import hashlib
+import io
+import re
+import unicodedata
+
+from ocr_dossiers import extract as E
+
+from ..db import dumps, loads, now_iso
+
+# (champ, libellé affiché, motif sur le titre normalisé) — l'ordre compte : premier motif gagnant
+FIELDS = [
+    ("nom_ar", "Nom en arabe", r"^noms? (en )?arabe|^الاسم العائلي"),
+    ("prenom_ar", "Prénom en arabe", r"^prenoms? (en )?arabe"),
+    ("nom", "Nom", r"^noms?$|^nom de famille$"),
+    ("prenom", "Prénom", r"^prenoms?$"),
+    ("grade", "Grade", r"^grades?\b"),
+    ("origine_public", "Originaire d'un établissement public (O-N)", r"originaire|etablissement public"),
+    ("departement", "Département d'attache", r"departement"),
+    ("pole", "Pôle", r"^poles?\b"),
+    ("matricule", "Matricule", r"matricule|^identifiant\b|^id$"),
+    ("cin", "N° CIN / CNIE", r"\bcnie\b|\bcin\b|carte (nationale|d'identite)"),
+    ("passeport", "N° passeport", r"passeport"),
+    ("rib", "RIB", r"\brib\b|\biban\b"),
+    ("banque", "Banque", r"^banques?\b|nom de (la )?banque"),
+    ("email", "E-mail", r"mail"),
+    ("telephone", "Téléphone", r"\bgsm\b|telephone|^tel\b|portable"),
+    ("etab", "Établissement d'origine", r"^etablissement|organisme d.?origine"),
+    ("diplomes", "Diplômes", r"^diplomes?\b"),
+    ("specialite", "Spécialité", r"^specialites?\b"),
+    ("sexe", "Sexe", r"^sexe\b"),
+    ("date_naissance", "Date de naissance", r"naissance"),
+    ("adresse", "Adresse", r"^adresse"),
+    ("n_somme", "N° de Somme", r"\bsomme\b"),
+    ("n_cnss", "N° CNSS", r"\bcnss\b"),
+    ("statut", "Statut (Vacataire / Permanent)", r"^status?$|^statut$"),
+    ("date_recrutement", "Date de recrutement", r"recrutement"),
+    ("matieres", "Matières enseignées", r"matiere"),
+    ("handicap", "Handicap", r"handicap"),
+]
+FIELD_LABELS = {f: lab for f, lab, _ in FIELDS}
+REQUIRED = ("nom", "prenom")
+# données sensibles : masquées par défaut dans la grille, les partages et les exports partagés (D-021)
+SENSITIVE = {"cin", "rib", "passeport", "handicap", "date_naissance", "adresse", "telephone", "n_cnss"}
+
+
+class ImportErrorFR(ValueError):
+    pass
+
+
+# ----------------------------------------------------------------------- normalisation
+def norm_header(h):
+    t = unicodedata.normalize("NFD", str(h or "")).encode("ascii", "ignore").decode().lower()
+    t = t.replace("’", "'")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def canon(v):
+    """Valeur brute → texte stable (sert aux comparaisons entre imports)."""
+    if v is None:
+        return ""
+    if isinstance(v, dt.datetime):
+        return v.strftime("%d/%m/%Y") if (v.hour, v.minute, v.second) == (0, 0, 0) else v.strftime("%d/%m/%Y %H:%M")
+    if isinstance(v, dt.date):
+        return v.strftime("%d/%m/%Y")
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return re.sub(r"\s+", " ", str(v)).strip()
+
+
+def norm_id(v):
+    """CIN / passeport / matricule : majuscules, sans espaces ni ponctuation."""
+    return re.sub(r"[^A-Z0-9]", "", canon(v).upper())
+
+
+def name_key(nom, prenom):
+    """Nom + prénom normalisés : accents, casse, ordre des mots et séparateurs ignorés."""
+    return " ".join(sorted(E.ascii_tokens(f"{nom} {prenom}")))
+
+
+def is_permanent(statut):
+    return "perman" in norm_header(statut)
+
+
+# ----------------------------------------------------------------------- lecture
+def _unique(headers):
+    seen, out = {}, []
+    for i, h in enumerate(headers):
+        h = canon(h) or f"Colonne {i + 1}"
+        if h in seen:
+            seen[h] += 1
+            h = f"{h} ({seen[h]})"
+        else:
+            seen[h] = 1
+        out.append(h)
+    return out
+
+
+def _header_row(rows):
+    """Ligne des titres : la première qui contient « nom » et « prénom », sinon la première bien remplie."""
+    for i, r in enumerate(rows[:15]):
+        hs = [norm_header(c) for c in r]
+        if any(re.search(r"^noms?$", h) for h in hs) and any(re.search(r"^prenoms?$", h) for h in hs):
+            return i
+    for i, r in enumerate(rows[:15]):
+        if sum(1 for c in r if canon(c)) >= 3:
+            return i
+    return 0
+
+
+def read_table(filename, data: bytes, sheet=None):
+    """Renvoie dict(sheet, sheets, headers, rows=[[texte…]], row_numbers)."""
+    ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
+    if ext in ("xlsx", "xlsm"):
+        from openpyxl import load_workbook
+        try:
+            wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        except Exception:
+            raise ImportErrorFR("Fichier Excel illisible. Enregistrez-le au format .xlsx puis réessayez.") from None
+        names = wb.sheetnames
+        ws = wb[sheet] if sheet in names else wb.worksheets[0]
+        raw = [list(r) for r in ws.iter_rows(values_only=True)]
+        sheet_name = ws.title
+        wb.close()
+    elif ext in ("csv", "txt"):
+        names, sheet_name = [], None
+        raw = _read_csv(data)
+    elif ext == "xls":
+        raise ImportErrorFR("Format .xls (ancien Excel) non pris en charge : ouvrez le fichier dans Excel et "
+                            "enregistrez-le au format .xlsx (ou .csv).")
+    else:
+        raise ImportErrorFR("Format non reconnu : choisissez un fichier Excel (.xlsx) ou CSV (.csv).")
+    if not raw:
+        raise ImportErrorFR("Le fichier est vide.")
+    h = _header_row(raw)
+    width = max(len(r) for r in raw)
+    headers = _unique((raw[h] + [None] * width)[:width])
+    rows, numbers = [], []
+    for i, r in enumerate(raw[h + 1:], start=h + 2):
+        vals = [canon(v) for v in (list(r) + [None] * width)[:width]]
+        if any(vals):
+            rows.append(vals)
+            numbers.append(i)
+    return {"sheet": sheet_name, "sheets": names, "headers": headers, "rows": rows, "row_numbers": numbers}
+
+
+def _read_csv(data: bytes):
+    for enc in ("utf-8-sig", "cp1252"):
+        try:
+            text = data.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    first = text.splitlines()[0] if text else ""
+    delim = max([";", ",", "\t"], key=first.count)
+    return [r for r in csv.reader(io.StringIO(text), delimiter=delim)]
+
+
+# ----------------------------------------------------------------------- correspondance
+def header_signature(headers):
+    return hashlib.sha256("\n".join(sorted(norm_header(h) for h in headers)).encode()).hexdigest()
+
+
+def detect_mapping(headers, previous=None):
+    """{titre: champ}. Reprend d'abord la correspondance mémorisée pour les titres inchangés."""
+    mapping, used = {}, set()
+    for h, f in (previous or {}).items():
+        if h in headers and f and f not in used:
+            mapping[h] = f
+            used.add(f)
+    for field, _lab, pat in FIELDS:
+        if field in used:
+            continue
+        for h in headers:
+            if h not in mapping and re.search(pat, norm_header(h)):
+                mapping[h] = field
+                used.add(field)
+                break
+    return mapping
+
+
+def check_mapping(mapping):
+    fields = [f for f in mapping.values() if f]
+    missing = [FIELD_LABELS[f] for f in REQUIRED if f not in fields]
+    if missing:
+        raise ImportErrorFR("Colonnes obligatoires non associées : " + ", ".join(missing) + ".")
+    dup = {f for f in fields if fields.count(f) > 1}
+    if dup:
+        raise ImportErrorFR("Un même champ est associé à plusieurs colonnes : " +
+                            ", ".join(FIELD_LABELS.get(f, f) for f in dup) + ".")
+    unknown = [f for f in fields if f not in FIELD_LABELS]
+    if unknown:
+        raise ImportErrorFR("Champ inconnu : " + ", ".join(unknown))
+
+
+# ----------------------------------------------------------------------- brouillon
+def create_draft(db, filename, data: bytes, sheet=None):
+    tab = read_table(filename, data, sheet)
+    cur = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
+    mapping = detect_mapping(tab["headers"], loads(cur["mapping_json"]) if cur else None)
+    with db.tx() as c:
+        c.execute("INSERT INTO si_import(imported_at, filename, sha256, sheet, n_rows, state, headers_json, "
+                  "draft_json) VALUES (?,?,?,?,?, 'brouillon', ?, ?)",
+                  (now_iso(), filename, hashlib.sha256(data).hexdigest(), tab["sheet"], len(tab["rows"]),
+                   dumps(tab["headers"]), dumps({"rows": tab["rows"], "row_numbers": tab["row_numbers"],
+                                                 "mapping": mapping, "sheets": tab["sheets"]})))
+        iid = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    return iid
+
+
+def _draft(db, iid):
+    imp = db.one("SELECT * FROM si_import WHERE id=?", (iid,))
+    if not imp:
+        raise ImportErrorFR("Import introuvable.")
+    if imp["state"] != "brouillon":
+        raise ImportErrorFR("Cet import a déjà été validé ou annulé.")
+    return imp, loads(imp["headers_json"]), loads(imp["draft_json"])
+
+
+def set_mapping(db, iid, mapping):
+    imp, headers, d = _draft(db, iid)
+    mapping = {h: f for h, f in mapping.items() if h in headers and f}
+    check_mapping(mapping)
+    d["mapping"] = mapping
+    with db.tx() as c:
+        c.execute("UPDATE si_import SET draft_json=? WHERE id=?", (dumps(d), iid))
+
+
+def draft_info(db, iid):
+    imp = db.one("SELECT * FROM si_import WHERE id=?", (iid,))
+    if not imp:
+        raise ImportErrorFR("Import introuvable.")
+    headers = loads(imp["headers_json"]) or []
+    d = loads(imp["draft_json"]) or {}
+    sample = [dict(zip(headers, r, strict=False)) for r in d.get("rows", [])[:3]]
+    return {"id": iid, "state": imp["state"], "filename": imp["filename"], "sheet": imp["sheet"],
+            "sheets": d.get("sheets", []), "n_rows": imp["n_rows"], "headers": headers,
+            "mapping": d.get("mapping", {}), "sample": sample,
+            "fields": [{"field": f, "label": lab} for f, lab, _ in FIELDS], "required": list(REQUIRED)}
+
+
+# ----------------------------------------------------------------------- résolution (aperçu = validation)
+def _compare_items(mapped, raw, mapping):
+    """Éléments comparés entre deux imports : champs reconnus par leur champ, autres colonnes par leur titre."""
+    out = {}
+    for f, v in mapped.items():
+        out["f:" + f] = v
+    mapped_headers = set(mapping)
+    for h, v in raw.items():
+        if h not in mapped_headers:
+            out["c:" + h] = v
+    return out
+
+
+def _label(key):
+    return FIELD_LABELS.get(key[2:], key[2:]) if key.startswith("f:") else key[2:]
+
+
+def _resolve(db, headers, rows, row_numbers, mapping):
+    teachers = db.q("SELECT * FROM teacher")
+    by_mat, by_cin, by_pass, by_name = {}, {}, {}, {}
+    for t in teachers:
+        if t["matricule"]:
+            by_mat[t["matricule"]] = t
+        if t["cin_si"]:
+            by_cin[t["cin_si"]] = t
+        if t["passeport"]:
+            by_pass[t["passeport"]] = t
+        by_name.setdefault(t["name_key"], []).append(t)
+    prev = db.one("SELECT id FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
+    prev_rec = {}
+    if prev:
+        for r in db.q("SELECT teacher_id, raw_json, mapped_json FROM si_record WHERE import_id=?", (prev["id"],)):
+            prev_rec[r["teacher_id"]] = (loads(r["raw_json"]), loads(r["mapped_json"]))
+    prev_mapping = {}
+    if prev:
+        pm = db.one("SELECT m.mapping_json FROM si_import i JOIN field_mapping m ON m.id=i.mapping_id "
+                    "WHERE i.id=?", (prev["id"],))
+        prev_mapping = loads(pm["mapping_json"]) if pm else {}
+
+    plan = {"rows": [], "exited": [], "duplicates": [], "skipped": []}
+    seen_teacher = {}
+    new_keys = {}            # identité des nouveaux de ce même fichier
+    for vals, rn in zip(rows, row_numbers, strict=True):
+        raw = dict(zip(headers, vals, strict=True))
+        mapped = {f: raw.get(h, "") for h, f in mapping.items()}
+        nom, prenom = mapped.get("nom", ""), mapped.get("prenom", "")
+        if not (nom or prenom):
+            plan["skipped"].append({"row": rn, "reason": "nom et prénom vides"})
+            continue
+        ids = {"matricule": norm_id(mapped.get("matricule")), "cin": norm_id(mapped.get("cin")),
+               "passeport": norm_id(mapped.get("passeport")), "name_key": name_key(nom, prenom)}
+        t, kind = None, None
+        if ids["matricule"] and ids["matricule"] in by_mat:
+            t, kind = by_mat[ids["matricule"]], "matricule"
+        elif ids["cin"] and ids["cin"] in by_cin:
+            t, kind = by_cin[ids["cin"]], "cin"
+        elif ids["passeport"] and ids["passeport"] in by_pass:
+            t, kind = by_pass[ids["passeport"]], "passeport"
+        else:
+            for cand in by_name.get(ids["name_key"], []):
+                conflict = [k for k, col in (("cin", "cin_si"), ("matricule", "matricule"), ("passeport", "passeport"))
+                            if ids[k] and cand[col] and cand[col] != ids[k]]
+                if conflict:
+                    plan["duplicates"].append({"reason": "même nom, CIN différente" if "cin" in conflict
+                                               else "même nom, identifiant différent", "row": rn,
+                                               "teacher_a": cand["id"], "nom": nom, "prenom": prenom,
+                                               "details": {"ancien": cand["cin_si"] or cand["matricule"]
+                                                           or cand["passeport"], "nouveau": ids["cin"]
+                                                           or ids["matricule"] or ids["passeport"]}})
+                    continue
+                t, kind = cand, "nom"
+                break
+        if t is not None and kind in ("cin", "matricule", "passeport") and t["name_key"] != ids["name_key"]:
+            if not set(ids["name_key"].split()) & set((t["name_key"] or "").split()):
+                plan["duplicates"].append({"reason": f"même {'CIN' if kind == 'cin' else kind}, noms différents",
+                                           "row": rn, "teacher_a": t["id"], "nom": nom, "prenom": prenom,
+                                           "details": {"ancien": f"{t['nom']} {t['prenom']}",
+                                                       "nouveau": f"{nom} {prenom}"}})
+        # même identité deux fois dans le fichier
+        key = t["id"] if t else next((ids[k] and f"{k}:{ids[k]}" for k in ("matricule", "cin", "passeport")
+                                      if ids[k]), None) or f"nom:{ids['name_key']}"
+        if key in seen_teacher or (t is None and key in new_keys):
+            plan["duplicates"].append({"reason": "même identité sur deux lignes du fichier", "row": rn,
+                                       "teacher_a": t["id"] if t else None, "nom": nom, "prenom": prenom,
+                                       "details": {"première ligne": seen_teacher.get(key) or new_keys.get(key)}})
+            plan["skipped"].append({"row": rn, "reason": "identité déjà présente plus haut dans le fichier"})
+            continue
+        if t is not None:
+            seen_teacher[key] = rn
+        else:
+            new_keys[key] = rn
+        entry = {"row": rn, "raw": raw, "mapped": mapped, "ids": ids, "teacher": t, "match": kind,
+                 "nom": nom, "prenom": prenom}
+        if t is None:
+            entry["kind"] = "nouveau"
+        elif t["status"] == "sorti":
+            entry["kind"] = "réintégré"
+        else:
+            old = prev_rec.get(t["id"])
+            if old is None:
+                entry["kind"], entry["changes"] = "modifié", []
+            else:
+                a = _compare_items(old[1], old[0], prev_mapping)
+                b = _compare_items(mapped, raw, mapping)
+                ch = [(_label(k), a.get(k, ""), b.get(k, "")) for k in sorted(set(a) | set(b))
+                      if (a.get(k, "") or "") != (b.get(k, "") or "")]
+                entry["kind"], entry["changes"] = ("modifié", ch) if ch else ("inchangé", [])
+        plan["rows"].append(entry)
+    matched = {e["teacher"]["id"] for e in plan["rows"] if e["teacher"]}
+    plan["exited"] = [t for t in teachers if t["status"] == "actif" and t["id"] not in matched]
+    return plan
+
+
+def preview(db, iid):
+    imp, headers, d = _draft(db, iid)
+    check_mapping(d["mapping"])
+    plan = _resolve(db, headers, d["rows"], d["row_numbers"], d["mapping"])
+    first = not db.one("SELECT id FROM si_import WHERE state='validé'")
+
+    def brief(e):
+        return {"row": e["row"], "nom": e["nom"], "prenom": e["prenom"],
+                "departement": e["mapped"].get("departement", ""), "changes": [
+                    {"field": f, "old": o, "new": n} for f, o, n in e.get("changes", [])]}
+    rows = plan["rows"]
+    return {
+        "first_import": first,
+        "counts": {"nouveaux": sum(e["kind"] == "nouveau" for e in rows),
+                   "réintégrés": sum(e["kind"] == "réintégré" for e in rows),
+                   "modifiés": sum(e["kind"] == "modifié" for e in rows),
+                   "inchangés": sum(e["kind"] == "inchangé" for e in rows),
+                   "sortis": len(plan["exited"]), "doublons": len(plan["duplicates"]),
+                   "ignorées": len(plan["skipped"])},
+        "nouveaux": [brief(e) for e in rows if e["kind"] in ("nouveau", "réintégré")][:500],
+        "modifiés": [brief(e) for e in rows if e["kind"] == "modifié"][:500],
+        "sortis": [{"id": t["id"], "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"]}
+                   for t in plan["exited"]][:500],
+        "doublons": plan["duplicates"][:500],
+        "ignorées": plan["skipped"][:500],
+    }
+
+
+def _teacher_fields(e, import_id, pole_map):
+    m, ids = e["mapped"], e["ids"]
+    dep = m.get("departement", "")
+    pole = m.get("pole") or pole_map.get(dep, "")
+    kind = next((k for k in ("matricule", "cin", "passeport") if ids[k]), "nom")
+    return {"identity_kind": kind, "nom": e["nom"], "prenom": e["prenom"], "name_key": ids["name_key"],
+            "departement": dep, "pole": pole, "statut_si": m.get("statut", ""), "grade_si": m.get("grade", ""),
+            "status": "actif", "last_seen_import_id": import_id, "exited_import_id": None,
+            "cin_si": ids["cin"] or None, "passeport": ids["passeport"] or None,
+            "matricule": ids["matricule"] or None}
+
+
+def commit(db, iid):
+    imp, headers, d = _draft(db, iid)
+    mapping = d["mapping"]
+    check_mapping(mapping)
+    plan = _resolve(db, headers, d["rows"], d["row_numbers"], mapping)
+    pole_map = db.get_setting("pole_map", {}) or {}
+    ts = now_iso()
+    undo = {"updated": [], "created": []}
+    with db.tx() as c:
+        # correspondance versionnée
+        cur = c.execute("SELECT id, mapping_json, version FROM field_mapping WHERE is_current=1 "
+                        "ORDER BY id DESC LIMIT 1").fetchone()
+        if cur and loads(cur["mapping_json"]) == mapping:
+            mid = cur["id"]
+        else:
+            c.execute("UPDATE field_mapping SET is_current=0")
+            c.execute("INSERT INTO field_mapping(version, created_at, header_signature, mapping_json, is_current) "
+                      "VALUES (?,?,?,?,1)", ((cur["version"] + 1) if cur else 1, ts, header_signature(headers),
+                                             dumps(mapping)))
+            mid = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+        counts = {"nouveau": 0, "modifié": 0, "inchangé": 0, "réintégré": 0}
+        for e in plan["rows"]:
+            f = _teacher_fields(e, iid, pole_map)
+            t = e["teacher"]
+            if t is None:
+                cols = list(f) + ["first_import_id", "created_at", "updated_at"]
+                c.execute(f"INSERT INTO teacher({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
+                          [f[k] for k in f] + [iid, ts, ts])
+                tid = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+                undo["created"].append(tid)
+                c.execute("INSERT INTO si_change(import_id, teacher_id, kind) VALUES (?,?, 'nouveau')", (iid, tid))
+            else:
+                tid = t["id"]
+                undo["updated"].append(dict(t))
+                for k in ("cin_si", "passeport", "matricule"):       # un identifiant n'est jamais effacé
+                    if f[k] is None:
+                        f[k] = t[k]
+                c.execute("UPDATE teacher SET " + ", ".join(f"{k}=?" for k in f) + ", updated_at=? WHERE id=?",
+                          [f[k] for k in f] + [ts, tid])
+                if e["kind"] == "réintégré":
+                    c.execute("INSERT INTO si_change(import_id, teacher_id, kind) VALUES (?,?, 'réintégré')",
+                              (iid, tid))
+                for field, old, new in e.get("changes", []):
+                    c.execute("INSERT INTO si_change(import_id, teacher_id, kind, field, old_value, new_value) "
+                              "VALUES (?,?, 'modifié', ?,?,?)", (iid, tid, field, old, new))
+            counts[e["kind"]] += 1
+            c.execute("INSERT INTO si_record(import_id, teacher_id, row_number, raw_json, mapped_json) "
+                      "VALUES (?,?,?,?,?)", (iid, tid, e["row"], dumps(e["raw"]), dumps(e["mapped"])))
+        for t in plan["exited"]:
+            undo["updated"].append(dict(t))
+            c.execute("UPDATE teacher SET status='sorti', exited_import_id=?, updated_at=? WHERE id=?",
+                      (iid, ts, t["id"]))
+            c.execute("INSERT INTO si_change(import_id, teacher_id, kind) VALUES (?,?, 'sorti')", (iid, t["id"]))
+        created = undo["created"]
+        for dup in plan["duplicates"]:
+            c.execute("INSERT INTO duplicate_candidate(import_id, teacher_a, reason, details_json) VALUES (?,?,?,?)",
+                      (iid, dup.get("teacher_a"), dup["reason"], dumps(dup)))
+        c.execute("UPDATE si_import SET state='validé', committed_at=?, mapping_id=?, n_new=?, n_modified=?, "
+                  "n_exited=?, n_unchanged=?, undo_json=?, draft_json=NULL WHERE id=?",
+                  (ts, mid, counts["nouveau"] + counts["réintégré"], counts["modifié"], len(plan["exited"]),
+                   counts["inchangé"], dumps(undo), iid))
+    # rattache aux doublons les nouvelles fiches créées (« même nom, CIN différente »)
+    if created:
+        with db.tx() as c:
+            for dup in c.execute("SELECT id, details_json FROM duplicate_candidate WHERE import_id=?", (iid,)).fetchall():
+                det = loads(dup["details_json"])
+                r = c.execute("SELECT teacher_id FROM si_record WHERE import_id=? AND row_number=?",
+                              (iid, det.get("row"))).fetchone()
+                if r:
+                    c.execute("UPDATE duplicate_candidate SET teacher_b=? WHERE id=?", (r["teacher_id"], dup["id"]))
+    return db.one("SELECT * FROM si_import WHERE id=?", (iid,))
+
+
+def cancel(db, iid):
+    """Annule le dernier import validé tant qu'aucun traitement n'a été lancé dessus."""
+    imp = db.one("SELECT * FROM si_import WHERE id=?", (iid,))
+    if not imp:
+        raise ImportErrorFR("Import introuvable.")
+    if imp["state"] == "brouillon":
+        with db.tx() as c:
+            c.execute("UPDATE si_import SET state='annulé', cancelled_at=?, draft_json=NULL WHERE id=?",
+                      (now_iso(), iid))
+        return
+    last = db.one("SELECT id FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
+    if imp["state"] != "validé" or not last or last["id"] != iid:
+        raise ImportErrorFR("Seul le dernier import validé peut être annulé.")
+    if imp["processing_started"]:
+        raise ImportErrorFR("Un traitement OCR a déjà été lancé après cet import : il ne peut plus être annulé.")
+    undo = loads(imp["undo_json"], {})
+    created = undo.get("created", [])
+    if created:
+        q = ",".join("?" * len(created))
+        if db.val(f"SELECT count(*) FROM document_link WHERE teacher_id IN ({q})", created):
+            raise ImportErrorFR("Des pièces ont déjà été rattachées aux nouveaux enseignants de cet import : "
+                                "annulation impossible.")
+    with db.tx() as c:
+        for t in undo.get("updated", []):
+            cols = [k for k in t if k != "id"]
+            c.execute("UPDATE teacher SET " + ", ".join(f"{k}=?" for k in cols) + " WHERE id=?",
+                      [t[k] for k in cols] + [t["id"]])
+        c.execute("DELETE FROM si_record WHERE import_id=?", (iid,))
+        c.execute("DELETE FROM si_change WHERE import_id=?", (iid,))
+        c.execute("DELETE FROM duplicate_candidate WHERE import_id=?", (iid,))
+        if created:
+            q = ",".join("?" * len(created))
+            c.execute(f"DELETE FROM teacher WHERE id IN ({q})", created)
+        c.execute("UPDATE si_import SET state='annulé', cancelled_at=? WHERE id=?", (now_iso(), iid))
+
+
+def history(db):
+    return db.q("SELECT id, imported_at, committed_at, cancelled_at, filename, n_rows, n_new, n_modified, "
+                "n_exited, n_unchanged, state, processing_started FROM si_import "
+                "WHERE state != 'brouillon' ORDER BY id DESC")
+
+
+def decide_duplicate(db, did, state):
+    if state not in ("même personne", "personnes différentes", "à confirmer"):
+        raise ImportErrorFR("Décision inconnue.")
+    with db.tx() as c:
+        c.execute("UPDATE duplicate_candidate SET state=?, decided_at=? WHERE id=?", (state, now_iso(), did))

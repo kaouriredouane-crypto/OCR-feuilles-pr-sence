@@ -1,0 +1,113 @@
+"""File OCR : pause, reprise, annulation, reprise automatique après coupure (sans attendre une vraie lecture)."""
+import time
+
+from .conftest import make_si_xlsx, si_row
+
+
+def _fake_runner(st, monkeypatch, delay=0.3):
+    """Lecture simulée (rapide, déterministe) à la place du pool de processus."""
+    import concurrent.futures as cf
+
+    from server.services import ocr_queue as Q
+
+    class FakePool:
+        def __init__(self):
+            self.ex = cf.ThreadPoolExecutor(2)
+
+        def submit(self, fn, name, data):
+            return self.ex.submit(lambda: (time.sleep(delay), [{"text": "texte fictif " * 5, "method": "texte",
+                                                               "conf": 100, "page": 1, "zones": {}}])[1])
+
+        def shutdown(self, **kw):
+            self.ex.shutdown(wait=False, cancel_futures=True)
+    r = Q.OcrRunner(st, "/inexistant", workers=1)
+    monkeypatch.setattr(r, "_get_pool", lambda: r.__dict__.setdefault("_fp", FakePool()))
+    return r
+
+
+def _prepare(st, tmp_path, n=6):
+    from server.services import bundles as B
+    from server.services import si_import as S
+    rows = [si_row(f"NOMFICTIF{i}", f"Prenom{i}", f"ZZ{i:06d}") for i in range(n)]
+    with open(make_si_xlsx(tmp_path / "si.xlsx", rows), "rb") as fh:
+        S.commit(st.db, S.create_draft(st.db, "si.xlsx", fh.read()))
+    d = tmp_path / "src"
+    d.mkdir()
+    for i in range(n):
+        (d / f"NOMFICTIF{i}_Prenom{i}_cv.docx").write_bytes(f"fictif {i}".encode())
+    bid, th = B.start_import(st, str(d))
+    th.join(60)
+
+
+def _wait(st, jid, states, timeout=30):
+    for _ in range(int(timeout / 0.1)):
+        s = st.db.val("SELECT state FROM ocr_job WHERE id=?", (jid,))
+        if s in states:
+            return s
+        time.sleep(0.1)
+    return s
+
+
+def test_pause_reprise_et_fin(unlocked, tmp_path, monkeypatch):
+    from server.services import ocr_queue as Q
+    st = unlocked
+    _prepare(st, tmp_path)
+    st.ocr = _fake_runner(st, monkeypatch)
+    st.ocr.start()
+    jid = Q.create_job(st, "tout")
+    time.sleep(0.5)
+    st.ocr.pause(jid)
+    time.sleep(1.0)
+    done_paused = st.db.val("SELECT done FROM ocr_job WHERE id=?", (jid,))
+    time.sleep(1.0)
+    assert st.db.val("SELECT done FROM ocr_job WHERE id=?", (jid,)) == done_paused < 6   # plus rien ne démarre
+    st.ocr.resume(jid)
+    assert _wait(st, jid, {"terminé"}) == "terminé"
+    assert st.db.val("SELECT count(*) FROM result WHERE is_current=1") == 6
+
+
+def test_annulation(unlocked, tmp_path, monkeypatch):
+    from server.services import ocr_queue as Q
+    st = unlocked
+    _prepare(st, tmp_path)
+    st.ocr = _fake_runner(st, monkeypatch, delay=0.5)
+    st.ocr.start()
+    jid = Q.create_job(st, "tout")
+    time.sleep(0.3)
+    st.ocr.cancel(jid)
+    assert _wait(st, jid, {"annulé"}) == "annulé"
+    time.sleep(1.5)
+    assert st.db.val("SELECT count(*) FROM ocr_task WHERE job_id=? AND state IN ('en attente','lecture')", (jid,)) == 0
+
+
+def test_reprise_automatique_apres_coupure(unlocked, tmp_path, monkeypatch):
+    from server.services import ocr_queue as Q
+    st = unlocked
+    _prepare(st, tmp_path)
+    st.ocr = _fake_runner(st, monkeypatch, delay=0.4)
+    st.ocr.start()
+    jid = Q.create_job(st, "tout")
+    time.sleep(0.6)
+    st.ocr.stop()                                      # « coupure » au milieu du traitement
+    done = st.db.val("SELECT done FROM ocr_job WHERE id=?", (jid,))
+    assert done < 6
+    st.ocr = _fake_runner(st, monkeypatch)             # redémarrage de l'application
+    st.ocr.start()
+    assert _wait(st, jid, {"terminé"}) == "terminé"
+    assert st.db.val("SELECT count(*) FROM ocr_task WHERE job_id=? AND state='terminé'", (jid,)) == 6
+
+
+def test_un_seul_traitement_a_la_fois_et_import_non_annulable(unlocked, tmp_path, monkeypatch):
+    import pytest
+    from server.services import ocr_queue as Q
+    from server.services import si_import as S
+    st = unlocked
+    _prepare(st, tmp_path)
+    st.ocr = _fake_runner(st, monkeypatch, delay=1)
+    st.ocr.start()
+    Q.create_job(st, "tout")
+    with pytest.raises(ValueError, match="déjà en cours"):
+        Q.create_job(st, "tout")
+    iid = st.db.val("SELECT max(id) FROM si_import WHERE state='validé'")
+    with pytest.raises(S.ImportErrorFR):
+        S.cancel(st.db, iid)

@@ -1,0 +1,60 @@
+"""Onglet Exports : export « Format modèle OCR » (phase 1)."""
+import datetime as dt
+import os
+
+from fastapi import APIRouter
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from ..db import loads
+from ..logs import audit
+from ..services import export_ocr
+from ..services import results as R
+from ..state import get_state, tmp_dir
+
+router = APIRouter()
+
+
+class OcrExportIn(BaseModel):
+    status: str = "actif"
+    segment: str = "vacataires"
+    departement: str | None = None
+    pole: str | None = None
+    teacher_ids: list[int] | None = None
+    si_columns: list[str] = []
+    remember: bool = True
+
+
+@router.get("/exports/ocr-template/options")
+def options():
+    db = get_state().db
+    imp = db.one("SELECT headers_json FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
+    headers = loads(imp["headers_json"], []) if imp else []
+    m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
+    mapping = loads(m["mapping_json"], {}) if m else {}
+    from ..services.si_import import SENSITIVE
+    return {"si_columns": [{"title": h, "sensitive": mapping.get(h) in SENSITIVE} for h in headers],
+            "saved": db.get_setting("export_ocr_si_columns", [])}
+
+
+@router.post("/exports/ocr-template")
+def export(body: OcrExportIn):
+    st = get_state()
+    db = st.db
+    if body.teacher_ids:
+        ids = body.teacher_ids
+    else:
+        rows = R.grid_rows(db, {"status": body.status, "segment": body.segment, "departement": body.departement,
+                                "pole": body.pole, "with_si": False})
+        ids = [r["id"] for r in rows]
+    if not ids:
+        raise ValueError("Aucun enseignant ne correspond à ce choix.")
+    if body.remember:
+        db.set_setting("export_ocr_si_columns", body.si_columns)
+    name = f"Controle_dossiers_{dt.date.today().strftime('%Y-%m-%d')}.xlsx"
+    out = os.path.join(tmp_dir(), os.urandom(6).hex() + "-" + name)
+    export_ocr.export(db, out, ids, body.si_columns)
+    audit(db, "export « Format modèle OCR »", None, None, {"enseignants": len(ids),
+                                                         "colonnes SI": len(body.si_columns)})
+    return FileResponse(out, filename=name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

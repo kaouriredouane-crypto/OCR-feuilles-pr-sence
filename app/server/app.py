@@ -1,0 +1,100 @@
+"""Application FastAPI : sécurité (session, CSRF, en-têtes, hôte), routes de l'API, fichiers de l'interface."""
+import logging
+import os
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import crypto, paths
+from .state import get_state
+
+log = logging.getLogger(__name__)
+
+COOKIE = "cd_session"
+PUBLIC = {"/api/health", "/api/session", "/api/auth/setup", "/api/auth/login", "/api/auth/recover"}
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                               "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; "
+                               "base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+def _host_ok(value):
+    if not value:
+        return False
+    host = value.split("//")[-1].split("/")[0]
+    host = host.rsplit(":", 1)[0] if not host.startswith("[") else host
+    extra = set(filter(None, os.environ.get("CD_ALLOW_HOSTS", "").split(",")))
+    return host in ALLOWED_HOSTS | extra
+
+
+def err(status, msg, code=None):
+    return JSONResponse({"detail": msg, "code": code}, status_code=status)
+
+
+def create_app():
+    app = FastAPI(title="Contrôle des dossiers vacataires", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def security(request: Request, call_next):
+        # protection contre le « DNS rebinding » et les requêtes d'autres sites
+        if not _host_ok(request.headers.get("host")):
+            return err(400, "Hôte non autorisé.")
+        origin = request.headers.get("origin")
+        if origin and origin != "null" and not _host_ok(origin):
+            return err(403, "Origine non autorisée.")
+        path = request.url.path
+        if path.startswith("/api/") and path not in PUBLIC:
+            st = get_state()
+            sess = st.session(request.cookies.get(COOKIE), touch=not path.startswith("/api/events"))
+            if not st.unlocked or sess is None:
+                return err(401, "Session expirée : reconnectez-vous.", "auth")
+            if request.method not in SAFE_METHODS and request.headers.get("x-csrf-token") != sess["csrf"]:
+                return err(403, "Requête refusée (jeton de sécurité manquant). Rechargez la page.", "csrf")
+            request.state.session = sess
+        elif path in PUBLIC and request.method not in SAFE_METHODS and request.headers.get("x-requested-with") != "cd":
+            return err(403, "Requête refusée.")
+        try:
+            resp = await call_next(request)
+        except Exception:
+            log.exception("erreur serveur")
+            resp = err(500, "Erreur inattendue. Le détail est dans le journal technique.")
+        for k, v in SECURITY_HEADERS.items():
+            resp.headers.setdefault(k, v)
+        if path.startswith("/api/"):
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.exception_handler(ValueError)
+    async def value_error(_request, exc):
+        return err(400, str(exc))
+
+    @app.exception_handler(crypto.Locked)
+    async def locked(_request, exc):
+        m = (exc.seconds + 59) // 60
+        return err(429, f"Trop d'essais incorrects : réessayez dans {m} minute(s).", "locked")
+
+    @app.exception_handler(crypto.WrongSecret)
+    async def wrong(_request, _exc):
+        return err(401, "Mot de passe ou code de secours incorrect.", "wrong")
+
+    from .api import auth, bundles, exports, imports, jobs, teachers
+    for r in (auth.router, imports.router, bundles.router, jobs.router, teachers.router, exports.router):
+        app.include_router(r, prefix="/api")
+
+    @app.get("/")
+    async def index():
+        return FileResponse(os.path.join(paths.WEB_DIR, "index.html"))
+
+    app.mount("/", StaticFiles(directory=paths.WEB_DIR), name="web")
+    return app

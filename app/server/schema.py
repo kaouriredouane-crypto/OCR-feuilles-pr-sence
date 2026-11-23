@@ -1,0 +1,104 @@
+"""Schéma de la base (ARCHITECTURE § 3). Migrations numérotées : ne jamais modifier une migration publiée,
+en ajouter une nouvelle."""
+
+M1 = """
+CREATE TABLE settings (
+  key TEXT PRIMARY KEY, value_json TEXT, updated_at TEXT);
+CREATE TABLE user_account (
+  id INTEGER PRIMARY KEY, login TEXT UNIQUE NOT NULL, display_name TEXT, role TEXT NOT NULL DEFAULT 'admin',
+  created_at TEXT, last_login TEXT);
+CREATE TABLE field_mapping (
+  id INTEGER PRIMARY KEY, version INTEGER NOT NULL, created_at TEXT, header_signature TEXT,
+  mapping_json TEXT NOT NULL, is_current INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE si_import (
+  id INTEGER PRIMARY KEY, imported_at TEXT, filename TEXT, sha256 TEXT, sheet TEXT, mapping_id INTEGER,
+  n_rows INTEGER DEFAULT 0, n_new INTEGER DEFAULT 0, n_modified INTEGER DEFAULT 0, n_exited INTEGER DEFAULT 0,
+  n_unchanged INTEGER DEFAULT 0, state TEXT NOT NULL DEFAULT 'brouillon', processing_started INTEGER DEFAULT 0,
+  headers_json TEXT, draft_json TEXT, undo_json TEXT, committed_at TEXT, cancelled_at TEXT);
+CREATE TABLE teacher (
+  id INTEGER PRIMARY KEY, identity_kind TEXT, matricule TEXT, cin_si TEXT, passeport TEXT,
+  nom TEXT, prenom TEXT, name_key TEXT, departement TEXT, pole TEXT, statut_si TEXT, grade_si TEXT,
+  status TEXT NOT NULL DEFAULT 'actif', first_import_id INTEGER, last_seen_import_id INTEGER,
+  exited_import_id INTEGER, created_at TEXT, updated_at TEXT);
+CREATE INDEX ix_teacher_status ON teacher(status, departement);
+CREATE INDEX ix_teacher_cin ON teacher(cin_si);
+CREATE INDEX ix_teacher_mat ON teacher(matricule);
+CREATE INDEX ix_teacher_name ON teacher(name_key);
+CREATE TABLE si_record (
+  id INTEGER PRIMARY KEY, import_id INTEGER NOT NULL REFERENCES si_import(id), teacher_id INTEGER NOT NULL
+  REFERENCES teacher(id), row_number INTEGER, raw_json TEXT NOT NULL, mapped_json TEXT NOT NULL,
+  UNIQUE(import_id, teacher_id));
+CREATE INDEX ix_si_record_teacher ON si_record(teacher_id, import_id);
+CREATE TABLE si_change (
+  id INTEGER PRIMARY KEY, import_id INTEGER NOT NULL, teacher_id INTEGER NOT NULL, kind TEXT NOT NULL,
+  field TEXT, old_value TEXT, new_value TEXT);
+CREATE INDEX ix_si_change ON si_change(import_id, teacher_id);
+CREATE TABLE duplicate_candidate (
+  id INTEGER PRIMARY KEY, import_id INTEGER, teacher_a INTEGER, teacher_b INTEGER, reason TEXT,
+  details_json TEXT, state TEXT NOT NULL DEFAULT 'à confirmer', decided_at TEXT);
+CREATE TABLE source_bundle (
+  id INTEGER PRIMARY KEY, imported_at TEXT, filename TEXT, original_path TEXT, sha256 TEXT, size INTEGER,
+  n_files INTEGER DEFAULT 0, n_ignored INTEGER DEFAULT 0, n_new_files INTEGER DEFAULT 0, ignored_json TEXT,
+  state TEXT NOT NULL DEFAULT 'en cours', progress INTEGER DEFAULT 0, total INTEGER DEFAULT 0, error TEXT);
+CREATE TABLE document (
+  id INTEGER PRIMARY KEY, bundle_id INTEGER REFERENCES source_bundle(id), rel_path TEXT NOT NULL,
+  cache_key TEXT NOT NULL, sha256 TEXT NOT NULL, size INTEGER, ext TEXT, piece_path TEXT,
+  replaced_by INTEGER, created_at TEXT);
+CREATE INDEX ix_document_path ON document(rel_path);
+CREATE INDEX ix_document_sha ON document(sha256);
+CREATE TABLE document_link (
+  id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES document(id), teacher_id INTEGER NOT NULL
+  REFERENCES teacher(id), kind TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT,
+  UNIQUE(document_id, teacher_id, kind));
+CREATE INDEX ix_link_teacher ON document_link(teacher_id, active);
+CREATE TABLE page (
+  id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES document(id), page_no INTEGER, typ TEXT,
+  method TEXT, conf REAL, rot INTEGER, script TEXT, sig_json TEXT, zones_json TEXT,
+  UNIQUE(document_id, page_no));
+CREATE TABLE ocr_job (
+  id INTEGER PRIMARY KEY, created_at TEXT, scope TEXT, state TEXT NOT NULL DEFAULT 'en attente',
+  total INTEGER DEFAULT 0, done INTEGER DEFAULT 0, errors INTEGER DEFAULT 0, files_total INTEGER DEFAULT 0,
+  files_done INTEGER DEFAULT 0, started_at TEXT, finished_at TEXT);
+CREATE TABLE ocr_task (
+  id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES ocr_job(id), teacher_id INTEGER NOT NULL,
+  state TEXT NOT NULL DEFAULT 'en attente', n_files INTEGER DEFAULT 0, n_done INTEGER DEFAULT 0,
+  error TEXT, started_at TEXT, finished_at TEXT);
+CREATE INDEX ix_task_job ON ocr_task(job_id, state);
+CREATE TABLE result (
+  id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES teacher(id), job_id INTEGER, computed_at TEXT,
+  engine_version TEXT, values_json TEXT, doubtful_json TEXT, notes_json TEXT, detail_json TEXT,
+  score INTEGER, grade_etat TEXT, contrat_etat TEXT, banque_etat TEXT, rib_score INTEGER,
+  n_files INTEGER, is_current INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX ix_result_teacher ON result(teacher_id, is_current);
+CREATE TABLE override (
+  id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL, field TEXT NOT NULL, old_value TEXT, new_value TEXT,
+  ocr_value TEXT, comment TEXT, verified INTEGER DEFAULT 0, created_at TEXT, user_id INTEGER,
+  active INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX ix_override_teacher ON override(teacher_id, active);
+CREATE TABLE validation (
+  id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL, validated_at TEXT, comment TEXT, user_id INTEGER,
+  snapshot_json TEXT, active INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX ix_validation_teacher ON validation(teacher_id, active);
+CREATE TABLE anomaly (
+  id INTEGER PRIMARY KEY, teacher_id INTEGER, type TEXT NOT NULL, severity TEXT, field TEXT, message TEXT,
+  fingerprint TEXT UNIQUE, state TEXT NOT NULL DEFAULT 'ouverte', reason TEXT, created_at TEXT, updated_at TEXT);
+CREATE INDEX ix_anomaly_state ON anomaly(state, type);
+CREATE TABLE export_template (
+  id INTEGER PRIMARY KEY, name TEXT UNIQUE, fields_json TEXT, filters_json TEXT, format TEXT,
+  mask_sensitive INTEGER DEFAULT 1, created_at TEXT, updated_at TEXT);
+CREATE TABLE share (
+  id INTEGER PRIMARY KEY, recipient TEXT, sections_json TEXT, filters_json TEXT, show_cin INTEGER DEFAULT 0,
+  show_rib INTEGER DEFAULT 0, allow_pieces INTEGER DEFAULT 0, token_hash TEXT UNIQUE, created_at TEXT,
+  expires_at TEXT, revoked_at TEXT, last_access_at TEXT);
+CREATE TABLE share_access (
+  id INTEGER PRIMARY KEY, share_id INTEGER, at TEXT, ip TEXT, section TEXT, path TEXT);
+CREATE TABLE referential_version (
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, version INTEGER NOT NULL, content_json TEXT, comment TEXT,
+  created_at TEXT, is_current INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE audit_log (
+  id INTEGER PRIMARY KEY, at TEXT NOT NULL, user_id INTEGER, action TEXT NOT NULL, object_type TEXT,
+  object_id TEXT, details_json TEXT, ip TEXT);
+CREATE INDEX ix_audit_at ON audit_log(at)
+"""
+
+MIGRATIONS = [(1, M1)]

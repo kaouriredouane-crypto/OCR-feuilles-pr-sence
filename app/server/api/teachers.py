@@ -1,0 +1,62 @@
+"""Onglet Enseignants (grille) et détail d'un enseignant."""
+from fastapi import APIRouter, Request
+
+from ..db import loads
+from ..services import bundles as B
+from ..services import results as R
+from ..state import get_state
+
+router = APIRouter()
+
+
+def _filters(request: Request):
+    q = request.query_params
+    return {"status": q.get("status", "actif"), "departement": q.get("departement") or None,
+            "pole": q.get("pole") or None, "segment": q.get("segment", "vacataires"),
+            "since": q.get("since") or None, "new_only": q.get("new_only") == "1"}
+
+
+@router.get("/teachers")
+def teachers(request: Request):
+    return R.grid_rows(get_state().db, _filters(request))
+
+
+@router.get("/teachers/columns")
+def columns():
+    return R.grid_columns(get_state().db)
+
+
+@router.get("/teachers/lookup")
+def lookup(q: str = ""):
+    db = get_state().db
+    like = f"%{q.strip()}%"
+    return db.q("SELECT id, nom, prenom, departement, status FROM teacher WHERE (nom LIKE ? OR prenom LIKE ? OR "
+                "(nom || ' ' || prenom) LIKE ?) ORDER BY status, nom, prenom LIMIT 30", (like, like, like))
+
+
+@router.get("/filters")
+def filters():
+    db = get_state().db
+    return {"departements": R.departments(db), "poles": R.poles(db)}
+
+
+@router.get("/teachers/{tid}")
+def detail(tid: int):
+    db = get_state().db
+    t = db.one("SELECT * FROM teacher WHERE id=?", (tid,))
+    if not t:
+        raise ValueError("Enseignant introuvable.")
+    rec = db.one("SELECT raw_json FROM si_record WHERE teacher_id=? ORDER BY import_id DESC LIMIT 1", (tid,))
+    res = db.one("SELECT * FROM result WHERE teacher_id=? AND is_current=1", (tid,))
+    ovs = db.q("SELECT * FROM override WHERE teacher_id=? AND active=1", (tid,))
+    vals, corrected = R.displayed(res, ovs)
+    docs = B.teacher_documents(db, tid)
+    changes = db.q("SELECT c.kind, c.field, c.old_value, c.new_value, i.committed_at FROM si_change c "
+                   "JOIN si_import i ON i.id=c.import_id WHERE c.teacher_id=? ORDER BY c.id DESC", (tid,))
+    return {"teacher": t, "si": loads(rec["raw_json"], {}) if rec else {},
+            "values": {k: R.fmt(vals.get(k)) for k in R.OCR_FIELDS if k != "obs"},
+            "labels": R.OCR_LABELS, "status": R.cell_status(vals, loads(res["doubtful_json"], []) if res else []),
+            "notes": loads(res["notes_json"], []) if res else [], "computed_at": res["computed_at"] if res else None,
+            "documents": [{"id": d["id"], "rel_path": d["rel_path"], "size": d["size"]} for d in docs],
+            "possible": B.teacher_possible(db, tid), "changes": changes,
+            "detail": loads(res["detail_json"], []) if res else []}

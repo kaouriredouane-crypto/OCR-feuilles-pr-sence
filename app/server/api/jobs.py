@@ -1,0 +1,72 @@
+"""Onglet Traitement OCR : file, progression (SSE), pause / reprise / annulation."""
+import asyncio
+import json
+
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+from ..logs import audit
+from ..services import ocr_queue as Q
+from ..state import get_state
+
+router = APIRouter()
+
+
+class JobIn(BaseModel):
+    scope: str = "proposition"
+    teacher_ids: list[int] | None = None
+
+
+@router.get("/jobs/proposal")
+def proposal():
+    db = get_state().db
+    p = Q.proposed_scope(db)
+    return {k: len(v) for k, v in p.items()} | {"tout": len(Q.eligible_teachers(db))}
+
+
+@router.post("/jobs")
+def create(body: JobIn):
+    st = get_state()
+    jid = Q.create_job(st, body.scope, body.teacher_ids)
+    audit(st.db, "traitement OCR lancé", "job", jid, {"périmètre": body.scope})
+    return {"id": jid}
+
+
+@router.get("/jobs/current")
+def current():
+    return Q.job_status(get_state()) or {}
+
+
+@router.post("/jobs/{jid}/{action}")
+def control(jid: int, action: str):
+    st = get_state()
+    if action not in ("pause", "resume", "cancel"):
+        raise ValueError("Action inconnue.")
+    getattr(st.ocr, action)(jid)
+    audit(st.db, {"pause": "traitement en pause", "resume": "traitement repris",
+                  "cancel": "traitement annulé"}[action], "job", jid)
+    return Q.job_status(st)
+
+
+@router.get("/jobs/{jid}/errors")
+def errors(jid: int):
+    return Q.job_errors(get_state().db, jid)
+
+
+@router.get("/events")
+async def events(request: Request):
+    async def gen():
+        last = None
+        while not await request.is_disconnected():
+            st = get_state()
+            if not st.unlocked:
+                break
+            data = json.dumps(Q.job_status(st) or {}, ensure_ascii=False, default=str)
+            if data != last:
+                yield f"data: {data}\n\n"
+                last = data
+            else:
+                yield ": ping\n\n"
+            await asyncio.sleep(1.5)
+    return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})

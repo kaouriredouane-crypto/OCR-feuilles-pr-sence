@@ -1,0 +1,11 @@
+# Qualité du nouveau code (le moteur moteur/ocr_dossiers n'est pas modifié sans accord : exclu)
+line-length = 125
+target-version = "py312"
+extend-exclude = ["moteur", "build/winpy", "tests/test_*.py", "tests/conftest.py", "tests/fixtures"]
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+ignore = ["B008"]
+
+[lint.per-file-ignores]
+"tests/app/*" = ["E501", "B017"]
