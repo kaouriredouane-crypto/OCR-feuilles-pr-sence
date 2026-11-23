@@ -84,3 +84,27 @@ qu'après validation de l'utilisateur.
 - Après 30 min d'inactivité, l'interface se verrouille (connexion demandée) mais la clé de données reste en mémoire
   du serveur : l'OCR, les sauvegardes et le partage LAN continuent. Elle n'est jamais écrite sur disque ;
   « Quitter l'application » l'efface. Au démarrage, la reprise des traitements attend la première connexion.
+
+### D-016 — Copie chiffrée des pièces rattachées (validé le 23/11/2026, Q3 option A)
+- Fichiers rattachés copiés chiffrés (AES-256-GCM) dans `pieces\`, dédupliqués par empreinte SHA-256.
+  Volume constaté : ZIP actuel ≈ 1,2 Go → ≈ 2,5 à 3 Go au volume doublé.
+
+### D-017 — Format des sauvegardes (validé le 23/11/2026, Q4)
+- Automatiques (30 min si changement, rétention 48 + 1/jour 30 j + 1/semaine 6 mois) : base seule, copie SQLCipher
+  chiffrée via l'API de sauvegarde.
+- « Sauvegarde complète » : fichier `.cdsave` (ZIP) = `manifest.json` + base chiffrée + trousseau (clés enveloppées)
+  + pièces chiffrées (case à cocher). Restaurable avec le mot de passe ou le code de secours valables à la date de
+  la sauvegarde, y compris sur un autre PC. Cache OCR exclu (reconstructible).
+
+### D-018 — Reprise de l'ancien cache v1.x (validé le 23/11/2026, Q5)
+- Au premier lancement : proposition de reprendre les lectures de `%LOCALAPPDATA%\ControleDossiers\cache`
+  (chiffrées dans `cache-v2`), puis proposition de supprimer l'ancien dossier en clair, **avec confirmation**.
+
+### D-019 — Coordonnées des zones conservées par le moteur (autorisé le 23/11/2026, Q6, phase 2)
+- Modification du moteur limitée à la conservation des coordonnées (cases de signature, zone de légalisation,
+  boîtes de mots) : aucune règle ni verdict changé ; les 66 tests restent inchangés et verts ; tests ajoutés.
+  Annexe A non concernée (aucune règle métier modifiée) ; la modification sera décrite dans les notes de version.
+
+### D-020 — Pôle (validé le 23/11/2026, Q7)
+- Colonne de l'extrait SI si elle existe (champ métier « pôle » de la correspondance) ; sinon table
+  « Département d'attache → Pôle » dans Paramètres. Dans les deux cas, donnée jamais utilisée dans les contrôles.

@@ -21,7 +21,7 @@ mémoire du serveur tant que l'application est ouverte, pour que l'OCR, les sauv
 continuent. Elle n'est jamais écrite sur disque ; « Quitter l'application » l'efface.
 Alternative : tout s'arrête à l'expiration (l'OCR d'une nuit serait interrompu).
 
-### Q3 — Conserver une copie des pièces ?
+### Q3 — Conserver une copie des pièces ? — ✅ VALIDÉE le 23/11/2026 : option A
 La visionneuse doit pouvoir afficher les pièces même si le ZIP a été déplacé ou supprimé de « Téléchargements ».
 **Recommandé : A.**
 - **A.** Copie **chiffrée** des seuls fichiers rattachés, dédupliquée (un fichier identique n'est stocké qu'une fois).
@@ -32,7 +32,7 @@ La visionneuse doit pouvoir afficher les pièces même si le ZIP a été déplac
 - B. On garde seulement le chemin du ZIP : pas de place utilisée, mais la visionneuse affichera « ZIP introuvable »
   s'il a été déplacé.
 
-### Q4 — Format des sauvegardes (décision structurante)
+### Q4 — Format des sauvegardes (décision structurante) — ✅ VALIDÉE le 23/11/2026 : recommandation retenue
 **Recommandé** :
 - Sauvegardes automatiques (30 min, rétention demandée) : **base seule** (copie chiffrée cohérente via l'API de
   sauvegarde SQLCipher), dans `%LOCALAPPDATA%\ControleDossiers\sauvegardes` ou un dossier choisi dans Paramètres.
@@ -40,20 +40,20 @@ La visionneuse doit pouvoir afficher les pièces même si le ZIP a été déplac
   clés enveloppées, et — case à cocher — les pièces chiffrées. Restauration possible avec le mot de passe **ou** le
   code de secours valables au moment de la sauvegarde. Le cache OCR n'est pas sauvegardé (il se reconstruit).
 
-### Q5 — Ancien cache OCR de la version 1.x (suppression = décision à valider)
+### Q5 — Ancien cache OCR de la version 1.x (suppression = décision à valider) — ✅ VALIDÉE le 23/11/2026 : reprise puis suppression proposée avec confirmation
 La v1.8 a laissé un cache **en clair** dans `%LOCALAPPDATA%\ControleDossiers\cache` (texte complet des pièces lues).
 **Recommandé** : au premier lancement, proposer « Reprendre les lectures déjà faites » → elles sont chiffrées dans le
 nouveau cache (aucune relecture OCR, gain de plusieurs heures), puis proposer de **supprimer l'ancien dossier en
 clair** (avec confirmation). Acceptez-vous cette reprise puis cette suppression proposée ?
 
-### Q6 — Zones surlignées dans la visionneuse : petite modification du moteur (phase 2)
+### Q6 — Zones surlignées dans la visionneuse : petite modification du moteur (phase 2) — ✅ VALIDÉE le 23/11/2026 : modification autorisée (sans effet sur les règles)
 Le moteur repère la case de signature, la zone de légalisation, les lignes RIB et MRZ, mais **ne garde pas leurs
 coordonnées**. **Recommandé** : m'autoriser une modification **sans aucun effet sur les règles ni sur les verdicts**
 — conserver ces coordonnées dans le résultat de lecture. Les 66 tests restent inchangés et verts ; j'en ajoute.
 Le cache est relu une seule fois pour les pages de contrat (comme lors des évolutions v1.3–v1.8).
 Sans accord : surlignage des seules lignes de texte retrouvées (RIB, MRZ), pas de cadre signature/légalisation.
 
-### Q7 — Pôle
+### Q7 — Pôle — ✅ VALIDÉE le 23/11/2026 : colonne SI si elle existe, sinon table dans Paramètres
 Le filtre « Pôle » (Santé : médecine, médecine dentaire, pharmacie ; autres pôles) : est-ce une **colonne de
 l'extrait SI**, ou faut-il une table « Département d'attache → Pôle » à remplir dans Paramètres ?
 **Recommandé** : si la colonne existe, l'utiliser ; sinon table de correspondance dans Paramètres.
