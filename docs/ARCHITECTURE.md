@@ -370,6 +370,9 @@ remplie depuis `validation` → téléchargement. Mêmes couleurs, légende et f
 
 ## 7. Interface (`app/web/`)
 
+Compatibilité (D-030) : Windows 10/11 64 bits ; Chrome, Edge, Firefox récents ; JavaScript standard ES2020,
+aucune API propre à un navigateur ; le lanceur ouvre le navigateur par défaut.
+
 - Une page unique `index.html`, 10 onglets (§ 7 du cahier des charges) en barre latérale gauche repliable,
   filtre global en haut, bannière de version + lien vers le guide en bas.
 - Modules JS natifs (`<script type="module">`), un fichier par onglet, aucun outil de compilation.

@@ -139,3 +139,23 @@ qu'après validation de l'utilisateur.
   proposée comme doublon probable à confirmer.
 
 ### D-027 — Mot de passe : 12 caractères minimum (recommandation Q12 appliquée par défaut, modifiable sur demande)
+
+### D-028 — Migration de l'Excel v1.x en phase 2 (validé le 23/11/2026, Q10)
+
+### D-029 — Enseignants « Permanent » : conservés et filtrables seulement (validé le 23/11/2026, Q16)
+- Ils sont importés, historisés et filtrables, mais **ne sont pas proposés au traitement OCR**, n'entrent pas dans
+  les KPI de contrôle ni dans « À traiter » (filtre par défaut « Vacataires » ; « Tous » disponible).
+  Un enseignant qui passe de Vacataire à Permanent est signalé comme « Modifié SI ».
+  Aucune règle de pièces attendues n'est modifiée.
+
+### D-030 — Compatibilité : plusieurs versions de Windows et plusieurs navigateurs (23/11/2026, Q11)
+- **Windows** : Windows 10 et 11, 64 bits (Python 3.12 exige Windows 8.1 ou plus récent ; Windows 7/8 et 32 bits
+  non pris en charge). Windows 11 sur processeur ARM : fonctionne par l'émulation x64 intégrée (non testé).
+  Aucune installation ni droit administrateur ; aucune dépendance au registre.
+- **Navigateurs** : Chrome, Edge et Firefox récents (versions des 2 dernières années). Internet Explorer exclu.
+  Le lanceur ouvre le **navigateur par défaut**, quel qu'il soit.
+- **Comment** : JavaScript standard (ES2020, modules natifs), aucune API propre à un navigateur, CSS standard,
+  polices système avec repli (Segoe UI, puis police sans empattement du système).
+- **Tests** : bout en bout sur Chromium (moteur de Chrome et Edge) à chaque livraison ; Firefox testé si un
+  binaire hors ligne peut être obtenu dans l'environnement de développement, sinon liste de vérification manuelle
+  fournie. Point à vérifier en phase 3 : déchiffrement de l'instantané protégé ouvert en `file://` sous Firefox.

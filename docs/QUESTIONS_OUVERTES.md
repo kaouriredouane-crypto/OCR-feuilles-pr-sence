@@ -1,5 +1,7 @@
 # Questions ouvertes — fin de phase 0 (23/11/2026)
 
+> **État au 23/11/2026 : toutes les questions ont reçu une réponse.** Historique conservé ci-dessous.
+
 Chaque question indique ma **recommandation**. Répondez simplement « OK pour tout » ou par numéro (« Q3 : B »).
 
 ---
@@ -67,15 +69,15 @@ une seule feuille ? existe-t-il un **matricule** unique ? les colonnes CIN, RIB,
 colonne « Département d'attache » juste après « Grade » (comme votre fichier de travail actuel), et la colonne
 NOTE / VALIDATION remplie par « Validé le jj/mm/aaaa – commentaire ». D'accord ?
 
-### Q10 — Reprise de votre travail v1.x (migration)
+### Q10 — Reprise de votre travail v1.x (migration) — ✅ VALIDÉE le 23/11/2026 : phase 2
 Import d'un Excel déjà produit par la v1.8 (valeurs + NOTE / VALIDATION → validations). **Recommandé** : en
 phase 2 (avec les validations et les corrections), plutôt qu'en phase 1. D'accord ?
 
-### Q11 — Poste de travail
+### Q11 — Poste de travail — ✅ réponse du 23/11/2026 : Windows 11 + Chrome, mais ne pas se limiter à un seul Windows ni à un seul navigateur
 Version de Windows (10 ou 11) et navigateur par défaut (Edge, Chrome, Firefox) ? L'application vise Windows 10/11
 et Edge/Chrome récents. Le PC a-t-il des restrictions (antivirus d'entreprise, exécutables bloqués) ?
 
-### Q12 — Mot de passe
+### Q12 — Mot de passe — appliqué par défaut : 12 caractères minimum (D-027)
 **Recommandé** : au moins 12 caractères (une phrase de passe est idéale), pas d'autre contrainte imposée.
 
 ---
@@ -96,7 +98,7 @@ s'en servir pour le statut « Sorti », en plus de l'absence de la personne dans
 nouveau SI en fournit un (voir ARCHITECTURE § 3.2). Une CIN corrigée dans le SI entre deux imports est détectée
 (même nom, CIN différente) et proposée comme « doublon probable » à confirmer, jamais fusionnée sans vous.
 
-### Q16 — Enseignants « Permanent » dans l'extrait SI
+### Q16 — Enseignants « Permanent » dans l'extrait SI — ✅ VALIDÉE le 23/11/2026 : seulement conservés et filtrables
 La colonne « Status » distingue Vacataire / Permanent. Les permanents doivent-ils être contrôlés comme les
 vacataires (mêmes pièces attendues, même traitement OCR), ou seulement conservés et filtrables ?
 **Recommandé** : tous conservés ; filtre « Statut SI » partout ; aucune règle de pièces modifiée sans votre accord.
