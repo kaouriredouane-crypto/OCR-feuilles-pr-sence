@@ -58,7 +58,7 @@ Le filtre « Pôle » (Santé : médecine, médecine dentaire, pharmacie ; autre
 l'extrait SI**, ou faut-il une table « Département d'attache → Pôle » à remplir dans Paramètres ?
 **Recommandé** : si la colonne existe, l'utiliser ; sinon table de correspondance dans Paramètres.
 
-### Q8 — Extrait SI
+### Q8 — Extrait SI — ✅ titres reçus le 23/11/2026 (correspondance : ARCHITECTURE § 3.2) ; reste : Excel ou CSV ? une seule feuille ?
 Pouvez-vous envoyer **seulement la ligne des titres** de l'extrait SI (aucune donnée), et préciser : Excel ou CSV ?
 une seule feuille ? existe-t-il un **matricule** unique ? les colonnes CIN, RIB, banque y figurent-elles ?
 
@@ -77,3 +77,21 @@ et Edge/Chrome récents. Le PC a-t-il des restrictions (antivirus d'entreprise, 
 
 ### Q12 — Mot de passe
 **Recommandé** : au moins 12 caractères (une phrase de passe est idéale), pas d'autre contrainte imposée.
+
+---
+
+## Questions ajoutées après réception des titres SI (23/11/2026)
+
+### Q13 — Contrôle croisé date de naissance / sexe avec la CIN (nouveau contrôle)
+La zone MRZ de la CIN contient la date de naissance (validée par chiffre de contrôle) et le sexe. Le moteur sait
+lire la date (`extract.parse_mrz`) mais ne la compare à rien. **Recommandé** : ajouter un contrôle croisé SI ↔ CIN
+(écart = anomalie « à vérifier »), sans modifier le moteur ni aucune règle existante. D'accord ?
+
+### Q14 — Colonne « Status »
+Que contient-elle (ex. « Vacataire » / « Permanent », « Actif » / « Inactif ») ? Si elle indique un départ, faut-il
+s'en servir pour le statut « Sorti », en plus de l'absence de la personne dans l'extrait ?
+
+### Q15 — Identité d'un enseignant sans matricule (décision structurante)
+**Recommandé** : N CNIE › N passeport › nom + prénom normalisés, avec ajout automatique d'un matricule si le
+nouveau SI en fournit un (voir ARCHITECTURE § 3.2). Une CIN corrigée dans le SI entre deux imports est détectée
+(même nom, CIN différente) et proposée comme « doublon probable » à confirmer, jamais fusionnée sans vous.

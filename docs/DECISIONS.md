@@ -108,3 +108,11 @@ qu'après validation de l'utilisateur.
 ### D-020 — Pôle (validé le 23/11/2026, Q7)
 - Colonne de l'extrait SI si elle existe (champ métier « pôle » de la correspondance) ; sinon table
   « Département d'attache → Pôle » dans Paramètres. Dans les deux cas, donnée jamais utilisée dans les contrôles.
+
+### D-021 — Correspondance par défaut de l'extrait SI actuel (23/11/2026)
+- 24 colonnes reçues (Q8) ; correspondance par défaut décrite dans ARCHITECTURE § 3.2. Toutes les colonnes sont
+  conservées (`raw_json`). « Handicapé » traitée comme donnée de santé : masquée par défaut dans la grille,
+  exclue des partages et exports partagés sauf case explicite ; idem par défaut pour date de naissance, adresse,
+  GSM, N CNSS, N passeport (en plus de CIN et RIB masqués).
+- Règles de détection SI distinctes de `config.HEADER_RULES` (le titre « …établissement public… (O-N) » serait
+  sinon pris pour « Privé/public »). Le moteur n'est pas modifié.

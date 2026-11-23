@@ -126,6 +126,41 @@ des mots, séparateurs : réutilise `extract.ascii_tokens`). Champs métier reco
 nom, prénom, grade, département d'attache, pôle, matricule, CIN, RIB, banque, e-mail, téléphone, établissement,
 spécialité (liste extensible).
 
+**Extrait SI actuel (titres reçus le 23/11/2026, Q8)** — correspondance proposée par défaut. Le nouveau SI en
+déploiement pourra renommer ou ajouter des colonnes : la détection par titre + l'écran de correspondance + la
+correspondance mémorisée et versionnée absorbent ces changements sans code.
+
+| Titre SI | Champ métier | Usage |
+|---|---|---|
+| Nom · Prenom | `nom` · `prenom` | identité, rattachement des fichiers (moteur) |
+| Grade | `grade` | contrôle du grade (moteur) — jamais modifié |
+| Etablissement/Organisme d origine du vacataire | `etab_si` | contrôle croisé avec l'établissement lu |
+| Diplomes universitaires | `diplomes_si` | contrôle croisé (information, comparaison souple) |
+| Specialite | `specialite_si` | contrôle croisé (via le dictionnaire des spécialités) |
+| Nom en arabe · Prenom en arabe | `nom_ar` · `prenom_ar` | affichage ; aide future au rattachement des pièces arabes |
+| Sexe (M-F) · Date de naissance | `sexe` · `date_naissance` | contrôle croisé possible avec la MRZ de la CIN (Q13) |
+| Adresse mail · GSM · Adresse | `email` · `telephone` · `adresse` | contact |
+| N Somme | `n_somme` | indice « secteur public » (contrôle croisé Privé/public) |
+| N CNSS | `n_cnss` | indice « secteur privé » |
+| RIB | `rib_si` | contrôle croisé avec le RIB lu (chiffres seuls) ; banque SI déduite du code banque |
+| Status | `statut_si` | à préciser (Q14) |
+| Departement d'attache | `departement` | filtre partout — jamais modifié, jamais utilisé dans les contrôles |
+| Si vacataire preciser s il est originaire d un etablissement public… (O-N) | `origine_public` | contrôle croisé avec Privé/public |
+| N CNIE | `cin_si` | **clé d'identité**, contrôle croisé avec la CIN lue |
+| N passeport | `passeport` | clé d'identité de repli (enseignants étrangers) |
+| Date de recrutement | `date_recrutement` | information, filtres |
+| Matieres enseignees | `matieres` | information |
+| Handicape (…) | `handicap` | **donnée de santé** : conservée, jamais affichée dans la grille par défaut, exclue des partages et exports partagés sauf case explicite |
+
+Attention : le titre « Si vacataire preciser… **public** … (O-N) » ne doit pas être pris pour la colonne
+« Privé/public » du modèle Excel (motif `prive|public` du moteur) : le détecteur SI a ses propres règles, plus strictes.
+
+**Identité sans matricule** : l'extrait actuel n'a pas de matricule unique. Résolution proposée (Q15) : une
+personne est retrouvée d'un import à l'autre par la première clé disponible des deux côtés, dans l'ordre
+matricule (si le nouveau SI en fournit un) › N CNIE › N passeport › nom + prénom normalisés. Quand une nouvelle
+clé apparaît (ex. matricule du nouveau SI), elle est ajoutée à la fiche existante sans créer de doublon.
+« N Somme » n'est pas utilisé comme clé (propre au secteur public, absent pour les autres).
+
 ### 3.3 Pièces et lecture
 | Table | Colonnes principales |
 |---|---|
@@ -314,11 +349,14 @@ Contrôles à la saisie : RIB → `rib.rib_valid` (refusé si clé fausse), banq
 Chaque correction est historisée (`override`), chaque validation fige un `snapshot_json`.
 
 ### 6.5 Contrôle croisé SI ↔ pièces
-Champs comparés quand ils existent des deux côtés : CIN (majuscules, sans espace), RIB (chiffres seuls), banque
-(par groupe bancaire `config.BANK_GROUP`), établissement, spécialité, et tout champ SI mappé sur un champ OCR.
+Champs comparés quand ils existent des deux côtés : CIN (N CNIE ; majuscules, sans espace ; seulement si la CIN
+lue est certaine), RIB (chiffres seuls), banque (groupe bancaire `config.BANK_GROUP` du code banque du RIB SI vs
+banque lue), établissement (sigles développés par `extract.etab_expand`, comparaison souple), spécialité (ramenée
+au libellé du dictionnaire par `extract.specialite_in`), Privé/public (vs « N Somme », « N CNSS » et « originaire
+d'un établissement public (O-N) »), diplômes (information seulement), et tout champ SI mappé sur un champ OCR.
 Le grade a son propre contrôle (moteur). Écart = anomalie « écart SI ↔ pièces ».
 
-### 6.6 Sauvegardes **[À VALIDER Q4]**
+### 6.6 Sauvegardes (validé, D-017)
 Toutes les 30 min si un compteur de modifications a bougé : API de sauvegarde SQLCipher vers un fichier chiffré
 (jamais de copie à chaud). Rétention : 48 dernières + 1/jour sur 30 j + 1/semaine sur 6 mois. « Exporter une
 sauvegarde complète » / « Restaurer » (avec confirmation et sauvegarde préalable de l'état courant).
