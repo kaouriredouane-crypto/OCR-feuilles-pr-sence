@@ -4,7 +4,7 @@ Chaque question indique ma **recommandation**. Répondez simplement « OK pour t
 
 ---
 
-### Q1 — Chiffrement au repos (décision structurante)
+### Q1 — Chiffrement au repos (décision structurante) — ✅ VALIDÉE le 23/11/2026 : option A
 **Recommandé : A.**
 - **A. SQLCipher pour la base + AES-256-GCM pour le cache OCR, les pièces et les sauvegardes**, clé de données
   enveloppée par le mot de passe (Argon2id) ET par le code de secours. Testé sous Wine : fonctionne.

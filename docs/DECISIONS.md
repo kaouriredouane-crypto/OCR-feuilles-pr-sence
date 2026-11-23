@@ -73,3 +73,9 @@ qu'après validation de l'utilisateur.
 ### D-013 — Port local
 - Port par défaut 8741 (paramétrable) ; s'il est occupé par un autre programme, le serveur prend le suivant libre et
   l'écrit dans `server.json`, que le lanceur lit (instance unique : `/api/health` renvoie un identifiant d'instance).
+
+### D-014 — Chiffrement au repos : SQLCipher + AES-256-GCM (validé par l'utilisateur le 23/11/2026, Q1 option A)
+- Base : SQLCipher 4 (`sqlcipher3-wheels` 0.5.7, figée dans le paquet). Cache OCR, pièces, sauvegardes : AES-256-GCM
+  (`cryptography`). Clé de données aléatoire enveloppée par Argon2id(mot de passe) ET Argon2id(code de secours),
+  sous-clés dérivées par HKDF (détail : ARCHITECTURE § 4.1).
+- Plan B si la roue SQLCipher devenait inutilisable : base SQLite en mémoire enregistrée chiffrée (option C).
