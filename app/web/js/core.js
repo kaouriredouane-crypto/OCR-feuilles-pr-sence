@@ -1,0 +1,131 @@
+// Outils communs : appels API (avec jeton CSRF), création d'éléments, messages, fenêtres, formats français.
+export const S = { csrf: null, session: null, onAuthLost: null };
+
+export async function api(path, opts = {}) {
+  const o = { method: opts.method || "GET", headers: { ...(opts.headers || {}) }, credentials: "same-origin" };
+  if (o.method !== "GET") {
+    if (S.csrf) o.headers["X-CSRF-Token"] = S.csrf;
+    o.headers["X-Requested-With"] = "cd";
+  }
+  if (opts.form) o.body = opts.form;
+  else if (opts.body !== undefined) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(opts.body); }
+  let r;
+  try { r = await fetch("/api" + path, o); }
+  catch (e) { throw new Error("Le serveur ne répond pas. L'application est-elle toujours ouverte ?"); }
+  if (opts.raw) {
+    if (!r.ok) throw new Error((await safeJson(r)).detail || `Erreur ${r.status}`);
+    return r;
+  }
+  const data = await safeJson(r);
+  if (r.status === 401 && data.code === "auth" && S.onAuthLost) { S.onAuthLost(); }
+  if (!r.ok) { const e = new Error(data.detail || `Erreur ${r.status}`); e.status = r.status; e.code = data.code; throw e; }
+  return data;
+}
+async function safeJson(r) { try { return await r.json(); } catch { return {}; } }
+
+// h("div.card#id", {attr}, enfants…)
+export function h(sel, attrs, ...kids) {
+  const m = sel.match(/^([a-z0-9]+)?((?:[.#][\w-]+)*)$/i);
+  const el = document.createElement((m && m[1]) || "div");
+  if (m && m[2]) for (const p of m[2].match(/[.#][\w-]+/g)) p[0] === "." ? el.classList.add(p.slice(1)) : (el.id = p.slice(1));
+  if (attrs !== null && attrs !== undefined && (typeof attrs !== "object" || attrs instanceof Node || Array.isArray(attrs))) { kids.unshift(attrs); attrs = null; }
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "text") el.textContent = v;
+    else if (k === "value") el.value = v;
+    else if (k === "checked" || k === "disabled" || k === "selected") el[k] = !!v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+export const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };
+// ajoute des enfants en ignorant null / undefined / false (append natif écrirait « null »)
+export function put(el, ...kids) {
+  for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+export const fill = (el, ...kids) => put(clear(el), ...kids);
+
+export function toast(msg, kind = "") {
+  const t = h("div.toast" + (kind ? "." + kind : ""), msg);
+  document.getElementById("toasts").append(t);
+  setTimeout(() => t.remove(), kind === "error" ? 9000 : 5000);
+}
+export function showError(e) { toast(e.message || String(e), "error"); }
+
+export function modal(title, body, actions = [{ label: "Fermer" }]) {
+  return new Promise((resolve) => {
+    const bg = h("div.modal-bg");
+    const close = (v) => { bg.remove(); resolve(v); };
+    const box = h("div.modal", { role: "dialog", "aria-modal": "true", "aria-label": title },
+      h("h2", title), body,
+      h("div.actions", actions.map((a) => h("button" + (a.primary ? ".primary" : "") + (a.danger ? ".danger" : ""),
+        { onclick: () => close(a.value) }, a.label))));
+    bg.append(box);
+    bg.addEventListener("keydown", (e) => { if (e.key === "Escape") close(undefined); });
+    document.body.append(bg);
+    const b = box.querySelector("button.primary") || box.querySelector("button");
+    if (b) b.focus();
+  });
+}
+export const confirmBox = (title, text, okLabel = "Confirmer", danger = false) =>
+  modal(title, h("p", text), [{ label: "Annuler", value: false }, { label: okLabel, value: true, primary: !danger, danger }]);
+
+// ---- formats français
+export function dateFR(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+export function dateTimeFR(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return dateFR(iso) + " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+export const pct = (v) => (v === null || v === undefined || v === "") ? "" : `${v} %`;
+export function sizeFR(b) {
+  if (!b && b !== 0) return "";
+  const u = ["o", "Ko", "Mo", "Go"]; let i = 0; let v = b;
+  while (v >= 1024 && i < 3) { v /= 1024; i++; }
+  return `${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${u[i]}`;
+}
+export function duration(s) {
+  if (s === null || s === undefined) return "calcul en cours…";
+  if (s < 60) return "moins d'une minute";
+  const m = Math.round(s / 60);
+  return m < 60 ? `environ ${m} min` : `environ ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+
+// téléchargement d'un fichier renvoyé par l'API (export)
+export async function download(path, body) {
+  const r = await api(path, { method: "POST", body, raw: true });
+  const cd = r.headers.get("content-disposition") || "";
+  const m = cd.match(/filename\*=utf-8''([^;]+)|filename="?([^";]+)"?/i);
+  const name = m ? decodeURIComponent(m[1] || m[2]) : "export.xlsx";
+  const blob = await r.blob();
+  const a = h("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  return name;
+}
+
+// ---- filtre global (conservé d'un onglet à l'autre)
+const FKEY = "cd-filtres";
+export function getFilters() {
+  try { return { status: "actif", segment: "vacataires", ...JSON.parse(sessionStorage.getItem(FKEY) || "{}") }; }
+  catch { return { status: "actif", segment: "vacataires" }; }
+}
+export function setFilters(f) { try { sessionStorage.setItem(FKEY, JSON.stringify(f)); } catch { /* ignoré */ } }
+export function filterQuery(f = getFilters()) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
+  return p.toString();
+}
+
+export const STATUS_ICON = { ok: "✓", ko: "✗", av: "⚠", absent: "✗", corrige: "✎" };
+export const BADGE_CLASS = { "Nouveau": "nouveau", "Modifié SI": "modifie", "Sorti": "sorti", "Validé": "valide", "Corrigé": "corrige" };
+export const badge = (b) => h("span.badge." + (BADGE_CLASS[b] || "sorti"), b);

@@ -1,0 +1,146 @@
+"""Parcours de bout en bout dans un navigateur headless (données fictives).
+
+  python parcours.py <url> <dossier_de_travail> [--chemin-zip-vu-par-le-serveur Z:\\...]
+
+Crée le compte, importe un extrait SI fictif, importe le ZIP des contrats fictifs, lance l'OCR, consulte la grille et
+le détail, télécharge l'export « Format modèle OCR ». Captures d'écran dans <dossier>/captures. Échoue au moindre
+message d'erreur dans la console du navigateur ou réponse HTTP ≥ 500.
+"""
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+from app.conftest import CONTRATS, make_si_xlsx, make_zip, si_row  # noqa: E402
+
+PASSWORD = "phrase de passe fictive 2026"
+TEACHERS = [("FICTIF", "Youssef", "ZZ100001", "Médecine", "Professeur de l'enseignement supérieur"),
+            ("EXEMPLE", "Salma", "ZZ100002", "Médecine dentaire", "Médecin"),
+            ("TESTEUR", "Karim", "ZZ100003", "Pharmacie", "Médecin"),
+            ("MODELE", "Hind", "ZZ100004", "Médecine", "Médecin"),
+            ("ESSAI", "Omar", "ZZ100005", "Médecine", "Médecin"),
+            ("FICTIF", "Nadia", "ZZ100006", "Médecine", "Médecin spécialiste"),
+            ("SANS", "Fichier", "ZZ100007", "Pharmacie", "Médecin"),
+            ("PERMANENT", "Exemple", "ZZ100008", "Médecine", "Médecin")]
+ZIP = {"FICTIF Youssef/Contrat_FICTIF_Youssef_both.pdf": "Contrat_FICTIF_Youssef_both.pdf",
+       "Contrat_EXEMPLE_Salma_inst.pdf": "Contrat_EXEMPLE_Salma_inst.pdf",
+       "Divers/Contrat_TESTEUR_Karim_none.pdf": "Contrat_TESTEUR_Karim_none.pdf",
+       "Contrat_MODELE_Hind_vac_black.pdf": "Contrat_MODELE_Hind_vac_black.pdf",
+       "Contrat_ESSAI_Omar_ar.pdf": "Contrat_ESSAI_Omar_ar.pdf",
+       "Nadia/Convention_UPM_FICTIF_Nadia_complet.pdf": "Convention_UPM_FICTIF_Nadia_complet.pdf",
+       "Contrat_numerique_vide.pdf": "Contrat_numerique_vide.pdf"}
+
+
+def fixtures(work):
+    rows = [si_row(n, p, c, grade=g, dep=d, statut="Permanent" if n == "PERMANENT" else "Vacataire")
+            for n, p, c, d, g in TEACHERS]
+    si = make_si_xlsx(os.path.join(work, "extrait_SI_fictif.xlsx"), rows)
+    z = make_zip(os.path.join(work, "pieces_fictives.zip"), {k: os.path.join(CONTRATS, v) for k, v in ZIP.items()})
+    return si, z
+
+
+def main(url, work, zip_for_server=None):
+    from playwright.sync_api import expect, sync_playwright
+    os.makedirs(os.path.join(work, "captures"), exist_ok=True)
+    si, z = fixtures(work)
+    problems = []
+    shots = []
+
+    def shot(page, name):
+        p = os.path.join(work, "captures", name + ".png")
+        page.screenshot(path=p)
+        shots.append(p)
+
+    with sync_playwright() as pw:
+        exe = os.environ.get("CHROMIUM") or "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"
+        browser = pw.chromium.launch(executable_path=exe if os.path.exists(exe) else None)
+        ctx = browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR",
+                                  accept_downloads=True)
+        page = ctx.new_page()
+        page.on("console", lambda m: problems.append(f"console {m.type}: {m.text}") if m.type == "error" else None)
+        page.on("pageerror", lambda e: problems.append(f"erreur JS : {e}"))
+        page.on("response", lambda r: problems.append(f"HTTP {r.status} {r.url}") if r.status >= 500 else None)
+        page.on("requestfailed", lambda r: problems.append(f"requête échouée {r.url}")
+                if "/api/events" not in r.url else None)
+
+        # 1. première connexion
+        page.goto(url)
+        page.fill("#pw1", PASSWORD)
+        page.fill("#pw2", PASSWORD)
+        shot(page, "01_creation_compte")
+        page.click("text=Créer mon compte")
+        expect(page.locator(".code-box")).to_be_visible()
+        shot(page, "02_code_de_secours")
+        page.click("text=J'ai noté mon code")
+
+        # 2. import SI
+        expect(page.locator("h1", has_text="Imports")).to_be_visible()
+        page.set_input_files("#si-file", si)
+        page.click("text=Lire le fichier")
+        expect(page.locator("h2", has_text="Correspondance des colonnes")).to_be_visible()
+        shot(page, "03_correspondance_colonnes")
+        page.click("text=Continuer : voir les écarts")
+        expect(page.locator("h2", has_text="Récapitulatif du premier import")).to_be_visible()
+        shot(page, "04_recapitulatif_import")
+        page.click("text=Valider l'import")
+        page.locator(".modal button", has_text="Annuler").click()      # « Lancer le traitement ? » : plus tard
+
+        # 3. import ZIP
+        page.fill("#zip-path", zip_for_server or z)
+        page.click("text=Importer ce ZIP / dossier")
+        expect(page.locator(".modal h2", has_text="Lancer le traitement")).to_be_visible(timeout=120_000)
+        shot(page, "05_zip_importe")
+        page.locator(".modal button", has_text="Aller au traitement").click()
+
+        # 4. traitement OCR
+        expect(page.locator("h1", has_text="Traitement OCR")).to_be_visible()
+        page.locator("button", has_text="Traiter les").click()
+        time.sleep(2)
+        shot(page, "06_traitement_en_cours")
+        expect(page.locator("h2", has_text="terminé")).to_be_visible(timeout=600_000)
+        shot(page, "07_traitement_termine")
+
+        # 5. enseignants
+        page.click("a[data-tab=enseignants]")
+        expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
+        n_rows = page.locator(".tabulator-row").count()
+        assert n_rows == 7, f"{n_rows} lignes (7 vacataires attendus, permanent masqué)"
+        shot(page, "08_grille_enseignants")
+        page.locator(".tabulator-row", has_text="Nadia").first.click()
+        expect(page.locator(".drawer")).to_be_visible()
+        expect(page.locator(".drawer")).to_contain_text("Oui – signé et légalisé")
+        shot(page, "09_detail_enseignant")
+        page.click(".drawer header button")
+
+        # 6. export « Format modèle OCR »
+        page.click("a[data-tab=exports]")
+        page.locator("label", has_text="Adresse mail").locator("input").check()
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("text=Télécharger le fichier Excel")
+        out = os.path.join(work, "export_format_modele_OCR.xlsx")
+        dl.value.save_as(out)
+        shot(page, "10_export")
+        from openpyxl import load_workbook
+        ws = load_workbook(out).worksheets[0]
+        hdr = [c.value for c in ws[2]]
+        assert hdr[2] == " Departement d'attache" and hdr[3] == "Grade" and hdr[-1] == "SI – Adresse mail", hdr
+        assert ws.max_row == 2 + 7
+
+        # 7. journal d'audit
+        page.click("a[data-tab=journal]")
+        expect(page.locator("td", has_text="import SI validé")).to_be_visible()
+        shot(page, "11_journal_audit")
+        browser.close()
+    real = [p for p in problems if "favicon" not in p]
+    print("captures :", len(shots))
+    if real:
+        print("PROBLÈMES :\n" + "\n".join(real))
+        sys.exit(1)
+    print("PARCOURS OK")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    zs = a[a.index("--chemin-zip-vu-par-le-serveur") + 1] if "--chemin-zip-vu-par-le-serveur" in a else None
+    main(a[0], a[1], zs)

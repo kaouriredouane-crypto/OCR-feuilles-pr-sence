@@ -88,8 +88,8 @@ def create_app():
     async def wrong(_request, _exc):
         return err(401, "Mot de passe ou code de secours incorrect.", "wrong")
 
-    from .api import auth, bundles, exports, imports, jobs, teachers
-    for r in (auth.router, imports.router, bundles.router, jobs.router, teachers.router, exports.router):
+    from .api import auth, bundles, exports, imports, jobs, misc, teachers
+    for r in (auth.router, imports.router, bundles.router, jobs.router, teachers.router, exports.router, misc.router):
         app.include_router(r, prefix="/api")
 
     @app.get("/")

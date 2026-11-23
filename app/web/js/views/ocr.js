@@ -1,0 +1,75 @@
+// Onglet Traitement OCR : proposition, file d'attente, progression en direct, pause / reprise / annulation, erreurs.
+import { api, h, clear, toast, showError, confirmBox, duration, dateTimeFR, fill, put } from "../core.js";
+
+let es, panel, propCard;
+
+export function leave() { if (es) { es.close(); es = null; } }
+
+export async function render(main) {
+  propCard = h("div.card");
+  panel = h("div.card");
+  put(main, h("h1", "Traitement OCR"), propCard, panel);
+  await renderProposal();
+  renderJob(await api("/jobs/current"));
+  es = new EventSource("/api/events");
+  es.onmessage = (ev) => { try { renderJob(JSON.parse(ev.data)); } catch { /* ignoré */ } };
+}
+
+async function renderProposal() {
+  const p = await api("/jobs/proposal");
+  const n = p.nouveaux + p.modifiés + p.incomplets;
+  fill(propCard, h("h2", "Que faut-il traiter ?"),
+    h("div.kpis", kpi(p.nouveaux, "nouveaux (jamais traités)"), kpi(p.modifiés, "modifiés (SI ou pièces)"),
+      kpi(p.incomplets, "incomplets ou score < 80 %"), kpi(p.tout, "vacataires actifs au total")),
+    h("div.row",
+      h("button.primary", { disabled: !n, onclick: () => start("proposition") }, `Traiter les ${n} dossier(s) proposé(s)`),
+      h("button", { disabled: !p.tout, onclick: async () => {
+        if (await confirmBox("Tout relancer", `Les ${p.tout} dossiers seront analysés de nouveau. Les fichiers déjà lus ne sont ` +
+          "pas relus (cache) : c'est rapide sauf pour les nouvelles pièces.", "Tout relancer")) start("tout");
+      } }, "Tout relancer")),
+    h("p.small.muted", "Les enseignants « Permanent » ne sont pas traités. Les corrections manuelles ne sont jamais écrasées ",
+      "par une relance. Vous pouvez fermer le navigateur : le traitement continue tant que l'application est ouverte, et ",
+      "reprend tout seul après un redémarrage du PC."));
+}
+const kpi = (n, l) => h("div.kpi", h("b", n), h("span", l));
+
+async function start(scope) {
+  try { await api("/jobs", { method: "POST", body: { scope } }); toast("Traitement lancé.", "ok"); renderJob(await api("/jobs/current")); }
+  catch (e) { showError(e); }
+}
+
+let lastState = null;
+function renderJob(j) {
+  if (!panel) return;
+  if (!j || !j.id) { fill(panel, h("h2", "File d'attente"), h("p.muted", "Aucun traitement pour l'instant.")); return; }
+  const active = ["en cours", "en pause", "en attente"].includes(j.state);
+  const pcT = j.total ? Math.round(100 * j.done / j.total) : 0;
+  const pcF = j.files_total ? Math.round(100 * j.files_done / j.files_total) : 100;
+  fill(panel, h("h2", `Traitement n° ${j.id} – ${j.state}`),
+    h("p", `Dossiers analysés : ${j.done} / ${j.total}`, j.errors ? ` (${j.errors} avec un fichier illisible ou une erreur)` : ""),
+    h("div.progress", { role: "progressbar", "aria-valuenow": pcT, "aria-valuemin": 0, "aria-valuemax": 100 }, h("div", { style: `width:${pcT}%` })),
+    h("p.small", `Fichiers à lire : ${j.files_done} / ${j.files_total} (les autres sont déjà en cache)`),
+    h("div.progress", h("div", { style: `width:${pcF}%` })),
+    j.state === "en cours" ? h("p", "Temps restant estimé : ", h("b", duration(j.eta_seconds)), j.workers ? h("span.muted", ` – ${j.workers} lecture(s) en parallèle`) : null) : null,
+    j.current && j.current.length ? h("p.small.muted", "En cours : " + j.current.map((c) => `${c.nom} ${c.prenom}`).join(", ")) : null,
+    h("p.small.muted", `Lancé le ${dateTimeFR(j.created_at)}`, j.finished_at ? ` – terminé le ${dateTimeFR(j.finished_at)}` : ""),
+    active ? h("div.row",
+      j.state === "en cours" ? h("button", { onclick: () => ctl(j.id, "pause") }, "Mettre en pause") : null,
+      j.state === "en pause" ? h("button.primary", { onclick: () => ctl(j.id, "resume") }, "Reprendre") : null,
+      h("button.danger", { onclick: async () => { if (await confirmBox("Annuler le traitement", "Les dossiers déjà analysés sont conservés.", "Annuler le traitement", true)) ctl(j.id, "cancel"); } }, "Annuler")) : null,
+    j.errors ? h("button", { onclick: () => showErrors(j.id) }, "Voir le journal des erreurs") : null);
+  if (lastState && lastState !== j.state && !active) { renderProposal(); if (j.state === "terminé") toast("Traitement terminé.", "ok"); }
+  lastState = j.state;
+}
+
+async function ctl(id, action) {
+  try { renderJob(await api(`/jobs/${id}/${action}`, { method: "POST" })); } catch (e) { showError(e); }
+}
+
+async function showErrors(id) {
+  const rows = await api(`/jobs/${id}/errors`);
+  const { modal } = await import("../core.js");
+  modal("Journal des erreurs", h("div.scroll", h("table.simple", h("tbody", rows.map((r) =>
+    h("tr", h("td", `${r.nom} ${r.prenom}`), h("td", r.error))))),
+  h("p.small.muted", "Un fichier illisible (mot de passe, fichier abîmé) est signalé dans les observations du dossier ; les autres pièces sont analysées.")));
+}
