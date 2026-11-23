@@ -27,6 +27,8 @@ La visionneuse doit pouvoir afficher les pièces même si le ZIP a été déplac
 - **A.** Copie **chiffrée** des seuls fichiers rattachés, dédupliquée (un fichier identique n'est stocké qu'une fois).
   Ordre de grandeur : 1 à 5 Mo par enseignant → 4 à 20 Go pour 4 000 enseignants. Pouvez-vous indiquer la taille
   d'un ZIP OneDrive actuel et son nombre d'enseignants ?
+  *Information reçue le 23/11/2026* : un ZIP actuel pèse 1 253 109 Ko (≈ 1,2 Go). Avec le volume doublé
+  (§ 10), l'option A occuperait **environ 2,5 à 3 Go** (déduplication entre ZIP successifs). En attente du choix A/B.
 - B. On garde seulement le chemin du ZIP : pas de place utilisée, mais la visionneuse affichera « ZIP introuvable »
   s'il a été déplacé.
 
