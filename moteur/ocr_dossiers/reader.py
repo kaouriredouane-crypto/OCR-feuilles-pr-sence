@@ -1,0 +1,586 @@
+"""Lecture des fichiers : texte natif (PDF/DOCX) ou OCR Tesseract (scans, images).
+
+Tout fonctionne hors ligne. Chaque page produit un dict :
+  {"text", "method" ("texte"|"ocr"), "conf" (0-100), "page", "rot", "script", "lines", "zones"}
+"lines" = liste de lignes OCR avec boîtes de mots (pour lire les zones manuscrites).
+"""
+import io
+import os
+import re
+import statistics
+
+from PIL import Image, ImageOps, ImageFilter
+
+DPI = 300
+MIN_TEXT_CHARS = 40          # en dessous : la page PDF est considérée comme scannée
+
+_APIS = {}
+TESSDATA = None
+
+
+def set_tessdata(path):
+    global TESSDATA
+    TESSDATA = path
+
+
+def _api(lang, psm):
+    import tesserocr
+    key = (lang, psm)
+    if key not in _APIS:
+        _APIS[key] = tesserocr.PyTessBaseAPI(path=TESSDATA, lang=lang, psm=psm)
+    return _APIS[key]
+
+
+# ---------------------------------------------------------------- images ---
+def _prepare(img):
+    img = ImageOps.exif_transpose(img)
+    if img.mode not in ("L", "RGB"):
+        img = img.convert("RGB")
+    # limite la taille (photos de téléphone très grandes)
+    w, h = img.size
+    m = max(w, h)
+    if m > 4200:
+        r = 4200 / m
+        img = img.resize((int(w * r), int(h * r)), Image.LANCZOS)
+    elif m < 1600:
+        r = 2200 / m
+        img = img.resize((int(w * r), int(h * r)), Image.LANCZOS)
+    return img
+
+
+def _osd(img):
+    """Orientation + écriture (Latin/Arabic). Renvoie (rotation_a_appliquer, script, conf)."""
+    import tesserocr
+    try:
+        api = _api("osd", tesserocr.PSM.OSD_ONLY)
+        g = img.convert("L")
+        g.thumbnail((2000, 2000))
+        api.SetImage(g)
+        r = api.DetectOrientationScript()
+        if not r:
+            return 0, "", 0.0
+        return int(r.get("orient_deg", 0)), r.get("script_name", ""), float(r.get("orient_conf", 0))
+    except Exception:
+        return 0, "", 0.0
+
+
+def _rotate(img, deg):
+    # orient_deg = angle dont la page est tournée (sens antihoraire) : on corrige
+    if deg in (90, 180, 270):
+        return img.rotate(deg, expand=True, fillcolor="white")
+    return img
+
+
+def _ocr_full(img, lang):
+    import tesserocr
+    api = _api(lang, tesserocr.PSM.AUTO)
+    api.SetImage(img)
+    text = api.GetUTF8Text() or ""
+    confs = [c for c in api.AllWordConfidences() if c >= 0]
+    conf = statistics.mean(confs) if confs else 0.0
+    lines = []
+    try:
+        ri = api.GetIterator()
+        level_line = tesserocr.RIL.TEXTLINE
+        level_word = tesserocr.RIL.WORD
+        cur = None
+        if ri is not None:
+            while True:
+                if ri.IsAtBeginningOf(level_line):
+                    if cur:
+                        lines.append(cur)
+                    bb = ri.BoundingBox(level_line)
+                    cur = {"bbox": bb, "words": []}
+                w = ri.GetUTF8Text(level_word)
+                wb = ri.BoundingBox(level_word)
+                if w and wb and cur is not None:
+                    cur["words"].append({"t": w, "b": wb, "c": ri.Confidence(level_word)})
+                if not ri.Next(level_word):
+                    break
+            if cur:
+                lines.append(cur)
+    except Exception:
+        pass
+    return text, conf, lines
+
+
+def _ink_mask(img):
+    """Isole l'encre de couleur (stylo bleu) : le texte imprimé noir et les pointillés disparaissent."""
+    if img.mode != "RGB":
+        return None
+    r, g, b = img.split()
+    from PIL import ImageChops
+    diff = ImageChops.subtract(b, r)                 # bleu nettement > rouge
+    mask = diff.point(lambda p: 0 if p > 35 else 255)
+    if sum(1 for p in mask.getdata() if p == 0) < 40:  # pas d'encre colorée
+        return None
+    mask = mask.filter(ImageFilter.MinFilter(3))      # épaissit le trait
+    return mask
+
+
+def ocr_digits(img):
+    """OCR d'une petite zone : chiffres, / et - seulement. Renvoie une liste de candidats."""
+    import tesserocr
+    out = []
+    w, h = img.size
+    if w < 20 or h < 10:
+        return out
+    variants = []
+    ink = _ink_mask(img)
+    if ink is not None:
+        variants.append(ink.resize((w * 2, h * 2), Image.LANCZOS))
+    g = img.convert("L").resize((w * 2, h * 2), Image.LANCZOS)
+    variants += [g, g.point(lambda p: 255 if p > 150 else 0)]
+    for psm in (tesserocr.PSM.SINGLE_LINE, tesserocr.PSM.SPARSE_TEXT, tesserocr.PSM.SINGLE_WORD):
+        api = _api("eng", psm)
+        api.SetVariable("tessedit_char_whitelist", "0123456789/-")
+        for v in variants:
+            api.SetImage(v)
+            t = (api.GetUTF8Text() or "").strip()
+            t = re.sub(r"\s+", " ", t)
+            if t:
+                out.append(t)
+        api.SetVariable("tessedit_char_whitelist", "")
+    return out
+
+
+def ocr_image(img):
+    """OCR complet d'une image. Essaie la page telle quelle, puis la rotation proposée par
+    l'OSD, puis (si la lecture reste mauvaise) les autres rotations ; garde la meilleure."""
+    img = _prepare(img)
+    osd_rot, script, osd_conf = _osd(img)
+    lang = "ara+fra" if script == "Arabic" else "fra+ara"
+    tried = {}
+
+    def attempt(rot):
+        if rot in tried:
+            return tried[rot]
+        im = _rotate(img, rot)
+        t, c, l = _ocr_full(im, lang)
+        tried[rot] = (c, t, l, im)
+        return tried[rot]
+
+    first = osd_rot if (osd_rot and osd_conf >= 3.0) else 0
+    best_rot = first
+    best = attempt(first)
+    if best[0] < 75:
+        for r in ([0, osd_rot] if first != 0 or osd_rot else []) + ([90, 270, 180] if best[0] < 60 else []):
+            res = attempt(r)
+            if res[0] > best[0] + 3:
+                best, best_rot = res, r
+            if best[0] >= 80:
+                break
+    conf, text, lines, im = best
+    return {"text": text, "conf": round(conf, 1), "method": "ocr", "rot": best_rot,
+            "script": script, "lines": lines, "image": im}
+
+
+# ---------------------------------------------------------------- fichiers ---
+def read_pdf(data):
+    import fitz
+    pages = []
+    doc = fitz.open(stream=data, filetype="pdf")
+    for i, page in enumerate(doc):
+        txt = page.get_text("text") or ""
+        if len(re.sub(r"\s", "", txt)) >= MIN_TEXT_CHARS:
+            pg = {"text": txt, "conf": 100.0, "method": "texte", "page": i + 1,
+                  "rot": 0, "script": "", "lines": [], "sigv": SIG_VERSION, "ribv": RIB_VERSION}
+            if _has_sig_hint(txt):
+                try:
+                    pix = page.get_pixmap(dpi=150)
+                    img = Image.open(io.BytesIO(pix.tobytes("png")))
+                    pg["sig"] = signature_zones(img, _fitz_lines(page, 150 / 72))
+                except Exception:
+                    pg["sig"] = []
+            pages.append(pg)
+            continue
+        pix = page.get_pixmap(dpi=DPI)
+        img = Image.open(io.BytesIO(pix.tobytes("png")))
+        r = ocr_image(img)
+        r["page"] = i + 1
+        _add_sig(r)
+        pages.append(r)
+    return pages
+
+
+RIB_VERSION = 1
+
+
+def _add_rib(r):
+    """Page bancaire : seconde lecture OCR indépendante (image binarisée, modèle anglais, découpage en bloc)
+    qui sert de contre-lecture pour le RIB."""
+    import tesserocr
+    from .rib import has_hint
+    r["ribv"] = RIB_VERSION
+    img = r.get("image")
+    if img is None or not has_hint(r.get("text", "")):
+        return
+    try:
+        g = img.convert("L")
+        if max(g.size) < 3000:
+            g = g.resize((g.size[0] * 3 // 2, g.size[1] * 3 // 2), Image.LANCZOS)
+        g = g.point(lambda p: 255 if p > 165 else 0)
+        api = _api("eng", tesserocr.PSM.SINGLE_BLOCK)
+        api.SetImage(g)
+        r["alt_text"] = api.GetUTF8Text() or ""
+    except Exception:
+        r["alt_text"] = ""
+
+
+def _add_sig(r):
+    _add_rib(r)
+    r["sigv"] = SIG_VERSION
+    if _has_sig_hint(r.get("text", "")):
+        try:
+            r["sig"] = signature_zones(r.get("image"), r.get("lines"))
+        except Exception:
+            r["sig"] = []
+
+
+def read_img(data):
+    img = Image.open(io.BytesIO(data))
+    r = ocr_image(img)
+    r["page"] = 1
+    _add_sig(r)
+    return [r]
+
+
+def read_docx(data):
+    import docx
+    d = docx.Document(io.BytesIO(data))
+    parts = [p.text for p in d.paragraphs]
+    for t in d.tables:
+        for row in t.rows:
+            parts.append(" | ".join(c.text for c in row.cells))
+    pages = [{"text": "\n".join(parts), "conf": 100.0, "method": "texte", "page": 1,
+              "rot": 0, "script": "", "lines": [], "sigv": SIG_VERSION, "ribv": RIB_VERSION}]
+    # images collées dans le Word (scans de CIN, diplômes...)
+    for rel in d.part.rels.values():
+        if "image" in rel.reltype:
+            try:
+                img = Image.open(io.BytesIO(rel.target_part.blob))
+                if min(img.size) > 300:
+                    r = ocr_image(img)
+                    r["page"] = len(pages) + 1
+                    _add_sig(r)
+                    pages.append(r)
+            except Exception:
+                pass
+    return pages
+
+
+EXTS = {".pdf": read_pdf, ".jpg": read_img, ".jpeg": read_img, ".png": read_img,
+        ".tif": read_img, ".tiff": read_img, ".bmp": read_img, ".webp": read_img,
+        ".docx": read_docx}
+
+
+def read_file(name, data):
+    ext = os.path.splitext(name)[1].lower()
+    fn = EXTS.get(ext)
+    if fn is None:
+        return None
+    return fn(data)
+
+
+# ------------------------------------------ zones manuscrites (formulaire arabe) ---
+# ancre = mot imprimé situé juste à droite de la valeur manuscrite (écriture RTL)
+ZONE_ANCHORS = {
+    "total": ["للساعات"],
+    "hpw": ["بالأسبوع", "بالاسبوع"],
+    "weeks": ["الأسابيع", "الاسابيع"],
+    "year": ["سنة", "عن"],
+    "date": ["يوم"],
+}
+LABEL_WORDS = {"العدد", "الإجمالي", "الاجمالي", "للساعات", "عدد", "الساعات", "بالأسبوع",
+               "بالاسبوع", "الأسابيع", "الاسابيع", "عن", "سنة", "حرر", "ب", "يوم", ":"}
+
+
+def _clean(w):
+    return re.sub(r"[^؀-ۿ]", "", w)
+
+
+def _forms(w):
+    c = _clean(w)
+    return {c, c[::-1]} if c else set()
+
+
+def _is_label(w):
+    return any(c == l or (len(l) > 3 and l in c) for c in _forms(w) for l in LABEL_WORDS)
+
+
+def extract_zones(page):
+    """Pour les formulaires arabes à remplir à la main : lit les chiffres à gauche des libellés."""
+    img = page.get("image")
+    lines = page.get("lines") or []
+    if img is None or not lines:
+        return {}
+    W, H = img.size
+    zones = {}
+    for key, anchors in ZONE_ANCHORS.items():
+        for ln in lines:
+            words = ln["words"]
+            hit = None
+            for w in words:
+                if any(a in c for c in _forms(w["t"]) for a in anchors):
+                    hit = w
+                    break
+            if not hit:
+                continue
+            # le libellé "عن سنة" doit être sur la même ligne que "الأسابيع" ; "يوم" sur la ligne "حرر"
+            x1, y1, x2, y2 = hit["b"]
+            right = x1
+            left_lim = max(0, right - int(0.42 * W))
+            for w in words:
+                bx1, by1, bx2, by2 = w["b"]
+                if bx2 <= right - 5 and _is_label(w["t"]) and w is not hit:
+                    left_lim = max(left_lim, bx2)
+            lh = max(y2 - y1, 30)
+            top = max(0, y1 - int(0.9 * lh))
+            bot = min(H, y2 + int(0.5 * lh))
+            if right - left_lim < 30:
+                continue
+            crop = img.crop((left_lim, top, right, bot))
+            cands = ocr_digits(crop)
+            if cands:
+                zones.setdefault(key, []).extend(cands)
+            break
+    return zones
+
+
+# ------------------------------------------------------------- signatures (contrats) ---
+SIG_VERSION = 3
+SIG_HINT = (r"vacataire|intervenant|prestataire|lu et approuve|signature|contractant|le medecin|legalis|"
+            r"paraphees|المتعاقد|توقيع|الاستاذ|مصادق|الامضاء")
+# mots-clés situant la case de signature de chaque partie (texte normalisé, arabe uniformisé)
+ROLE_KEYS = {
+    "vacataire": ["vacataire", "intervenant", "intervenante", "prestataire", "contractant", "cocontractant",
+                  "approuve", "enseignant", "enseignante", "professeur", "medecin", "encadrant", "docteur",
+                  "المتعاقد", "المتعاقده", "الاستاذ", "الاستاذه", "المعني", "المتدخل", "الطبيب"],
+    "etablissement": ["president", "presidente", "directeur", "directrice", "doyen", "recteur", "universite",
+                      "employeur", "etablissement", "upm", "pedagogique",
+                      "الرييس", "رييس", "المدير", "مدير", "العميد", "الجامعه"],
+    "generique": ["signature", "signatures", "توقيع"],
+}
+
+
+def _fold_word(w):
+    from . import extract as E
+    t = E.norm(w).strip(" .,:;()«»\"'-/")
+    if re.search(r"[؀-ۿ]", t) and not re.search(r"[a-z]", t):
+        return {t, t[::-1]}                           # l'OCR peut rendre l'arabe à l'envers
+    return {t}
+
+
+def _red_mask(img_rgb):
+    """Encre rouge / rose des cachets (UPM, autorités de légalisation)."""
+    from PIL import ImageChops
+    r, g, b = img_rgb.split()
+    rb = ImageChops.subtract(r, b).point(lambda p: 255 if p > 45 else 0)
+    rg = ImageChops.subtract(r, g).point(lambda p: 255 if p > 40 else 0)
+    return ImageChops.darker(rb, rg)
+
+
+def _ink_mask(img_rgb):
+    from PIL import ImageChops
+    g = img_rgb.convert("L")
+    dark = g.point(lambda p: 255 if p < 150 else 0)
+    r, gg, b = img_rgb.split()
+    blue = ImageChops.subtract(b, r).point(lambda p: 255 if p > 35 else 0)
+    ink = ImageChops.lighter(dark, blue)
+    ink = ImageChops.subtract(ink, _red_mask(img_rgb))   # un cachet rouge n'est pas une signature
+    return ink, blue
+
+
+def signature_zones(img, lines):
+    from PIL import ImageChops
+    """Repère les cases de signature et mesure l'encre manuscrite dans chacune.
+    Renvoie une liste de dict(role, encre, couleur, h, w, verdict)."""
+    from PIL import ImageDraw
+    if img is None or not lines:
+        return []
+    img = img.convert("RGB")
+    W, H = img.size
+    _, blue_all = _ink_mask(img)
+
+    red_mask_all = _red_mask(img)
+
+    def _colored(b):
+        """Mot en encre bleue ou rouge (écriture manuscrite ou texte de cachet) : jamais un libellé imprimé."""
+        x0, y0, x1, y1 = b
+        area = max(1, (x1 - x0) * (y1 - y0))
+        box = (x0, y0, max(x0 + 1, x1), max(y0 + 1, y1))
+        return (sum(blue_all.crop(box).histogram()[128:]) > 0.03 * area or
+                sum(red_mask_all.crop(box).histogram()[128:]) > 0.03 * area)
+    anchors = []
+    for ln in lines:
+        words = ln["words"]
+        if not words or len(words) > 8:               # une mention de signature est courte
+            continue
+        lt = " ".join(w["t"] for w in words).lower()
+        if re.search(r"article|obligation|engage|\bdu vacataire\b|ci-?apr|d'une part|d'autre part|المادة|الفصل", lt):
+            continue
+        # texte d'un cachet de légalisation (« Pour le Président et par délégation »…) : pas un libellé de signature
+        if re.search(r"d[ée]l[ée]gation|l[ée]galisation|en notre pr[ée]sence|annexe administrative|arrondissement|"
+                     r"conseil communal|بتفويض|مصادق", lt):
+            continue
+        for w in words:
+            if _colored(w["b"]):
+                continue                              # écrit à la main : pas un libellé imprimé
+            forms = _fold_word(w["t"])
+            for role, keys in ROLE_KEYS.items():
+                if any(f == k or (len(k) > 5 and k in f) for f in forms for k in keys):
+                    weak = any("approuve" in f for f in forms)
+                    anchors.append({"role": role, "b": w["b"], "line": ln["bbox"], "weak": weak})
+                    break
+    if not anchors:
+        return []
+    # une seule ancre par rôle et par colonne : on garde la plus basse (bloc de signature final)
+    best = {}
+    for a in anchors:
+        col = 0 if (a["b"][0] + a["b"][2]) / 2 < W / 2 else 1
+        k = (a["role"], col)
+        # le libellé principal (« Le Vacataire ») prime sur « Lu et approuvé » ; sinon le plus bas
+        if k not in best or (best[k]["weak"] and not a["weak"]) or \
+                (best[k]["weak"] == a["weak"] and a["b"][1] > best[k]["b"][1]):
+            best[k] = a
+    anchors = list(best.values())
+    # le rôle "établissement" n'est retenu que dans la moitié basse de la page (pas l'en-tête)
+    anchors = [a for a in anchors if a["role"] != "etablissement" or a["b"][1] > 0.35 * H]
+    # dans chaque colonne : le libellé le plus bas (le bloc de signature est en bas de page)
+    cols = {}
+    for a in anchors:
+        col = 0 if (a["b"][0] + a["b"][2]) / 2 < W / 2 else 1
+        cols.setdefault(col, []).append(a)
+    chosen = []
+    for col, lst in cols.items():
+        lst.sort(key=lambda a: (-a["b"][1], {"vacataire": 0, "etablissement": 1, "generique": 2}[a["role"]]))
+        chosen.append((col, lst[0]))
+    ink_all, _ = _ink_mask(img)
+    # efface le texte imprimé lu avec confiance (on garde les "mots" illisibles : souvent l'écriture manuscrite)
+    clean = ink_all.copy()
+    dr = ImageDraw.Draw(clean)
+    hs = sorted(w["b"][3] - w["b"][1] for ln in lines for w in ln["words"] if w.get("c", 0) >= 70)
+    med_h = hs[len(hs) // 2] if hs else 40
+    for ln in lines:
+        for w in ln["words"]:
+            txt = re.sub(r"[^\w؀-ۿ]", "", w["t"])
+            x0, y0, x1, y1 = w["b"]
+            if w.get("c", 0) < 70 or len(txt) < 2 or (y1 - y0) > 1.8 * med_h:
+                continue                              # pas un mot imprimé sûr : peut-être une signature
+            box = blue_all.crop((x0, y0, max(x0 + 1, x1), max(y0 + 1, y1)))
+            if sum(box.histogram()[128:]) > 0.03 * max(1, (x1 - x0) * (y1 - y0)):
+                continue                              # mot en couleur = écrit à la main
+            dr.rectangle((x0 - 2, y0 - 2, x1 + 2, y1 + 2), fill=0)
+    red_all = _red_mask(img)
+
+    def measure(box):
+        """Encre manuscrite dans une zone (texte imprimé, traits et cachets rouges retirés)."""
+        bx0, by0, bx1, by1 = [int(v) for v in box]
+        zone = clean.crop((bx0, by0, bx1, by1))
+        zw, zh = zone.size
+        if zw < 30 or zh < 30:
+            return None
+        rows = zone.resize((1, zh), Image.BOX)
+        drz = ImageDraw.Draw(zone)
+        for yy, v in enumerate(rows.getdata()):
+            if v > 0.30 * 255:                       # lignes pointillées / soulignements imprimés
+                drz.line((0, yy, zw, yy), fill=0)
+        zone = zone.filter(ImageFilter.MedianFilter(3))
+        n = sum(zone.histogram()[128:])
+        bb = zone.point(lambda p: 255 if p > 128 else 0).getbbox()
+        bh = (bb[3] - bb[1]) / H if bb else 0.0
+        bw = (bb[2] - bb[0]) / W if bb else 0.0
+        blue = blue_all.crop((bx0, by0, bx1, by1)).filter(ImageFilter.MedianFilter(3))
+        colored = sum(blue.histogram()[128:]) / max(1, zw * zh)
+        cbb = blue.point(lambda p: 255 if p > 128 else 0).getbbox()
+        ch = (cbb[3] - cbb[1]) / H if cbb else 0.0
+        cw = (cbb[2] - cbb[0]) / W if cbb else 0.0
+        ratio = n / max(1, zw * zh)
+        if colored >= 0.0015 and ch >= 0.015 and cw >= 0.04:
+            verdict = "signe"                             # encre bleue/violette : jamais du texte imprimé
+            bh, bw = max(bh, ch), max(bw, cw)
+        elif ratio >= 0.004 and bh >= 0.018 and bw >= 0.05:
+            verdict = "signe"
+        elif ratio < 0.0012 or bh < 0.008:
+            verdict = "vide"
+        else:
+            verdict = "douteux"
+        return {"encre": round(ratio, 5), "couleur": round(colored, 5), "h": round(bh, 4), "w": round(bw, 4),
+                "verdict": verdict}
+
+    def stamp_level(box):
+        """Cachets (encre bleue ou rouge, y compris leur texte imprimé) : indice de légalisation."""
+        bx0, by0, bx1, by1 = [int(v) for v in box]
+        if bx1 - bx0 < 30 or by1 - by0 < 30:
+            return "aucun", 0.0
+        m = ImageChops.lighter(blue_all.crop((bx0, by0, bx1, by1)), red_all.crop((bx0, by0, bx1, by1)))
+        m = m.filter(ImageFilter.MedianFilter(3))
+        r = sum(m.histogram()[128:]) / max(1, (bx1 - bx0) * (by1 - by0))
+        bb = m.point(lambda p: 255 if p > 128 else 0).getbbox()
+        h = (bb[3] - bb[1]) / H if bb else 0.0
+        if r >= 0.01 and h >= 0.04:
+            return "fort", round(r, 4)
+        if r >= 0.002 and h >= 0.015:
+            return "faible", round(r, 4)
+        return "aucun", round(r, 4)
+
+    def find_rule(x0_, x1_, ytop, ybot):
+        """Ligne de signature imprimée sous le libellé (premier trait horizontal)."""
+        if ybot - ytop < 10:
+            return None
+        strip = clean.crop((int(x0_), int(ytop), int(x1_), int(ybot)))
+        rows = strip.resize((1, strip.size[1]), Image.BOX).getdata()
+        for yy, v in enumerate(rows):
+            if v > 0.30 * 255:
+                return int(ytop) + yy
+        return None
+
+    out = []
+    two_cols = len(chosen) >= 2
+    for col, a in chosen:
+        x0, y0, x1, y1 = a["b"]
+        lx0, ly0, lx1, ly1 = a["line"]
+        lh = max(ly1 - ly0, y1 - y0, 20)
+        if two_cols:
+            zx0, zx1 = (0, W // 2) if col == 0 else (W // 2, W)
+        else:
+            zx0, zx1 = max(0, x0 - int(0.15 * W)), min(W, x0 + int(0.40 * W))
+        zy0 = max(0, y0 - int(0.3 * lh))
+        rule = find_rule(zx0, zx1, y1 + int(0.3 * lh), min(H, y1 + int(0.16 * H)))
+        if rule is not None:
+            # signature au-dessus de la ligne (et un peu en dessous), légalisation en dessous
+            sig = measure((zx0, zy0, zx1, min(H, rule + int(0.006 * H))))   # le cachet commence juste sous la ligne
+            legal_box = (max(0, zx0 - int(0.05 * W)), rule + int(0.004 * H),
+                         min(W, zx1 + int(0.05 * W)), min(H, rule + int(0.25 * H)))
+        else:
+            sig = measure((zx0, zy0, zx1, min(H, y1 + int(0.17 * H))))
+            legal_box = (zx0, min(H, y1 + int(0.06 * H)), zx1, min(H, y1 + int(0.30 * H)))
+        if sig is None:
+            continue
+        lvl, lratio = stamp_level(legal_box)
+        red = red_all.crop((zx0, zy0, zx1, min(H, y1 + int(0.22 * H)))).filter(ImageFilter.MedianFilter(3))
+        rouge = sum(red.histogram()[128:]) / max(1, red.size[0] * red.size[1])
+        sig.update({"role": a["role"], "col": col, "rouge": round(rouge, 5), "ligne": rule is not None,
+                    "tampon": lvl, "tampon_ratio": lratio})
+        out.append(sig)
+    return out
+
+
+def _has_sig_hint(text):
+    from . import extract as E
+    return bool(E.rx(SIG_HINT).search(re.sub(r"\s+", " ", E.norm(text))))
+
+
+def _fitz_lines(page, scale):
+    """Lignes/mots d'une page PDF texte au format OCR (coordonnées en pixels du rendu)."""
+    lines = {}
+    for x0, y0, x1, y1, w, b, l, _n in page.get_text("words"):
+        k = (b, l)
+        box = (int(x0 * scale), int(y0 * scale), int(x1 * scale), int(y1 * scale))
+        if k not in lines:
+            lines[k] = {"bbox": list(box), "words": []}
+        L = lines[k]
+        L["bbox"] = [min(L["bbox"][0], box[0]), min(L["bbox"][1], box[1]),
+                     max(L["bbox"][2], box[2]), max(L["bbox"][3], box[3])]
+        L["words"].append({"t": w, "b": box, "c": 99})
+    return list(lines.values())

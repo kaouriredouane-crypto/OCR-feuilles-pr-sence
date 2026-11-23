@@ -1,0 +1,97 @@
+"""Contrôle du grade (colonne « Contrôle grade ») — règles validées avec l'utilisateur (v1.1 → v1.7).
+Chaque cas : texte de pièce FICTIF, grade SI, début attendu du verdict."""
+import re
+import pytest
+from conftest import page
+
+def att(t):
+    return [("ATT_X.pdf", [page(t)])]
+
+ATT_FMP = ("Université Cadi Ayyad\nFaculté de Médecine et de Pharmacie\nMarrakech\nATTESTATION DE TRAVAIL\n"
+           "Le Doyen de la Faculté de Médecine et de Pharmacie atteste que\nM. X\n{rang}\nSpécialité : {sp}\n"
+           "exerce ses fonctions à ce jour.\nFait à Marrakech le 10/09/2025")
+ATT_DOYEN = ("ATTESTATION DE TRAVAIL\nLe Doyen de la Faculté atteste que\nPr. X\n{rang}\n{sp}\n"
+             "est en fonction à ce jour.\nFait à Marrakech le 12/09/2025")
+ATT_FS = ("Université Cadi Ayyad\nFaculté des Sciences Semlalia\nMarrakech\nATTESTATION DE TRAVAIL\n"
+          "Le Doyen de la Faculté des Sciences Semlalia atteste que\nM. X\nProfesseur de l'Enseignement Supérieur\n"
+          "Département de Biologie\nSpécialité : Biologie cellulaire et Biochimie\nexerce ses fonctions à ce jour.\n"
+          "Fait à Marrakech le 10/09/2025")
+ATT_FS_AR = ("جامعة القاضي عياض\nكلية العلوم السملالية\nمراكش\nشهادة العمل\nيشهد عميد كلية العلوم السملالية أن السيد X\n"
+             "أستاذ التعليم العالي\nشعبة البيولوجيا\nحرر بمراكش في 10/09/2025")
+ATT_FMD = ("Université Mohammed V\nFaculté de Médecine Dentaire de Rabat\nATTESTATION DE TRAVAIL\nLe Doyen atteste que M. X, "
+           "Professeur de l'Enseignement Supérieur, exerce à ce jour.\nFait le 10/09/2025")
+AUT_AR = ("جامعة القاضي عياض\nكلية الطب والصيدلة\nطلب إلقاء ساعات إضافية\nالاسم : X\nالإطار : {g}\nالتخصص : طب الأطفال\n"
+          "العدد الإجمالي للساعات : 28\nحرر بمراكش يوم 03/06/2026")
+PES_MED = "Professeur de l'enseignement supérieur - médecin"
+
+CASES = [
+    # --- profession déduite de la spécialité (v1.2)
+    ("PES + Cardiologie → PES médecin conforme", ATT_DOYEN.format(rang="Professeur de l'Enseignement Supérieur", sp="Spécialité : Cardiologie"), PES_MED, "Conforme"),
+    ("PES + Cardiologie, SI non-médecin → refus", ATT_DOYEN.format(rang="Professeur de l'Enseignement Supérieur", sp="Spécialité : Cardiologie"), "PES non-médecin", "Non conforme → proposé : Professeur de l'enseignement supérieur - médecin"),
+    ("Pédiatrie sans le mot Spécialité", ATT_DOYEN.format(rang="Professeur de l'Enseignement Supérieur", sp="Pédiatrie"), PES_MED, "Conforme"),
+    ("PA + Néphrologie, SI PA non médecin → refus", ATT_DOYEN.format(rang="Professeur Assistant", sp="Néphrologie"), "PA non médecin ", "Non conforme → proposé : Professeur assistant - médecin"),
+    ("PES + Parodontologie → dentiste", ATT_DOYEN.format(rang="Professeur de l'Enseignement Supérieur", sp="Spécialité : Parodontologie"), PES_MED, "Non conforme → proposé : Professeur de l'enseignement supérieur - médecin dentiste"),
+    ("Biochimie (médecin OU pharmacien) → profession non vérifiée", ATT_DOYEN.format(rang="Professeur de l'Enseignement Supérieur", sp="Spécialité : Biochimie"), "Professeur de l'enseignement supérieur - pharmacien", "Conforme (profession non vérifiée)"),
+    ("PES sans profession lisible, SI PES non-médecin → accepté non vérifié", ATT_DOYEN.format(rang="Professeur de l'Enseignement Supérieur", sp=""), "PES non-médecin", "Conforme (profession non vérifiée)"),
+    ("Arabe : أستاذ التعليم العالي + طب الأطفال", "السيد X\nأستاذ التعليم العالي\nالتخصص : طب الأطفال", PES_MED, "Conforme"),
+    # --- établissement émetteur prioritaire (v1.6)
+    ("Fac. Sciences + biologie, SI PES médecin → non-médecin", ATT_FS, PES_MED, "Non conforme → proposé : PES non-médecin"),
+    ("Fac. Sciences + biologie, SI PES non-médecin → conforme", ATT_FS, "PES non-médecin", "Conforme"),
+    ("Fac. Sciences en arabe", ATT_FS_AR, PES_MED, "Non conforme → proposé : PES non-médecin"),
+    ("FMP + Cardiologie, SI non-médecin → médecin", ATT_FMP.format(rang="Professeur de l'Enseignement Supérieur", sp="Cardiologie"), "PES non-médecin", "Non conforme → proposé : Professeur de l'enseignement supérieur - médecin"),
+    ("Fac. Médecine Dentaire → dentiste", ATT_FMD, PES_MED, "Non conforme → proposé : Professeur de l'enseignement supérieur - médecin dentiste"),
+    # --- qualificatif arabe final (v1.7)
+    ("أستاذ التعليم العالي المبرز = agrégé", AUT_AR.format(g="أستاذ التعليم العالي المبرز"), "Professeur agrégé - médecin", "Conforme"),
+    ("المبرز, SI PES → agrégé proposé", AUT_AR.format(g="أستاذ التعليم العالي المبرز"), PES_MED, "Non conforme → proposé : Professeur agrégé - médecin"),
+    ("أستاذ التعليم العالي seul = PES", AUT_AR.format(g="أستاذ التعليم العالي"), PES_MED, "Conforme"),
+    ("أستاذ مبرز", AUT_AR.format(g="أستاذ مبرز"), "Professeur agrégé - médecin", "Conforme"),
+    ("أستاذ التعليم العالي مساعد = assistant", AUT_AR.format(g="أستاذ التعليم العالي مساعد"), "Professeur assistant - médecin", "Conforme"),
+    ("أستاذ التعليم العالي مؤهل = habilité", AUT_AR.format(g="أستاذ التعليم العالي مؤهل"), "Professeur habilité", "Conforme"),
+    ("FR : Professeur agrégé de l'enseignement supérieur", AUT_AR.format(g="Professeur agrégé de l'enseignement supérieur"), "Professeur agrégé - médecin", "Conforme"),
+    ("FR : Professeur de l'enseignement supérieur assistant", AUT_AR.format(g="Professeur de l'enseignement supérieur assistant"), "Professeur assistant - médecin", "Conforme"),
+]
+
+
+@pytest.mark.parametrize("titre,texte,si,attendu", CASES, ids=[c[0] for c in CASES])
+def test_grade(analyse, titre, texte, si, attendu):
+    v, _, _, _ = analyse(att(texte), si)
+    assert v["grade_check"].startswith(attendu), v["grade_check"]
+
+
+# --- infirmière doctorante (v1.5) : le rang du directeur de thèse n'est pas le sien
+NURSE = [
+    ("Licence_X.pdf", [page("ROYAUME DU MAROC\nMinistère de la Santé\nInstitut Supérieur des Professions Infirmières et Techniques de Santé ISPITS Marrakech\nDIPLOME DE LICENCE\nFilière : Soins infirmiers - Option : Infirmier polyvalent\nest délivré à Mme FICTIVE Samira\nFait à Marrakech le 10/07/2015")]),
+    ("Master_X.pdf", [page("Université Cadi Ayyad\nFaculté de Médecine et de Pharmacie de Marrakech\nDIPLOME DE MASTER SPECIALISE\nSciences infirmières - Soins infirmiers en santé communautaire\nLe Doyen\nPr. AUTRE Karim\nProfesseur de l'Enseignement Supérieur\ndélivré à FICTIVE Samira le 15/07/2019")]),
+    ("Attestation_doctorat_X.pdf", [page("Université Cadi Ayyad\nCentre d'Etudes Doctorales Sciences de la Santé\nATTESTATION D'INSCRIPTION\nLe Directeur du CEDoc atteste que Mme FICTIVE Samira\nest régulièrement inscrite en 3ème année du cycle de Doctorat\nFormation doctorale : Sciences infirmières et santé\nsous la direction du Pr. AUTRE Ahmed,\nProfesseur de l'Enseignement Supérieur en Médecine Communautaire\nFaculté de Médecine et de Pharmacie de Marrakech\nFait à Marrakech le 02/10/2025")]),
+]
+
+
+@pytest.mark.parametrize("si,attendu", [
+    ("Master/DESA/DEA/Doctorant", "Conforme"),
+    ("Infirmier (Bac+3)", "Conforme"),
+    (PES_MED, "Non conforme → proposé : Infirmier (Bac+3)"),
+    ("Doctorat", "Non conforme"),
+])
+def test_infirmiere_doctorante(analyse, si, attendu):
+    v, _, _, _ = analyse(NURSE, si, "FICTIVE", "Samira")
+    assert v["grade_check"].startswith(attendu), v["grade_check"]
+
+
+def test_propositions_toujours_au_libelle_exact_de_la_table(analyse, table):
+    labels = {r[0] for r in table.rows}
+    for texte, si in [(AUT_AR.format(g="أستاذ التعليم العالي المبرز"), PES_MED),
+                      (ATT_FMP.format(rang="Professeur de l'Enseignement Supérieur", sp="Biochimie"), "Professeur assistant - médecin"),
+                      (ATT_FS, PES_MED)]:
+        v, _, _, _ = analyse(att(texte), si)
+        prop = v["grade_check"].split("proposé : ", 1)[1]
+        parts = re.findall(r"« (.+?) »", prop) or [prop]
+        assert all(p in labels for p in parts), prop
+
+
+def test_grade_si_en_arabe_reconnu(table):
+    row, score = table.match("أستاذ التعليم العالي - طبيب أسنان")
+    assert row is not None and "dentiste" in row[0]
+
+
+def test_toutes_les_lignes_de_la_table_ont_une_regle(table):
+    assert all(r[2] is not None for r in table.rows), [r[0] for r in table.rows if r[2] is None]

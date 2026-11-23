@@ -1,0 +1,168 @@
+# Annexe A — Règles métier validées (moteur OCR v1.0 → v1.8)
+
+Chaque règle a été demandée ou validée par l'utilisateur. Les tests correspondants sont indiqués entre crochets.
+**Aucune de ces règles ne doit changer sans son accord.**
+
+---
+
+## A1. Sources et rattachement des fichiers
+- Source = ZIP téléchargé depuis OneDrive (ou dossier) ; tous les sous-dossiers sont lus ; noms de fichiers ZIP
+  non UTF-8 réparés (cp437 → utf-8 / cp850). Formats : PDF, JPG, JPEG, PNG, TIFF, BMP, WEBP, DOCX (+ images collées).
+- Un fichier appartient à un enseignant si **nom ET prénom** apparaissent dans le nom du fichier **ou d'un dossier
+  parent**, sans tenir compte des accents, de la casse, de l'ordre ni des séparateurs ; tolérance de frappe
+  (similarité ≥ 88 % pour les mots de 5 lettres et plus).
+- Fichier qui ne correspond qu'au nom (sans le prénom) : **non utilisé**, signalé « fichier possible à vérifier ».
+- **Tous les fichiers d'un même enseignant sont lus** ; fichiers non attribués listés à part.
+
+## A2. Lecture
+- PDF avec couche texte (≥ 40 caractères) : texte natif (fiable à 100 %). Sinon rendu 300 dpi + OCR.
+- OCR Tesseract : détection d'orientation (OSD) ; on essaie la page telle quelle, puis la rotation OSD, puis (si la
+  qualité reste < 60) les autres rotations ; on garde la meilleure. Langue `ara+fra` si écriture arabe détectée,
+  sinon `fra+ara`. Modèles `tessdata_best` pour fra/ara.
+- Cache des lectures par empreinte du fichier (+ version de lecture) : un fichier déjà lu n'est jamais relu ;
+  seules les pages concernées par une nouvelle détection (signatures v3, RIB v1) sont relues.
+- Arabe : l'OCR peut rendre les mots à l'envers ; normalisation des formes de alif/hamza/ta marbuta/ya.
+
+## A3. Classement des pages (type de pièce)
+Score par mots-clés FR/AR + indices du nom de fichier : CIN, RIB, CV, DIPLOME, AUTORISATION, ATT_TRAVAIL,
+ATT_ORDRE, ATT_RETRAITE, ENGAGEMENT, CONTRAT, AUTRE. Règles particulières :
+- Une décision de l'Ordre qui cite un diplôme reste « Attestation de l'Ordre ».
+- Un CV liste beaucoup d'années en début de ligne → bonus CV (sauf document officiel).
+- Page sans type qui suit un CV (texte natif) → CV ; page sans type qui suit un contrat → contrat.
+- Le modèle réel UPM « **Convention d'encadrement à durée déterminée** » est un contrat
+  (« UPM PEDAGOGIQUE SA », « Ci-après "Le Médecin" », « Toutes les parties de la convention doivent être
+  paraphées… »). [test_contrats::test_classement_convention_upm]
+
+## A4. Colonnes et valeurs (modèle Excel)
+Colonnes retrouvées **par leur titre** (ligne 2), quelle que soit leur position ; colonnes absentes créées à la fin.
+| Champ | Règle |
+|---|---|
+| Nom, Prénom, Grade | **saisis depuis le SI, jamais modifiés** |
+| Département d'attache | **saisi depuis le SI, jamais modifié, jamais utilisé dans les contrôles** [test_excel] |
+| Établissement (D) | autorisation / attestation de travail > CV (fonction actuelle, sigles développés : FMDR, FMPM…) ; le contrat n'est jamais une source |
+| Diplômes (E) | liste « année libellé » tirée du CV (hors bac, thèse, participation…), sinon titres lus sur les diplômes |
+| Spécialité (F) | dictionnaire de 78 spécialités FR/AR, priorité aux pièces officielles |
+| N° CIN (G) | voir A6 |
+| Privé/public (H) | mots-clés publics/privés + n° PPR (= public) |
+| I | types trouvés parmi Engagement / Attestation de retraite / Attestation de l'Ordre / Autorisation, sinon « Non » |
+| J Contrat | voir A8 |
+| K Diplômes | Oui / Non / « À vérifier » (le CV cite des diplômes mais aucune copie reconnue) |
+| L CV | Oui / Non |
+| M | Attestation de travail / de l'Ordre, sinon « Non » |
+| N–R Autorisation | voir A7 |
+| S Observations | pièces manquantes, contradictions, valeurs douteuses, fichiers possibles, fichiers illisibles |
+| T Score | moyenne des champs : 100 % confirmé (chiffre de contrôle, texte natif ou deux pièces concordantes), 70 % lu une fois, 30 % douteux, 0 % absent ; < 80 % = ligne jaune |
+| NOTE / VALIDATION | notes de l'utilisateur : jamais modifiées (voir A11) |
+| Contrôle grade | voir A5 |
+| RIB, Score RIB, Banque | voir A9 |
+
+Conflits entre pièces : pièces officielles > CV (autorisation > attestation travail/Ordre > CIN > CV) ; entre deux
+pièces officielles, la plus récente ; chaque conflit est écrit dans les observations.
+
+## A5. Contrôle du grade [test_grades]
+- Le grade SI (colonne Grade) est comparé aux pièces ; verdict : **Conforme** (vert) / **Non conforme → proposé : …**
+  (rouge, le grade SI est surligné en rouge) / **Non justifié** (orange). Le grade SI n'est jamais modifié.
+- Le grade SI est rapproché de la table (libellé FR ou AR, tolérance de frappe ≥ 82 %).
+- **Les grades proposés sont toujours au libellé exact de la table de correspondance** ; profession incertaine :
+  « « libellé 1 » ou « libellé 2 » (profession à vérifier) ». [test_propositions_toujours_au_libelle_exact_de_la_table]
+- Faits détectés dans les pièces de la personne (pas le contrat ni le RIB) : rang universitaire, profession,
+  employeur public de santé, diplômes et métiers.
+- **Priorité** : 1) rang universitaire (PES, habilité, agrégé, assistant…) ; 2) employeur public de santé
+  (→ « Médecin de la santé publique ») ; 3) diplôme le plus élevé. Si plusieurs lignes restent possibles, le grade
+  SI est accepté s'il en fait partie. Grade spécialiste > généraliste, dentiste spécialiste > dentiste, doctorat > master.
+- Lignes « Indemnité mensuelle » : conformes dès que le PES est prouvé.
+- **Rang qui appartient à quelqu'un d'autre** : ignoré s'il est sur la ligne (ou les 2 lignes précédentes) d'un
+  directeur de thèse, encadrant, jury, rapporteur, visa, signature ; ou d'un bloc de signature (« Le Doyen / Pr Y /
+  PES ») **sauf** si c'est l'émetteur (« Le Doyen … atteste que le Pr X, PES ») ; dans un document de doctorant,
+  aucun rang n'est attribué à la personne. [test_infirmiere_doctorante]
+- **Qualificatif final arabe/français prioritaire** : « أستاذ التعليم العالي **المبرز** » = agrégé (pas PES),
+  « … مساعد » = assistant, « … مؤهل » = habilité ; « Professeur agrégé de l'enseignement supérieur » = agrégé ;
+  « Professeur de l'enseignement supérieur assistant » = assistant. [test_grade ids « مبرز », « FR : … »]
+- **Profession** (médecin / dentiste / pharmacien / non-médecin), dans cet ordre :
+  1. **Établissement émetteur** de l'attestation de travail ou de l'autorisation (en-tête + phrase « Le Doyen de la
+     Faculté … atteste que ») : faculté des sciences, des lettres, de droit, FST, ENS, ENSA, ENCG, EST, écoles
+     d'ingénieurs (FR/AR) → **non-médecin** quelle que soit la spécialité ; faculté de médecine dentaire → dentiste ;
+     faculté de pharmacie → pharmacien ; faculté de médecine et de pharmacie, CHU/CHR/hôpital, ministère de la Santé →
+     santé (médecin ou pharmacien, précisé par la spécialité). [test_grade ids « Fac. … »]
+  2. Mentions explicites (médecin, chirurgien-dentiste, pharmacien… ; « Médecin Colonel » d'un signataire ignoré).
+  3. **Spécialité** (Cardiologie → médecin, Parodontologie → dentiste, Pharmacie galénique → pharmacien,
+     Biochimie/Microbiologie → médecin OU pharmacien, Soins infirmiers/Kiné/Sage-femme → paramédical).
+  4. Faculté citée dans les pièces ; discipline hors santé.
+  5. **Paramédical** (infirmier, sciences infirmières, ISPITS, sage-femme, technicien de santé) → non-médecin, sauf
+     diplôme de médecin/dentiste/pharmacien prouvé.
+  - « Non-médecin » seulement sur **preuve positive** ; sinon « Conforme (profession non vérifiée) ».
+- « Doctorant(e) » n'est jamais « Doctorat ».
+
+## A6. CIN [test_rib_cin]
+- Zone MRZ (verso) : n° CIN validé par le **chiffre de contrôle global** ; dates validées par leur chiffre de
+  contrôle ; un caractère illisible n'est corrigé **que s'il était illisible et que la correction est unique**.
+- Recto : « N° ZZ999999 » (jamais le « CAN 000000 ») ; confusions I/1, O/0, B/8, S/5 sur les lettres de tête.
+- **Colonne G : le n° seulement s'il est certain** (chiffres de contrôle, ou même n° lu sur deux pages) ; sinon
+  « Oui » (carte présente) ; « Non » si aucune carte. CIN expirée → observation. Nom de la MRZ différent → observation.
+
+## A7. Autorisation (N–R)
+- Année universitaire « 20xx-20xx » ; heures en clair (FR/AR) ; **cohérence obligatoire : total = heures/semaine ×
+  semaines**, sinon les trois valeurs sont rejetées et signalées.
+- Formulaire arabe manuscrit : lecture des zones à gauche des libellés imprimés (encre bleue isolée) ; valeurs
+  acceptées seulement plausibles et cohérentes ; sinon cases vides **orange** + « Autorisation présente – heures à
+  saisir manuellement ». Rien n'est deviné.
+- Encadrants de stage (« encadrement des stagiaires ») : O, P, Q = « N/A – Encadrement ».
+- Date N = date valide la plus récente de l'autorisation ; dates futures ou < 2000 rejetées et signalées.
+
+## A8. Contrat : signature du vacataire ET légalisation [test_contrats]
+- **Contrat valide = signé par le vacataire ET signature légalisée.** La signature de l'université n'est pas exigée.
+- Case du vacataire repérée par un libellé **imprimé** court : « Le Vacataire », « L'intervenant », « Le Professeur »,
+  « **LE MEDECIN** », « Lu et approuvé » (faible), « المتعاقد »… ; établissement : « Le Président », « Pour
+  l'Université », « UPM PEDAGOGIQUE SA »… Dans chaque colonne, le libellé **le plus bas** est retenu. Ne sont jamais
+  des libellés : les mots écrits en encre bleue/rouge (manuscrit, cachets), les lignes d'articles, « ci-après »,
+  « d'une/d'autre part », et le texte des cachets de légalisation (« par délégation », « légalisation », « en notre
+  présence », « annexe administrative », « arrondissement », « conseil communal », « بتفويض », « مصادق »).
+- Mesure de l'encre manuscrite après effacement du texte imprimé sûr, des traits et des cachets rouges ; l'encre
+  bleue/violette compte toujours comme manuscrite. Si une **ligne de signature** est trouvée sous le libellé : la
+  signature est mesurée **au-dessus** de la ligne (jusqu'à 0,6 % de page en dessous), la légalisation **en dessous**.
+- Légalisation = cachets (bleus/rouges) dans la zone **ET** mention lue (« Légalisation de la signature »,
+  « signature apposée », « en notre présence », « par délégation », « certifié conforme », « annexe administrative »,
+  « conseil d'arrondissement/communal », « بتفويض », « مصادق », « تصحيح الإمضاء »…). Cachet seul ou mention seule = à vérifier.
+- Page retenue : bloc final de signatures (ligne de signature / deux colonnes, la plus loin) ; plusieurs exemplaires :
+  le meilleur fait foi. Nom de l'enseignant absent du contrat → observation.
+- Verdicts J : **Oui – signé et légalisé** (vert) · **Non signé par le vacataire** (rouge) · **Signé – NON légalisé**
+  (rouge) · **Signé – légalisation à vérifier** / **Signature à vérifier** / **Oui – signature et légalisation à
+  vérifier** (orange) · **Non** (aucun contrat).
+- Recette sur le contrat réel de l'utilisateur (reproduit fictivement dans les fixtures) : original → signé et
+  légalisé ; sans signature → non signé ; sans légalisation → signé non légalisé ; ni l'un ni l'autre → non signé.
+
+## A9. RIB et banque [test_rib_cin]
+- RIB marocain = 24 chiffres (banque 3 + ville 3 + compte 16 + clé 2), **valide si divisible par 97** ; IBAN « MA »
+  + 2 chiffres + RIB (ISO 13616). Lectures : ligne RIB, IBAN (retiré du texte avant la recherche du RIB pour ne pas
+  compter deux fois la même chaîne), champs séparés (code banque / ville / compte / clé).
+- Corrections : O→0, I→1, S→5, B→8 dans un groupe surtout numérique ; caractère illisible (« / », « ? ») complété
+  par la clé **seulement si la solution est unique** (score plafonné à 70 %). Jamais de correction d'un chiffre lisible.
+- **Score RIB 100 %** = clé exacte **ET** au moins deux lectures indépendantes concordantes (RIB + IBAN, deux passes
+  OCR — la 2ᵉ passe est faite sur image binarisée avec le modèle `eng` —, deux pages/pièces) ou PDF numérique,
+  **ET** nom du titulaire retrouvé (nom collé à un mot voisin accepté ; prénom exact + nom à ≥ 75 % accepté).
+  **70 %** = à vérifier (une seule lecture, chiffre complété, deux RIB différents, titulaire non retrouvé).
+  **0 %** = clé fausse (« … (clé invalide) »), illisible, ou pas de RIB (« Non », ajouté aux pièces manquantes).
+- **Banque** = code banque (liste Bank Al-Maghrib, 60 codes dont 27 Banque Populaire régionales) recoupé avec le
+  nom écrit sur la pièce ; vert si certain, orange si RIB incertain sans nom lisible, code inconnu ou nom différent.
+
+## A10. Pièces manquantes et observations
+Pièces attendues : CIN, CV, Diplôme, Contrat (signé et légalisé), Autorisation (sauf encadrants), Attestation
+Ordre/travail, RIB. « AUCUN FICHIER TROUVÉ » si aucun fichier. Observations séparées par « | ».
+
+## A11. Protection des validations et mises à jour [test_excel]
+- Une ligne marquée dans NOTE / VALIDATION : la note n'est jamais modifiée ; si les données changent, elles sont
+  mises à jour, la ligne passe en **bleu** et les observations commencent par « MIS À JOUR le jj/mm/aaaa : champ
+  (ancien → nouveau) » ; liste affichée en fin de traitement. Sans changement : ligne laissée intacte.
+- Sauvegarde du fichier avant chaque mise à jour (5 dernières, noms uniques même dans la même seconde) ; fichier
+  ouvert dans Excel → message « Fermez le fichier… ».
+
+## A12. Couleurs
+Vert `C6EFCE` conforme/certain · Orange `FFC000` douteux/à saisir · Rouge `FFC7CE` non conforme/non valide ·
+Jaune `FFF2CC` score < 80 % · Bleu `DDEBF7` validé puis modifié · Texte rouge `C00000` pièce absente.
+
+## Historique des versions du moteur
+1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
+spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,
+colonnes par titre, Département d'attache · 1.6 établissement émetteur, banque · 1.7 qualificatif arabe final
+(« المبرز »), libellés exacts de la table · 1.8 texte des cachets jamais pris pour un libellé de signature,
+correction MRZ non ambiguë, sauvegardes à nom unique.
