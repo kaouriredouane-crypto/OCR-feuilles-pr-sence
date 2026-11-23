@@ -116,3 +116,26 @@ qu'après validation de l'utilisateur.
   GSM, N CNSS, N passeport (en plus de CIN et RIB masqués).
 - Règles de détection SI distinctes de `config.HEADER_RULES` (le titre « …établissement public… (O-N) » serait
   sinon pris pour « Privé/public »). Le moteur n'est pas modifié.
+
+### D-022 — Import SI : Excel (.xlsx) et CSV, une feuille (validé le 23/11/2026, Q8)
+- Excel : première feuille (choix proposé si le fichier en contient plusieurs), ligne des titres détectée.
+  CSV : séparateur `;`, `,` ou tabulation détecté, encodage UTF-8 (avec ou sans BOM) ou Windows-1252 détecté.
+
+### D-023 — Export « Format modèle OCR » (validé le 23/11/2026, Q9)
+- Valeurs affichées (corrections incluses), colonne « Département d'attache » après « Grade », NOTE / VALIDATION
+  = « Validé le jj/mm/aaaa – commentaire ». Écrit par `excel_io.write_results` sur une copie du modèle.
+
+### D-024 — Contrôle croisé date de naissance et sexe SI ↔ MRZ de la CIN (validé le 23/11/2026, Q13)
+- Nouveau contrôle côté serveur (lecture par `extract.parse_mrz` sur les pages CIN, seulement si le chiffre de
+  contrôle est valide) ; écart = anomalie « à vérifier ». Aucune règle existante ni le moteur modifiés.
+  À documenter dans l'Annexe A comme nouvelle règle, avec ses tests, lors de son implémentation (phase 2).
+
+### D-025 — « Status » SI = Vacataire / Permanent (23/11/2026, Q14)
+- Champ métier `statut_si`, filtre et colonne disponibles. Le statut « Sorti » vient uniquement de l'absence dans
+  l'extrait SI (jamais de cette colonne).
+
+### D-026 — Identité : N CNIE › N passeport › nom + prénom normalisés, matricule ajouté s'il apparaît (validé le 23/11/2026, Q15)
+- Rapprochement par la première clé disponible des deux côtés ; aucune fusion automatique d'une CIN qui change :
+  proposée comme doublon probable à confirmer.
+
+### D-027 — Mot de passe : 12 caractères minimum (recommandation Q12 appliquée par défaut, modifiable sur demande)

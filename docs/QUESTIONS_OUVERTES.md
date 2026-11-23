@@ -58,11 +58,11 @@ Le filtre « Pôle » (Santé : médecine, médecine dentaire, pharmacie ; autre
 l'extrait SI**, ou faut-il une table « Département d'attache → Pôle » à remplir dans Paramètres ?
 **Recommandé** : si la colonne existe, l'utiliser ; sinon table de correspondance dans Paramètres.
 
-### Q8 — Extrait SI — ✅ titres reçus le 23/11/2026 (correspondance : ARCHITECTURE § 3.2) ; reste : Excel ou CSV ? une seule feuille ?
+### Q8 — Extrait SI — ✅ VALIDÉE le 23/11/2026 : titres reçus (ARCHITECTURE § 3.2), une seule feuille, Excel ET CSV acceptés
 Pouvez-vous envoyer **seulement la ligne des titres** de l'extrait SI (aucune donnée), et préciser : Excel ou CSV ?
 une seule feuille ? existe-t-il un **matricule** unique ? les colonnes CIN, RIB, banque y figurent-elles ?
 
-### Q9 — Export « Format modèle OCR »
+### Q9 — Export « Format modèle OCR » — ✅ VALIDÉE le 23/11/2026
 **Recommandé** : le fichier produit contient les **valeurs affichées** (corrections manuelles incluses), une
 colonne « Département d'attache » juste après « Grade » (comme votre fichier de travail actuel), et la colonne
 NOTE / VALIDATION remplie par « Validé le jj/mm/aaaa – commentaire ». D'accord ?
@@ -82,16 +82,21 @@ et Edge/Chrome récents. Le PC a-t-il des restrictions (antivirus d'entreprise, 
 
 ## Questions ajoutées après réception des titres SI (23/11/2026)
 
-### Q13 — Contrôle croisé date de naissance / sexe avec la CIN (nouveau contrôle)
+### Q13 — Contrôle croisé date de naissance / sexe avec la CIN (nouveau contrôle) — ✅ VALIDÉE le 23/11/2026
 La zone MRZ de la CIN contient la date de naissance (validée par chiffre de contrôle) et le sexe. Le moteur sait
 lire la date (`extract.parse_mrz`) mais ne la compare à rien. **Recommandé** : ajouter un contrôle croisé SI ↔ CIN
 (écart = anomalie « à vérifier »), sans modifier le moteur ni aucune règle existante. D'accord ?
 
-### Q14 — Colonne « Status »
+### Q14 — Colonne « Status » — ✅ réponse du 23/11/2026 : Vacataire / Permanent (pas un indicateur de sortie)
 Que contient-elle (ex. « Vacataire » / « Permanent », « Actif » / « Inactif ») ? Si elle indique un départ, faut-il
 s'en servir pour le statut « Sorti », en plus de l'absence de la personne dans l'extrait ?
 
-### Q15 — Identité d'un enseignant sans matricule (décision structurante)
+### Q15 — Identité d'un enseignant sans matricule (décision structurante) — ✅ VALIDÉE le 23/11/2026
 **Recommandé** : N CNIE › N passeport › nom + prénom normalisés, avec ajout automatique d'un matricule si le
 nouveau SI en fournit un (voir ARCHITECTURE § 3.2). Une CIN corrigée dans le SI entre deux imports est détectée
 (même nom, CIN différente) et proposée comme « doublon probable » à confirmer, jamais fusionnée sans vous.
+
+### Q16 — Enseignants « Permanent » dans l'extrait SI
+La colonne « Status » distingue Vacataire / Permanent. Les permanents doivent-ils être contrôlés comme les
+vacataires (mêmes pièces attendues, même traitement OCR), ou seulement conservés et filtrables ?
+**Recommandé** : tous conservés ; filtre « Statut SI » partout ; aucune règle de pièces modifiée sans votre accord.
