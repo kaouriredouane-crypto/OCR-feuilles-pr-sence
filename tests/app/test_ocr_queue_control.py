@@ -111,3 +111,31 @@ def test_un_seul_traitement_a_la_fois_et_import_non_annulable(unlocked, tmp_path
     iid = st.db.val("SELECT max(id) FROM si_import WHERE state='validé'")
     with pytest.raises(S.ImportErrorFR):
         S.cancel(st.db, iid)
+
+
+def test_temps_restant_selon_le_debit_reel(unlocked):
+    """Retour utilisateur du 24/11/2026 : 35 h affichées au lieu du temps réel (attente dans la file comptée)."""
+    from server.services import ocr_queue as Q
+    r = Q.OcrRunner(unlocked, "/inexistant", workers=3)
+    r.done_times = [100.0, 110.0, 120.0, 130.0, 140.0]          # 1 fichier toutes les 10 s
+    assert r.eta_seconds({"files_total": 1281, "files_done": 31}) == 1250 * 10
+    r.done_times = [100.0]
+    assert r.eta_seconds({"files_total": 10, "files_done": 0}) is None   # pas encore assez de mesures
+
+
+def test_recalcul_des_fichiers_restants_apres_reprise_v18(unlocked, tmp_path, monkeypatch):
+    from server.services import bundles as B
+    from server.services import ocr_queue as Q
+    st = unlocked
+    _prepare(st, tmp_path, n=4)
+    st.ocr = _fake_runner(st, monkeypatch, delay=5)
+    jid = Q.create_job(st, "tout")                  # file pas démarrée : tout reste « en attente »
+    pairs = [(t["teacher_id"], d["cache_key"]) for t in st.db.q("SELECT teacher_id FROM ocr_task WHERE job_id=?", (jid,))
+             for d in B.teacher_documents(st.db, t["teacher_id"])]
+    assert st.db.val("SELECT files_total FROM ocr_job WHERE id=?", (jid,)) == len(pairs)
+    cached = {d["cache_key"] for d in st.db.q("SELECT * FROM document")[:3]}   # reprise v1.8 de 3 fichiers
+    for ck in cached:
+        Q.cache_put(st, ck, [{"text": "x", "method": "texte", "conf": 100, "page": 1}])
+    Q.recount(st)
+    assert st.db.val("SELECT files_total FROM ocr_job WHERE id=?", (jid,)) == sum(ck not in cached for _t, ck in pairs)
+    assert B is not None

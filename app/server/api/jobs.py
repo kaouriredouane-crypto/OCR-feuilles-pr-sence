@@ -84,6 +84,7 @@ def legacy_import():
     from ..services import legacy
     st = get_state()
     r = legacy.import_all(st)
+    Q.recount(st)                        # le traitement en cours n'a plus à lire ces fichiers
     audit(st.db, "reprise de l'ancien cache v1.x", None, None, r)
     return r | legacy.status()
 

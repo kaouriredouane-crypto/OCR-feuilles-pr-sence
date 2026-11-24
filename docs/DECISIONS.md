@@ -284,3 +284,19 @@ qu'après validation de l'utilisateur.
   avec des exemples ; la correction n'est appliquée que si l'utilisateur coche « Corriger ces accents à l'import »
   (le Département d'attache est une donnée SI que le programme ne modifie jamais de lui-même), et le choix est
   noté dans le journal d'audit. Un texte correct n'est jamais modifié (testé).
+
+## Correctif 2.0.4 — 24/11/2026
+
+### D-052 — Temps restant calculé sur le débit réel
+- Constaté : « environ 35 h 43 » affiché ; la durée mesurée incluait l'attente des fichiers dans la file (×2 environ).
+  Désormais : fichiers restants ÷ fichiers réellement terminés par seconde (40 dernières lectures).
+
+### D-053 — Reprise des lectures v1.8 pendant un traitement + rappel au lancement
+- Constaté : traitement lancé sans avoir repris les 1 423 lectures de la v1.8. La reprise est possible à tout moment
+  (même pendant un traitement) et recalcule les fichiers restant à lire ; au lancement d'un traitement, une fenêtre
+  propose « Reprendre puis traiter » tant que des lectures v1.8 ne sont pas reprises.
+
+### Essai de coupure (24/11/2026, sous Wine, pièces scannées fictives)
+- Traitement lancé, tous les processus tués brutalement (kill -9) après 3 fichiers lus sur 12 ; relance par
+  double-clic, connexion : reprise automatique, 7/7 dossiers, 12/12 fichiers, 0 erreur, les 3 fichiers déjà lus
+  non relus, résultats corrects (contrat « Oui – signé et légalisé » attendu retrouvé).

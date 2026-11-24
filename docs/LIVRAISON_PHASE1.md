@@ -1,5 +1,10 @@
 # Livraison phase 1 — Socle (23/11/2026, correctif 2.0.1 du 24/11/2026)
 
+## Correctif 2.0.4 (24/11/2026)
+- Temps restant du traitement OCR réaliste (l'ancien calcul le surestimait environ du double).
+- « Reprendre les lectures » de la v1.8 possible pendant un traitement ; rappel au lancement d'un traitement.
+- Essai de coupure brutale réussi (reprise automatique, aucun fichier déjà lu relu, aucune erreur).
+
 ## Correctif 2.0.3 (24/11/2026)
 - Import du ZIP : plus d'erreur « Method Not Allowed » après une mise à jour (écrans toujours à jour).
 - Extrait SI : lecture correcte des fichiers qui mélangent deux encodages ; les accents, apostrophes et l'arabe
@@ -60,7 +65,7 @@ et la durée du premier traitement.
 ## Résultats des tests
 | Vérification | Résultat |
 |---|---|
-| Règles métier (66 tests) + application (52 tests), Linux, Python 3.12 | **134 / 134 verts** (2.0.3) |
+| Règles métier (66 tests) + application (52 tests), Linux, Python 3.12 | **136 / 136 verts** (2.0.4) |
 | Même suite sous Wine avec le Python Windows du paquet | **102 / 102 verts** (avant ajout du test de reprise v1.8, exécuté sous Linux) |
 | Résultats de l'application = résultats du moteur seul (valeurs, cellules douteuses, observations) | identiques (test dédié) |
 | Rattachement des fichiers = `engine.match_files` | identique (2 tests dédiés) |

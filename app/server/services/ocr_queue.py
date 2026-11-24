@@ -133,7 +133,7 @@ class OcrRunner:
         self._stop = False
         self._thread = None
         self._pool = None
-        self.read_times = []              # durées récentes de lecture (s), pour le temps restant
+        self.done_times = []              # instants des dernières lectures terminées (débit réel)
 
     # -- cycle de vie
     def start(self):
@@ -251,7 +251,7 @@ class OcrRunner:
                 try:
                     pages = fut.result()
                     cache_put(self.state, ck, pages)
-                    self.read_times = (self.read_times + [time.time() - t0])[-50:]
+                    self.done_times = (self.done_times + [time.time()])[-40:]
                 except cf.CancelledError:
                     pages = {"erreur": "lecture annulée"}
                 except Exception as e:
@@ -319,11 +319,14 @@ class OcrRunner:
                     c.execute("UPDATE ocr_job SET done=done+1, errors=errors+1 WHERE id=?", (jid,))
 
     def eta_seconds(self, job):
+        """Temps restant = fichiers restants / débit réellement observé (fichiers terminés par seconde).
+        (La v2.0.3 mesurait la durée depuis l'envoi dans la file, attente comprise : estimation trop haute.)"""
         left = max(0, (job["files_total"] or 0) - (job["files_done"] or 0))
-        if not left or not self.read_times:
+        t = self.done_times
+        if not left or len(t) < 3 or t[-1] <= t[0]:
             return None
-        avg = sum(self.read_times) / len(self.read_times)
-        return int(left * avg / self.workers)
+        rate = (len(t) - 1) / (t[-1] - t[0])
+        return int(left / rate)
 
 
 # ----------------------------------------------------------------------- analyse + enregistrement
@@ -359,6 +362,20 @@ def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, tod
                           (d["id"], p.get("page"), label_to_typ.get(lab, lab), p.get("method"), p.get("conf"),
                            p.get("rot"), p.get("script"), dumps(p.get("sig")), dumps(p.get("zones"))))
     return vals, doubtful, notes, detail
+
+
+def recount(state):
+    """Recalcule les fichiers restant à lire du traitement en cours (ex. après reprise des lectures v1.8)."""
+    db = state.db
+    job = db.one("SELECT * FROM ocr_job WHERE state IN ('en cours','en pause','en attente') ORDER BY id LIMIT 1")
+    if not job:
+        return
+    left = 0
+    for t in db.q("SELECT teacher_id FROM ocr_task WHERE job_id=? AND state='en attente'", (job["id"],)):
+        left += sum(1 for d in bundles.teacher_documents(db, t["teacher_id"])
+                    if not os.path.exists(cache_path(d["cache_key"])))
+    with db.tx() as c:
+        c.execute("UPDATE ocr_job SET files_total=files_done+? WHERE id=?", (left, job["id"]))
 
 
 def job_status(state):

@@ -36,7 +36,17 @@ async function renderProposal() {
 const kpi = (n, l) => h("div.kpi", h("b", n), h("span", l));
 
 async function start(scope) {
-  try { await api("/jobs", { method: "POST", body: { scope } }); toast("Traitement lancé.", "ok"); renderJob(await api("/jobs/current")); }
+  try {
+    const lg = await api("/legacy-cache");
+    if (lg.present && lg.already < lg.count) {
+      const choice = await (await import("../core.js")).modal("Lectures de la v1.8 pas encore reprises",
+        h("p", `${lg.count - lg.already} lecture(s) de l'ancienne version ne sont pas encore reprises. Les reprendre d'abord ` +
+          "évite de relire ces fichiers (gain de temps important)."),
+        [{ label: "Annuler", value: null }, { label: "Traiter quand même", value: "skip" },
+          { label: "Reprendre puis traiter", value: "import", primary: true }]);
+      if (!choice) return;
+      if (choice === "import") { toast("Reprise des lectures…"); await api("/legacy-cache/import", { method: "POST" }); }
+    } await api("/jobs", { method: "POST", body: { scope } }); toast("Traitement lancé.", "ok"); renderJob(await api("/jobs/current")); }
   catch (e) { showError(e); }
 }
 
