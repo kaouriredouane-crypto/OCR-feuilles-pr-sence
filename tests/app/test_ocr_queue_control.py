@@ -139,3 +139,18 @@ def test_recalcul_des_fichiers_restants_apres_reprise_v18(unlocked, tmp_path, mo
     Q.recount(st)
     assert st.db.val("SELECT files_total FROM ocr_job WHERE id=?", (jid,)) == sum(ck not in cached for _t, ck in pairs)
     assert B is not None
+
+
+def test_tesseract_un_seul_fil_par_processus(unlocked, monkeypatch):
+    """D-054 : OMP_THREAD_LIMIT=1 transmis aux processus de lecture (plus rapide, résultats identiques)."""
+    import os
+
+    from server.services import ocr_queue as Q
+    monkeypatch.delenv("OMP_THREAD_LIMIT", raising=False)
+    r = Q.OcrRunner(unlocked, "/inexistant", workers=1)
+    pool = r._get_pool()
+    try:
+        assert os.environ["OMP_THREAD_LIMIT"] == "1"
+        assert pool.submit(os.getenv, "OMP_THREAD_LIMIT").result(timeout=60) == "1"
+    finally:
+        r.stop()

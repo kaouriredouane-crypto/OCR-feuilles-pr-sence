@@ -143,6 +143,7 @@ func main() {
 		"PYTHONUTF8=1",
 		"OTEL_SDK_DISABLED=true",
 		"PYTHONDONTWRITEBYTECODE=1",
+		"OMP_THREAD_LIMIT=1",
 	)
 	args := append([]string{script, "--serve"}, os.Args[1:]...)
 	cmd := exec.Command(py, args...)

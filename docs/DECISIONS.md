@@ -300,3 +300,14 @@ qu'après validation de l'utilisateur.
 - Traitement lancé, tous les processus tués brutalement (kill -9) après 3 fichiers lus sur 12 ; relance par
   double-clic, connexion : reprise automatique, 7/7 dossiers, 12/12 fichiers, 0 erreur, les 3 fichiers déjà lus
   non relus, résultats corrects (contrat « Oui – signé et légalisé » attendu retrouvé).
+
+## Correctif 2.0.5 — 24/11/2026
+
+### D-054 — Tesseract limité à un fil par processus de lecture (OMP_THREAD_LIMIT=1)
+- Constaté : traitement réel très long. Tesseract (compilé avec OpenMP) lançait plusieurs fils dans chacun des
+  3 processus de lecture, qui se disputaient les cœurs. Mesuré sur 6 contrats scannés fictifs, 3 lectures en
+  parallèle : Linux 15,7 s → 10,4 s ; Windows (Wine) 21,5 s → 15,1 s, soit ≈ 30 % plus rapide. **Résultats
+  identiques à l'octet près** (même empreinte des pages lues) : aucune règle ni lecture n'est modifiée ; le moteur
+  n'est pas touché (variable d'environnement transmise aux processus). 4 processus au lieu de 3 : pas de gain mesuré.
+- Au démarrage de la file, les fichiers restant à lire sont recalculés (lectures v1.8 reprises entre-temps).
+- Essai de coupure brutale refait sur la 2.0.5 : reprise automatique, 7/7 dossiers, 12/12 fichiers, 0 erreur.

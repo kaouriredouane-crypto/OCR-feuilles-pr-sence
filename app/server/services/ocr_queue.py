@@ -140,6 +140,10 @@ class OcrRunner:
         db = self.state.db
         with db.tx() as c:                 # reprise après coupure : rien n'est perdu
             c.execute("UPDATE ocr_task SET state='en attente' WHERE state IN ('lecture','analyse')")
+        try:                               # fichiers restant à lire, à jour (ex. lectures v1.8 reprises entre-temps)
+            recount(self.state)
+        except Exception:
+            log.exception("recalcul des fichiers restants")
         if self._thread is None or not self._thread.is_alive():
             self._stop = False
             self._thread = threading.Thread(target=self._loop, name="ocr-runner", daemon=True)
@@ -160,6 +164,9 @@ class OcrRunner:
     def _get_pool(self):
         if self._pool is None:
             import multiprocessing as mp
+            # Tesseract à un seul fil par processus : plusieurs lectures en parallèle ne se disputent plus les cœurs
+            # (≈ 30 % plus rapide mesuré, résultats identiques à l'octet près — D-054). Hérité par les processus.
+            os.environ["OMP_THREAD_LIMIT"] = "1"
             # « spawn » partout : même comportement que sous Windows
             self._pool = cf.ProcessPoolExecutor(max_workers=self.workers, initializer=engine._worker_init,
                                                 initargs=(self.tessdata,), mp_context=mp.get_context("spawn"))
