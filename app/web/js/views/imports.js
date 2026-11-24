@@ -51,6 +51,12 @@ function renderMapping(card, info) {
     h("p", `Fichier « ${info.filename} » : ${info.n_rows} ligne(s). Vérifiez à quel champ correspond chaque colonne. `,
       "Les colonnes non associées sont ", h("b", "conservées"), " et consultables partout. Votre choix est mémorisé pour les prochains imports."),
     h("div.notice.warn.small", "Les exemples affichés viennent de votre fichier : ils ne sont visibles que sur ce PC."),
+    info.encoding_issues && info.encoding_issues.count ? h("div.notice.warn",
+      h("p", h("b", `${info.encoding_issues.count} valeur(s) ont des accents abîmés dans le fichier lui-même`),
+        " (souvent un export d'un autre logiciel). Exemples :"),
+      h("ul.small", info.encoding_issues.examples.map(([a, b]) => h("li", `« ${a} » → « ${b} »`))),
+      h("label", h("input#repair-enc", { type: "checkbox", checked: info.repair_encoding }), " ",
+        h("b", "Corriger ces accents à l'import"), h("span.muted", " (votre fichier n'est pas modifié ; votre choix est noté dans le journal)"))) : null,
     h("div.scroll", h("table.simple", h("thead", h("tr", h("th", "Colonne du fichier"), h("th", "Champ"), h("th", "Exemple"))),
       h("tbody", rows))),
     h("div.row", { style: "margin-top:.8rem" },
@@ -62,7 +68,8 @@ function renderMapping(card, info) {
           const vals = Object.values(mapping).filter(Boolean);
           if (vals.length !== used().size) return toast("Un même champ est choisi pour deux colonnes.", "error");
           try {
-            await api(`/si-imports/${info.id}/mapping`, { method: "PUT", body: { mapping } });
+            const rep = card.querySelector("#repair-enc");
+            await api(`/si-imports/${info.id}/mapping`, { method: "PUT", body: { mapping, repair_encoding: rep ? rep.checked : null } });
             renderPreview(card, info, await api(`/si-imports/${info.id}/preview`));
           } catch (e) { showError(e); }
         },

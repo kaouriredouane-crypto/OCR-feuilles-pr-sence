@@ -12,6 +12,7 @@ router = APIRouter()
 
 class Mapping(BaseModel):
     mapping: dict[str, str | None]
+    repair_encoding: bool | None = None
 
 
 class Decision(BaseModel):
@@ -39,7 +40,7 @@ def info(iid: int):
 @router.put("/si-imports/{iid}/mapping")
 def set_mapping(iid: int, body: Mapping):
     st = get_state()
-    S.set_mapping(st.db, iid, body.mapping)
+    S.set_mapping(st.db, iid, body.mapping, body.repair_encoding)
     return S.draft_info(st.db, iid)
 
 
@@ -51,11 +52,12 @@ def preview(iid: int):
 @router.post("/si-imports/{iid}/commit")
 def commit(iid: int, request: Request):
     st = get_state()
+    repaired = bool((S.draft_info(st.db, iid) or {}).get("repair_encoding"))
     imp = S.commit(st.db, iid)
     B.rematch(st.db)
     audit(st.db, "import SI validé", "si_import", iid,
           {"fichier": imp["filename"], "nouveaux": imp["n_new"], "modifiés": imp["n_modified"],
-           "sortis": imp["n_exited"]})
+           "sortis": imp["n_exited"], "accents corrigés": "oui" if repaired else "non"})
     return imp
 
 

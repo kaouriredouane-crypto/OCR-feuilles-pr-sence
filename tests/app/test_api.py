@@ -198,3 +198,11 @@ def test_arret_pour_mise_a_jour_exige_l_identifiant_d_instance(client):
 
 def test_interface_toujours_revalidee(client):
     assert client.get("/js/app.js").headers["cache-control"] == "no-cache"
+
+
+def test_ecrans_servis_sous_la_version(client):
+    from server import paths
+    html = client.get("/").text
+    pre = f"/v/{paths.VERSION}/"
+    assert f'src="{pre}js/app.js"' in html and f'href="{pre}css/app.css"' in html
+    assert client.get(pre + "js/views/imports.js").status_code == 200

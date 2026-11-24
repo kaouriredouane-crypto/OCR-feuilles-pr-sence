@@ -1,9 +1,10 @@
 """Application FastAPI : sécurité (session, CSRF, en-têtes, hôte), routes de l'API, fichiers de l'interface."""
 import logging
 import os
+import re
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import crypto, paths
@@ -108,9 +109,16 @@ def create_app():
     for r in (auth.router, imports.router, bundles.router, jobs.router, teachers.router, exports.router, misc.router):
         app.include_router(r, prefix="/api")
 
+    # Les fichiers de l'interface sont servis sous /v/<version>/ : après une mise à jour, le navigateur ne peut
+    # jamais réutiliser un ancien écran gardé en mémoire (constaté le 24/11/2026 : « Method Not Allowed »).
+    prefix = f"/v/{paths.VERSION}/"
+    with open(os.path.join(paths.WEB_DIR, "index.html"), encoding="utf-8") as fh:
+        index_html = re.sub(r'(href|src)="(?!/|https?:)', lambda m: f'{m.group(1)}="{prefix}', fh.read())
+
     @app.get("/")
     async def index():
-        return FileResponse(os.path.join(paths.WEB_DIR, "index.html"))
+        return HTMLResponse(index_html)
 
+    app.mount(prefix.rstrip("/"), StaticFiles(directory=paths.WEB_DIR), name="web-v")
     app.mount("/", StaticFiles(directory=paths.WEB_DIR), name="web")
     return app

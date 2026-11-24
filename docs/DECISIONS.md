@@ -268,3 +268,19 @@ qu'après validation de l'utilisateur.
   « Quitter l'application ». Les fichiers de l'interface sont toujours revalidés par le navigateur
   (`Cache-Control: no-cache`). Scénarios testés sous Wine : 2.0.1 → 2.0.2 (message puis relance), 2.0.2 → autre
   copie 2.0.2 (remplacement automatique, données conservées), même copie (navigateur rouvert).
+
+## Correctif 2.0.3 — 24/11/2026
+
+### D-050 — Écrans servis sous `/v/<version>/`
+- Constaté : après mise à jour, Chrome réutilisait des écrans de l'ancienne version gardés en mémoire (envoi du ZIP
+  refusé : « Method Not Allowed »). Les fichiers de l'interface sont désormais servis sous une adresse qui contient
+  le numéro de version : un ancien écran ne peut plus jamais être réutilisé.
+
+### D-051 — Encodage de l'extrait SI : lecture fidèle des fichiers mixtes + correction des accents sur demande
+- Constaté sur l'extrait réel : lignes UTF-8 et Windows-1252 mêlées, et textes déjà abîmés dans le SI
+  (« PÃ´le », « dâ€™ », arabe « Ø…Ù… »). 1) Les fichiers mixtes sont lus octet par octet (séquence UTF-8 valide →
+  UTF-8, sinon Windows-1252) : lecture fidèle, sans modification. 2) Les textes abîmés dans le fichier lui-même
+  (accents, apostrophes, guillemets, arabe, y compris abîmés deux fois) sont signalés à l'écran de correspondance
+  avec des exemples ; la correction n'est appliquée que si l'utilisateur coche « Corriger ces accents à l'import »
+  (le Département d'attache est une donnée SI que le programme ne modifie jamais de lui-même), et le choix est
+  noté dans le journal d'audit. Un texte correct n'est jamais modifié (testé).

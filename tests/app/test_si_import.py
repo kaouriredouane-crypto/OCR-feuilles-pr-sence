@@ -195,3 +195,52 @@ def test_fichier_illisible_message_clair_jamais_erreur_inattendue(unlocked):
     from server.services import si_import as S
     with pytest.raises(S.ImportErrorFR, match="Fichier Excel illisible|illisible"):
         S.create_draft(unlocked.db, "x.xlsx", b"PK\x03\x04 ceci n'est pas un vrai classeur")
+
+
+def test_fichier_melangeant_utf8_et_windows_1252():
+    """Cas réel (24/11/2026) : lignes UTF-8 et Windows-1252 mêlées, parfois dans une même cellule."""
+    from server.services import si_import as S
+    data = (b"Nom;Prenom; Departement d'attache\r\n" + "FICTIF;Zoé;Pôle Santé\r\n".encode() +
+            "EXEMPLE;Hélène;Pôle Santé\r\n".encode("cp1252") + b"ESSAI;Omar;P\xc3\xb4le Sant\xe9\r\n" +
+            "TEST;Ali;Ecole d’ingénierie\r\n".encode())
+    rows = S.read_table("x.csv", data)["rows"]
+    assert [r[2] for r in rows] == ["Pôle Santé"] * 3 + ["Ecole d’ingénierie"]
+    assert rows[0][1] == "Zoé" and rows[1][1] == "Hélène"
+
+
+def test_accents_abimes_dans_le_texte_corriges_seulement_sur_demande(unlocked, tmp_path):
+    from server.services import si_import as S
+    db = unlocked.db
+    # texte déjà abîmé DANS le fichier (UTF-8 valide de « PÃ´le ») : signalé, corrigé seulement si demandé
+    p = make_si_xlsx(tmp_path / "a.xlsx", [si_row("FICTIF", "Zoé", "ZZ1", dep="PÃ´le Santé"),
+                                           si_row("TEST", "Ali", "ZZ2", dep="Ecole dâ€™ingÃ©nierie")])
+    with open(p, "rb") as fh:
+        iid = S.create_draft(db, "a.xlsx", fh.read())
+    info = S.draft_info(db, iid)
+    assert info["encoding_issues"]["count"] == 2
+    assert ["PÃ´le Santé", "Pôle Santé"] in info["encoding_issues"]["examples"]
+    S.set_mapping(db, iid, info["mapping"], repair_encoding=False)
+    assert S.preview(db, iid)["nouveaux"][0]["departement"] in ("PÃ´le Santé", "Ecole dâ€™ingÃ©nierie")
+    S.set_mapping(db, iid, info["mapping"], repair_encoding=True)
+    S.commit(db, iid)
+    deps = sorted(r["departement"] for r in db.q("SELECT departement FROM teacher"))
+    assert deps == ["Ecole d’ingénierie", "Pôle Santé"]
+
+
+def test_reparation_ne_touche_pas_un_texte_correct():
+    from server.services import si_import as S
+    for v in ["Pôle Santé", "Médecine dentaire", "Ã la carte", "Faculté de médecine et de pharmacie", "الطب", ""]:
+        assert S.fix_mojibake(v) == v
+
+
+@pytest.mark.parametrize("texte", ["كلية الطب والصيدلة", "d’ingénierie", "‘a’ “b” « c »",
+                                   "Pôle Santé", "Né à Fès – 1980…"])
+@pytest.mark.parametrize("fois", [1, 2])
+def test_reparation_arabe_apostrophes_guillemets_double_encodage(texte, fois):
+    """Retour utilisateur du 24/11/2026 : apostrophes et arabe abîmés à l'extraction du SI (texte fictif)."""
+    from server.services import si_import as S
+    t = texte
+    for _ in range(fois):          # simule l'export abîmé : UTF-8 relu en Windows-1252
+        t = "".join(bytes([b]).decode("cp1252") if b not in (0x81, 0x8D, 0x8F, 0x90, 0x9D) else chr(b)
+                    for b in t.encode("utf-8"))
+    assert S.fix_mojibake(t) == texte

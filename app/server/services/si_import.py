@@ -166,7 +166,25 @@ def _decode(data: bytes) -> str:
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError:
-        return data.decode("cp1252", errors="replace")
+        return _decode_mixed(data)
+
+
+# séquence UTF-8 valide (2 à 4 octets)
+_UTF8_SEQ = re.compile(rb"[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf]{2}|"
+                       rb"\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf]{2}|[\xf1-\xf3][\x80-\xbf]{3}|"
+                       rb"\xf4[\x80-\x8f][\x80-\xbf]{2}")
+
+
+def _decode_mixed(data: bytes) -> str:
+    """Fichier qui mélange UTF-8 et Windows-1252 (constaté sur un extrait SI réel, 24/11/2026) : chaque séquence
+    UTF-8 valide est lue en UTF-8, chaque autre octet en Windows-1252. Lecture fidèle des octets, sans « réparation »."""
+    out, pos = [], 0
+    for m in _UTF8_SEQ.finditer(data):
+        out.append(data[pos:m.start()].decode("cp1252", errors="replace"))
+        out.append(m.group().decode("utf-8"))
+        pos = m.end()
+    out.append(data[pos:].decode("cp1252", errors="replace"))
+    return "".join(out)
 
 
 def _read_csv(data: bytes):
@@ -176,6 +194,55 @@ def _read_csv(data: bytes):
     delim = max([";", ",", "\t", "|"], key=first.count)
     csv.field_size_limit(10_000_000)
     return [r for r in csv.reader(io.StringIO(text), delimiter=delim)]
+
+
+# accents « abîmés » dans le texte lui-même (UTF-8 relu comme Windows-1252 par un autre logiciel), ex. « PÃ´le »
+_MOJIBAKE = re.compile("[\u00c2-\u00f4][\u0080-\u00bf\u2018-\u203a\u20ac\u0152\u0153\u0160\u0161\u0178"
+                       "\u017d\u017e\u0192\u02c6\u02dc\u2122]+")
+
+
+def _cp1252_bytes(t: str) -> bytes:
+    """Inverse de la lecture Windows-1252, y compris les 5 octets qu'elle ne définit pas (81, 8D, 8F, 90, 9D)."""
+    return b"".join(ch.encode("cp1252") if ord(ch) > 0xFF or not 0x80 <= ord(ch) <= 0x9F else bytes([ord(ch)])
+                    for ch in t)
+
+
+def fix_mojibake(v: str) -> str:
+    """Répare les accents, apostrophes, guillemets et l'arabe « abîmés » (UTF-8 relu en Windows-1252), y compris
+    abîmés deux fois : « PÃ´le » → « Pôle », « dâ€™ » → « d’ », « ÙƒÙ„ÙŠØ© » → « كلية ».
+    Appliquée seulement si l'utilisateur le demande (D-051)."""
+    def rep(m):
+        try:
+            return _cp1252_bytes(m.group()).decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            return m.group()
+    if not v:
+        return v
+    for _ in range(3):                                  # jusqu'à deux encodages abîmés successifs
+        f = _MOJIBAKE.sub(rep, v)
+        if f == v:
+            break
+        v = f
+    return v
+
+
+def encoding_issues(rows, limit=5):
+    n, ex = 0, []
+    for r in rows:
+        for v in r:
+            f = fix_mojibake(v)
+            if f != v:
+                n += 1
+                if len(ex) < limit and [v, f] not in ex:
+                    ex.append([v, f])
+    return {"count": n, "examples": ex}
+
+
+def _rows(d):
+    """Lignes du brouillon, accents réparés si l'utilisateur l'a demandé."""
+    if d.get("repair_encoding"):
+        return [[fix_mojibake(v) for v in r] for r in d["rows"]]
+    return d["rows"]
 
 
 # ----------------------------------------------------------------------- correspondance
@@ -247,11 +314,13 @@ def _draft(db, iid):
     return imp, loads(imp["headers_json"]), loads(imp["draft_json"])
 
 
-def set_mapping(db, iid, mapping):
+def set_mapping(db, iid, mapping, repair_encoding=None):
     imp, headers, d = _draft(db, iid)
     mapping = {h: f for h, f in mapping.items() if h in headers and f}
     check_mapping(mapping)
     d["mapping"] = mapping
+    if repair_encoding is not None:
+        d["repair_encoding"] = bool(repair_encoding)
     with db.tx() as c:
         c.execute("UPDATE si_import SET draft_json=? WHERE id=?", (dumps(d), iid))
 
@@ -266,6 +335,7 @@ def draft_info(db, iid):
     return {"id": iid, "state": imp["state"], "filename": imp["filename"], "sheet": imp["sheet"],
             "sheets": d.get("sheets", []), "n_rows": imp["n_rows"], "headers": headers,
             "mapping": d.get("mapping", {}), "sample": sample,
+            "encoding_issues": encoding_issues(d.get("rows", [])), "repair_encoding": bool(d.get("repair_encoding")),
             "fields": [{"field": f, "label": lab} for f, lab, _ in FIELDS], "required": list(REQUIRED)}
 
 
@@ -385,7 +455,7 @@ def _resolve(db, headers, rows, row_numbers, mapping):
 def preview(db, iid):
     imp, headers, d = _draft(db, iid)
     check_mapping(d["mapping"])
-    plan = _resolve(db, headers, d["rows"], d["row_numbers"], d["mapping"])
+    plan = _resolve(db, headers, _rows(d), d["row_numbers"], d["mapping"])
     first = not db.one("SELECT id FROM si_import WHERE state='validé'")
 
     def brief(e):
@@ -426,7 +496,7 @@ def commit(db, iid):
     imp, headers, d = _draft(db, iid)
     mapping = d["mapping"]
     check_mapping(mapping)
-    plan = _resolve(db, headers, d["rows"], d["row_numbers"], mapping)
+    plan = _resolve(db, headers, _rows(d), d["row_numbers"], mapping)
     pole_map = db.get_setting("pole_map", {}) or {}
     ts = now_iso()
     undo = {"updated": [], "created": []}
