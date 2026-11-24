@@ -1,5 +1,10 @@
 # Livraison phase 1 — Socle (23/11/2026, correctif 2.0.1 du 24/11/2026)
 
+## Correctif 2.0.2 (24/11/2026)
+- **Mise à jour sans piège** : si une autre copie de l'application est encore ouverte, la nouvelle la remplace
+  automatiquement (à partir de la 2.0.2). Depuis la 2.0.1 ou avant, un message demande de cliquer d'abord sur
+  « Quitter l'application ».
+
 ## Correctif 2.0.1 (24/11/2026)
 - **Extrait SI en CSV** : l'« Erreur inattendue » est corrigée (CSV Texte Unicode, CSV Windows avec caractère
   spécial, CSV Macintosh… 9 variantes testées).
@@ -50,7 +55,7 @@ et la durée du premier traitement.
 ## Résultats des tests
 | Vérification | Résultat |
 |---|---|
-| Règles métier (66 tests) + application (52 tests), Linux, Python 3.12 | **118 / 118 verts** (2.0.1) |
+| Règles métier (66 tests) + application (52 tests), Linux, Python 3.12 | **120 / 120 verts** (2.0.2) |
 | Même suite sous Wine avec le Python Windows du paquet | **102 / 102 verts** (avant ajout du test de reprise v1.8, exécuté sous Linux) |
 | Résultats de l'application = résultats du moteur seul (valeurs, cellules douteuses, observations) | identiques (test dédié) |
 | Rattachement des fichiers = `engine.match_files` | identique (2 tests dédiés) |

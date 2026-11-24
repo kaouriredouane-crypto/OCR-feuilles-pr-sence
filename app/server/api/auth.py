@@ -45,7 +45,25 @@ def _ip(request):
 @router.get("/health")
 def health():
     st = get_state()
-    return {"app": paths.APP_NAME, "version": paths.VERSION, "instance": st.instance_id}
+    # app_dir : permet au lanceur de reconnaître une instance lancée depuis un autre dossier (ancienne version)
+    return {"app": paths.APP_NAME, "version": paths.VERSION, "instance": st.instance_id, "app_dir": paths.ROOT_DIR}
+
+
+class StopIn(BaseModel):
+    instance: str
+
+
+@router.post("/system/stop")
+def stop_for_update(body: StopIn, request: Request):
+    """Arrêt demandé par le lanceur d'une autre version (mise à jour). Preuve exigée : l'identifiant d'instance,
+    lisible seulement dans le dossier de données de l'utilisateur (server.json)."""
+    import secrets as _s
+    st = get_state()
+    if not _s.compare_digest(body.instance, st.instance_id):
+        raise ValueError("Identifiant d'instance incorrect.")
+    if st.db is not None:
+        audit(st.db, "application arrêtée pour mise à jour", ip=_ip(request))
+    return _stop(st)
 
 
 @router.get("/session")
@@ -120,7 +138,10 @@ def change_password(body: ChangePw, request: Request):
 def quit_app(request: Request):
     st = get_state()
     audit(st.db, "application quittée", ip=_ip(request))
+    return _stop(st)
 
+
+def _stop(st):
     def stop():
         import time
         time.sleep(0.5)

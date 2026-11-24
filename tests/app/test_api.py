@@ -183,3 +183,18 @@ def test_journal_masque_cin_et_rib_meme_dans_les_traces():
         rec = logging.LogRecord("x", logging.ERROR, __file__, 1, "erreur", (), __import__("sys").exc_info())
     out = MaskFormatter("%(message)s").format(rec)
     assert "ZZ123456" not in out and "007450000012345678901234" not in out and "3456" in out
+
+
+def test_arret_pour_mise_a_jour_exige_l_identifiant_d_instance(client):
+    from server.state import get_state
+    h = client.get("/api/health").json()
+    assert h["app_dir"] and h["instance"]
+    r = client.post("/api/system/stop", json={"instance": "faux"}, headers={"X-Requested-With": "cd"})
+    assert r.status_code == 400
+    assert client.post("/api/system/stop", json={"instance": h["instance"]}).status_code == 403   # sans en-tête
+    r = client.post("/api/system/stop", json={"instance": get_state().instance_id}, headers={"X-Requested-With": "cd"})
+    assert r.status_code == 200
+
+
+def test_interface_toujours_revalidee(client):
+    assert client.get("/js/app.js").headers["cache-control"] == "no-cache"

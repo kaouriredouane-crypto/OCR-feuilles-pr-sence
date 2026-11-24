@@ -12,7 +12,8 @@ from .state import get_state
 log = logging.getLogger(__name__)
 
 COOKIE = "cd_session"
-PUBLIC = {"/api/health", "/api/session", "/api/auth/setup", "/api/auth/login", "/api/auth/recover"}
+PUBLIC = {"/api/health", "/api/session", "/api/auth/setup", "/api/auth/login", "/api/auth/recover",
+          "/api/system/stop"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 
@@ -86,6 +87,8 @@ def create_app():
             resp.headers.setdefault(k, v)
         if path.startswith("/api/"):
             resp.headers["Cache-Control"] = "no-store"
+        else:                    # interface : toujours revalidée (une nouvelle version est prise en compte tout de suite)
+            resp.headers["Cache-Control"] = "no-cache"
         return resp
 
     @app.exception_handler(ValueError)

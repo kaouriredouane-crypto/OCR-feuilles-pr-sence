@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -35,32 +36,70 @@ func dataDir() string {
 	return filepath.Join(base, appName)
 }
 
-// URL de l'instance qui répond, ou "".
-func runningURL() string {
+type instance struct {
+	URL, ID, AppDir, Version string
+}
+
+// Instance qui répond (server.json + /api/health), ou nil.
+func running() *instance {
 	b, err := os.ReadFile(filepath.Join(dataDir(), "server.json"))
 	if err != nil {
-		return ""
+		return nil
 	}
 	var info struct {
-		Port int `json:"port"`
+		Port     int    `json:"port"`
+		Instance string `json:"instance"`
 	}
 	if json.Unmarshal(b, &info) != nil || info.Port == 0 {
-		return ""
+		return nil
 	}
 	url := "http://127.0.0.1:" + strconv.Itoa(info.Port)
 	client := http.Client{Timeout: 2 * time.Second}
 	resp, err := client.Get(url + "/api/health")
 	if err != nil {
-		return ""
+		return nil
 	}
 	defer resp.Body.Close()
 	var h struct {
-		App string `json:"app"`
+		App     string `json:"app"`
+		AppDir  string `json:"app_dir"`
+		Version string `json:"version"`
 	}
 	if json.NewDecoder(resp.Body).Decode(&h) != nil || h.App != appName {
-		return ""
+		return nil
 	}
-	return url
+	return &instance{URL: url, ID: info.Instance, AppDir: h.AppDir, Version: h.Version}
+}
+
+func runningURL() string {
+	if in := running(); in != nil {
+		return in.URL
+	}
+	return ""
+}
+
+// Arrête une instance lancée depuis un autre dossier (ancienne version). Renvoie false si impossible.
+func stopOther(in *instance) bool {
+	body := strings.NewReader(`{"instance":"` + in.ID + `"}`)
+	req, _ := http.NewRequest("POST", in.URL+"/api/system/stop", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Requested-With", "cd")
+	client := http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return false
+	}
+	for i := 0; i < 60; i++ { // attend l'arrêt (30 s maximum)
+		time.Sleep(500 * time.Millisecond)
+		if running() == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func openBrowser(url string) {
@@ -70,16 +109,25 @@ func openBrowser(url string) {
 }
 
 func main() {
-	if url := runningURL(); url != "" { // instance unique
-		openBrowser(url)
-		return
-	}
 	exe, err := os.Executable()
 	if err != nil {
 		msgBox("Impossible de localiser le programme.")
 		return
 	}
 	dir := filepath.Dir(exe)
+	if in := running(); in != nil {
+		if strings.EqualFold(filepath.Clean(in.AppDir), filepath.Clean(dir)) { // instance unique : déjà ouverte
+			openBrowser(in.URL)
+			return
+		}
+		// une autre copie (souvent l'ancienne version) est ouverte : elle est remplacée par celle-ci
+		if !stopOther(in) {
+			msgBox("Une autre version de l'application est encore ouverte.\n\nDans le navigateur, cliquez sur " +
+				"« Quitter l'application » (en haut à droite), puis double-cliquez de nouveau sur ControleDossiers.exe.")
+			openBrowser(in.URL)
+			return
+		}
+	}
 	rt := filepath.Join(dir, "runtime")
 	py := filepath.Join(rt, "pythonw.exe")
 	script := filepath.Join(dir, "app", "main.py")

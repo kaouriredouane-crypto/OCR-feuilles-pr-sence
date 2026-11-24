@@ -255,3 +255,16 @@ qu'après validation de l'utilisateur.
 
 ### D-048 — Dossier `exemples` dans le paquet
 - Extrait SI fictif + ZIP de pièces fictives assortis, générés à la fabrication, pour s'entraîner sans risque.
+
+## Correctif 2.0.2 — 24/11/2026
+
+### D-049 — Mise à jour : une nouvelle copie remplace l'instance encore ouverte
+- Constaté : après avoir extrait la 2.0.1, l'utilisateur voyait toujours la 2.0.0, car l'ancien serveur tournait
+  encore et l'instance unique rouvrait simplement le navigateur dessus.
+- Désormais `/api/health` donne le dossier de l'instance. Si `ControleDossiers.exe` est lancé depuis un autre
+  dossier, le lanceur demande l'arrêt de l'instance ouverte (`/api/system/stop`, protégé par l'identifiant
+  d'instance lu dans `server.json`, accessible seulement à l'utilisateur), attend son arrêt puis démarre la sienne.
+  Une version antérieure à 2.0.2, qui ne sait pas s'arrêter ainsi, déclenche un message expliquant de cliquer sur
+  « Quitter l'application ». Les fichiers de l'interface sont toujours revalidés par le navigateur
+  (`Cache-Control: no-cache`). Scénarios testés sous Wine : 2.0.1 → 2.0.2 (message puis relance), 2.0.2 → autre
+  copie 2.0.2 (remplacement automatique, données conservées), même copie (navigateur rouvert).
