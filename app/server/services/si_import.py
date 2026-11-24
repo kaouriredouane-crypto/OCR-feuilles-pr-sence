@@ -153,15 +153,28 @@ def read_table(filename, data: bytes, sheet=None):
     return {"sheet": sheet_name, "sheets": names, "headers": headers, "rows": rows, "row_numbers": numbers}
 
 
+def _decode(data: bytes) -> str:
+    """Texte d'un CSV quel que soit l'enregistrement choisi dans Excel : CSV UTF-8, CSV (séparateur point-virgule)
+    Windows-1252, Texte Unicode (UTF-16), CSV Macintosh… Ne lève jamais d'erreur de décodage."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16")
+    if data[:3] == b"\xef\xbb\xbf":
+        return data[3:].decode("utf-8", errors="replace")
+    head = data[:4000]
+    if head and head.count(b"\x00") > len(head) // 4:            # UTF-16 sans marque d'ordre
+        return data.decode("utf-16-le" if head[1:2] == b"\x00" else "utf-16-be", errors="replace")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
+
+
 def _read_csv(data: bytes):
-    for enc in ("utf-8-sig", "cp1252"):
-        try:
-            text = data.decode(enc)
-            break
-        except UnicodeDecodeError:
-            continue
-    first = text.splitlines()[0] if text else ""
-    delim = max([";", ",", "\t"], key=first.count)
+    text = _decode(data).replace("\x00", "").replace("\ufeff", "")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")       # fins de ligne Windows, Mac, Linux
+    first = next((ln for ln in text.split("\n") if ln.strip()), "")
+    delim = max([";", ",", "\t", "|"], key=first.count)
+    csv.field_size_limit(10_000_000)
     return [r for r in csv.reader(io.StringIO(text), delimiter=delim)]
 
 
@@ -204,7 +217,15 @@ def check_mapping(mapping):
 
 # ----------------------------------------------------------------------- brouillon
 def create_draft(db, filename, data: bytes, sheet=None):
-    tab = read_table(filename, data, sheet)
+    try:
+        tab = read_table(filename, data, sheet)
+    except ImportErrorFR:
+        raise
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).exception("lecture de l'extrait SI")
+        raise ImportErrorFR(f"Fichier illisible ({type(e).__name__}). Ouvrez-le dans Excel et enregistrez-le au format "
+                            "« Classeur Excel (.xlsx) », puis réessayez.") from None
     cur = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
     mapping = detect_mapping(tab["headers"], loads(cur["mapping_json"]) if cur else None)
     with db.tx() as c:

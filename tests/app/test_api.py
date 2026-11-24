@@ -96,3 +96,90 @@ def test_aucun_appel_reseau_sortant(client, tmp_path, monkeypatch):
         return real(self, addr)
     monkeypatch.setattr(socket.socket, "connect", guard)
     test_parcours_import_si_par_api(client, tmp_path)
+
+
+def _wait_bundle(client, bid):
+    import time
+    for _ in range(200):
+        b = client.get(f"/api/bundles/{bid}").json()
+        if b["state"] != "en cours":
+            return b
+        time.sleep(0.1)
+    return b
+
+
+def test_envoi_zip_en_flux_puis_extrait_si_rattache_automatiquement(client, tmp_path):
+    import os
+
+    from .conftest import CONTRATS, make_zip
+    h = login_client(client)
+    z = make_zip(tmp_path / "p.zip", {"FICTIF Nadia/Convention_UPM_FICTIF_Nadia_complet.pdf":
+                                      os.path.join(CONTRATS, "Convention_UPM_FICTIF_Nadia_complet.pdf")})
+    r = client.put("/api/bundles/upload?name=p.zip", content=open(z, "rb").read(), headers=h)
+    assert r.status_code == 200, r.text
+    b = _wait_bundle(client, r.json()["id"])
+    assert b["state"] == "terminé" and b["n_files"] == 1
+    assert len(client.get("/api/documents/unassigned").json()) == 1          # pas encore d'extrait SI
+    p = make_si_xlsx(tmp_path / "si.xlsx", [si_row("FICTIF", "Nadia", "ZZ1")])
+    with open(p, "rb") as fh:
+        iid = client.post("/api/si-imports", files={"file": ("si.xlsx", fh.read())}, headers=h).json()["id"]
+    client.post(f"/api/si-imports/{iid}/commit", headers=h)
+    assert client.get("/api/documents/unassigned").json() == []              # rattaché à la validation
+    from server.state import get_state
+    tmp = os.path.join(os.environ["CD_DATA_DIR"], "tmp")
+    assert not [f for f in os.listdir(tmp) if f.startswith("upload-")]       # copie temporaire supprimée
+    assert get_state().db.val("SELECT count(*) FROM document_link WHERE kind='auto' AND active=1") == 1
+
+
+def test_envoi_zip_refuse_si_pas_zip(client):
+    h = login_client(client)
+    r = client.put("/api/bundles/upload?name=x.pdf", content=b"x", headers=h)
+    assert r.status_code == 400 and ".zip" in r.json()["detail"]
+
+
+def test_envoi_dossier_et_chemins_pieges(client, tmp_path):
+    import os
+
+    from .conftest import CONTRATS
+    h = login_client(client)
+    tok = client.post("/api/bundles/folder", headers=h).json()["token"]
+    data = open(os.path.join(CONTRATS, "Contrat_MODELE_Hind_vac_black.pdf"), "rb").read()
+    assert client.put(f"/api/bundles/folder/{tok}?path=MODELE Hind/contrat.pdf", content=data,
+                      headers=h).status_code == 200
+    # tentative de sortir du dossier temporaire : neutralisée
+    client.put(f"/api/bundles/folder/{tok}?path=../../evil.pdf", content=b"x", headers=h)
+    assert not os.path.exists(os.path.join(os.environ["CD_DATA_DIR"], "evil.pdf"))
+    r = client.put(f"/api/bundles/folder/{tok}?path=C:/Windows/x.pdf", content=b"x", headers=h)
+    assert r.status_code == 400
+    bid = client.post(f"/api/bundles/folder/{tok}/finish", json={"name": "Pieces"}, headers=h).json()["id"]
+    b = _wait_bundle(client, bid)
+    assert b["state"] == "terminé" and b["n_files"] == 2 and b["filename"] == "Pieces"
+    paths = sorted(d["rel_path"] for d in client.get("/api/documents/unassigned").json())
+    assert paths == ["MODELE Hind/contrat.pdf", "evil.pdf"]
+    tmp = os.path.join(os.environ["CD_DATA_DIR"], "tmp")
+    assert not [f for f in os.listdir(tmp) if f.startswith("dossier-")]     # dossier temporaire supprimé
+
+
+def test_erreur_inattendue_donne_une_reference_sans_donnee(client, monkeypatch):
+    h = login_client(client)
+    from server.services import si_import as S
+
+    def boom(*a, **k):
+        raise KeyError("ZZ123456 donnée fictive")
+    monkeypatch.setattr(S, "history", boom)
+    r = client.get("/api/si-imports", headers=h)
+    assert r.status_code == 500
+    d = r.json()["detail"]
+    assert "référence : KeyError" in d and "ZZ123456" not in d
+
+
+def test_journal_masque_cin_et_rib_meme_dans_les_traces():
+    import logging
+
+    from server.logs import MaskFormatter
+    try:
+        raise ValueError("CIN ZZ123456 RIB 007450000012345678901234")
+    except ValueError:
+        rec = logging.LogRecord("x", logging.ERROR, __file__, 1, "erreur", (), __import__("sys").exc_info())
+    out = MaskFormatter("%(message)s").format(rec)
+    assert "ZZ123456" not in out and "007450000012345678901234" not in out and "3456" in out

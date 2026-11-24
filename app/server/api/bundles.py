@@ -1,8 +1,7 @@
 """Onglet Imports : ZIP OneDrive / dossier, fichiers non attribués."""
 import os
-import shutil
 
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from ..db import loads
@@ -35,17 +34,72 @@ def from_path(body: PathIn):
     return {"id": bid}
 
 
-@router.post("/bundles/upload")
-async def upload(file: UploadFile = File(...)):
-    st = get_state()
-    name = os.path.basename(file.filename or "pieces.zip")
-    if not name.lower().endswith(".zip"):
-        raise ValueError("Choisissez un fichier .zip (ou indiquez le chemin d'un dossier).")
-    dst = os.path.join(tmp_dir(), "upload-" + os.urandom(6).hex() + ".zip")
+def _safe_rel(rel):
+    """Chemin relatif envoyé par le navigateur → chemin sûr (jamais en dehors du dossier temporaire)."""
+    parts = [p for p in rel.replace("\\", "/").split("/") if p not in ("", ".", "..")]
+    if not parts or any(":" in p for p in parts):
+        raise ValueError("Nom de fichier invalide : " + rel)
+    return os.path.join(*parts)
+
+
+async def _stream_to(request: Request, dst):
+    """Écrit le corps de la requête directement dans dst (pas de fichier temporaire système)."""
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    n = 0
     with open(dst, "wb") as out:
-        shutil.copyfileobj(file.file, out, 1 << 20)
+        async for chunk in request.stream():
+            out.write(chunk)
+            n += len(chunk)
+    return n
+
+
+@router.put("/bundles/upload")
+async def upload(request: Request, name: str = "pieces.zip"):
+    """Envoi d'un fichier ZIP choisi avec « Choisir un fichier ZIP… » (corps brut)."""
+    st = get_state()
+    name = os.path.basename(name)
+    if not name.lower().endswith(".zip"):
+        raise ValueError("Choisissez un fichier .zip (ou utilisez « Choisir un dossier… »).")
+    dst = os.path.join(tmp_dir(), "upload-" + os.urandom(6).hex() + ".zip")
+    await _stream_to(request, dst)
     bid, _t = B.start_import(st, dst, display_name=name, delete_after=True)
     audit(st.db, "import ZIP lancé", "bundle", bid, {"fichier": name})
+    return {"id": bid}
+
+
+_FOLDERS = {}          # jeton -> dossier temporaire en cours d'envoi
+
+
+@router.post("/bundles/folder")
+def folder_start():
+    tok = os.urandom(8).hex()
+    _FOLDERS[tok] = os.path.join(tmp_dir(), "dossier-" + tok)
+    os.makedirs(_FOLDERS[tok])
+    return {"token": tok}
+
+
+@router.put("/bundles/folder/{tok}")
+async def folder_file(tok: str, request: Request, path: str):
+    base = _FOLDERS.get(tok)
+    if not base:
+        raise ValueError("Envoi du dossier expiré : recommencez.")
+    await _stream_to(request, os.path.join(base, _safe_rel(path)))
+    return {"ok": True}
+
+
+class FolderEnd(BaseModel):
+    name: str
+
+
+@router.post("/bundles/folder/{tok}/finish")
+def folder_finish(tok: str, body: FolderEnd):
+    st = get_state()
+    base = _FOLDERS.pop(tok, None)
+    if not base:
+        raise ValueError("Envoi du dossier expiré : recommencez.")
+    name = os.path.basename(body.name) or "dossier"
+    bid, _t = B.start_import(st, base, display_name=name, delete_after=True)
+    audit(st.db, "import d'un dossier de pièces lancé", "bundle", bid, {"dossier": name})
     return {"id": bid}
 
 

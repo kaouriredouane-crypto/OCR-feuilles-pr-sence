@@ -1,5 +1,5 @@
 // Onglet Imports : extrait SI (correspondance → récapitulatif → validation), ZIP de pièces, fichiers non attribués.
-import { api, h, clear, toast, showError, confirmBox, dateTimeFR, sizeFR, fill, put } from "../core.js";
+import { api, h, clear, toast, showError, confirmBox, dateTimeFR, sizeFR, fill, put, putFile } from "../core.js";
 
 let root, ctx, pollTimer;
 const cards = {};
@@ -13,7 +13,7 @@ export async function render(main, context) {
   const siCard = h("div.card"), zipCard = h("div.card");
   put(main, h("div.grid2", siCard, zipCard));
   const histCard = h("div.card"), dupCard = h("div.card"), unCard = h("div.card");
-  Object.assign(cards, { hist: histCard, dup: dupCard, un: unCard });
+  Object.assign(cards, { hist: histCard, dup: dupCard, un: unCard, zip: zipCard });
   put(main, histCard, dupCard, unCard);
   renderSiStart(siCard);
   renderZip(zipCard);
@@ -98,6 +98,7 @@ function renderPreview(card, info, pv) {
             renderHistory(cards.hist);
             renderDuplicates(cards.dup);
             renderUnassigned(cards.un);
+            renderZip(cards.zip);
             offerProcessing();
           } catch (e) { showError(e); }
         },
@@ -154,26 +155,71 @@ async function renderDuplicates(card) {
 }
 
 // ------------------------------------------------------------------ ZIP de pièces
+const SUPPORTED = [".pdf", ".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp", ".docx"];
+
 async function renderZip(card) {
-  const sug = await api("/bundles/suggestion");
+  const [sug, hist] = await Promise.all([api("/bundles/suggestion"), api("/si-imports")]);
+  const noSi = !hist.some((r) => r.state === "validé");
+  const zipIn = h("input.hidden", { type: "file", accept: ".zip,application/zip", id: "zip-up" });
+  const dirIn = h("input.hidden", { type: "file", id: "dir-up", webkitdirectory: true, multiple: true });
   const path = h("input", { id: "zip-path", value: sug.path || "", placeholder: "C:\\Users\\…\\Downloads\\pieces.zip", style: "width:100%" });
-  const up = h("input", { type: "file", accept: ".zip", id: "zip-up" });
   const status = h("div");
-  fill(card, h("h2", "2. Pièces des enseignants (ZIP OneDrive)"),
-    sug.path ? h("div.notice", "Dernier ZIP trouvé dans Téléchargements : ", h("b", sug.name), ` (${sizeFR(sug.size)}, ${dateTimeFR(new Date(sug.mtime * 1000).toISOString())})`) :
+  zipIn.addEventListener("change", () => { if (zipIn.files[0]) sendZip(zipIn.files[0]); zipIn.value = ""; });
+  dirIn.addEventListener("change", () => { if (dirIn.files.length) sendFolder([...dirIn.files]); dirIn.value = ""; });
+  fill(card, h("h2", "2. Pièces des enseignants (ZIP OneDrive ou dossier)"),
+    noSi ? h("div.notice.warn", h("b", "Importez d'abord l'extrait SI (étape 1)."), " Les fichiers ne sont rattachés qu'aux ",
+      "enseignants de l'extrait (nom ET prénom dans le nom du fichier ou du dossier). Si vous importez les pièces avant, ",
+      "elles seront rattachées automatiquement dès la validation de l'extrait.") : null,
+    sug.path ? h("div.notice", "Dernier ZIP trouvé dans Téléchargements : ", h("b", sug.name),
+      ` (${sizeFR(sug.size)}, ${dateTimeFR(new Date(sug.mtime * 1000).toISOString())})`,
+      h("div", { style: "margin-top:.5rem" }, h("button.primary", { onclick: () => start({ path: sug.path }) }, "Importer ce ZIP"))) :
       h("p.muted", "Aucun ZIP trouvé dans le dossier Téléchargements."),
-    h("label.field", { for: "zip-path" }, "Chemin du ZIP ou d'un dossier", h("small", "Les fichiers sont rattachés aux enseignants actifs d'après leur nom et prénom (nom du fichier ou du dossier)."), path),
-    h("div.row", h("button.primary", { onclick: () => start({ path: path.value }) }, "Importer ce ZIP / dossier")),
-    h("details", { style: "margin-top:.6rem" }, h("summary", "…ou envoyer un ZIP depuis un autre emplacement"),
-      h("div.row", up, h("button", { onclick: () => up.files[0] ? start(null, up.files[0]) : toast("Choisissez un fichier .zip.", "error") }, "Envoyer"))),
+    h("div.row", zipIn, dirIn,
+      h("button" + (sug.path ? "" : ".primary"), { onclick: () => zipIn.click() }, "Choisir un fichier ZIP…"),
+      h("button", { onclick: () => dirIn.click() }, "Choisir un dossier…")),
+    h("details", { style: "margin-top:.6rem" }, h("summary", "…ou indiquer le chemin d'un ZIP ou d'un dossier"),
+      h("label.field", { for: "zip-path" }, "Chemin", path),
+      h("button", { onclick: () => path.value.trim() ? start({ path: path.value }) : toast("Indiquez un chemin.", "error") }, "Importer")),
+    h("p.small.muted", "Tous les sous-dossiers sont lus. Formats : PDF, images (JPG, PNG, TIFF…), Word (.docx). ",
+      "Les pièces sont copiées chiffrées dans l'application : vous pouvez ensuite déplacer ou supprimer le ZIP."),
     status);
-  async function start(body, file) {
+
+  async function start(body) {
+    try { poll((await api("/bundles", { method: "POST", body })).id, status, card); } catch (e) { showError(e); }
+  }
+  function sending(label, done, total, unit) {
+    const pc = total ? Math.round(100 * done / total) : 0;
+    fill(status, h("p", `${label} : ${unit === "o" ? sizeFR(done) + " / " + sizeFR(total) : done + " / " + total + " fichiers"}…`),
+      h("div.progress", h("div", { style: `width:${pc}%` })));
+  }
+  async function sendZip(file) {
     try {
-      let r;
-      if (file) { const fd = new FormData(); fd.append("file", file); r = await api("/bundles/upload", { method: "POST", form: fd }); }
-      else r = await api("/bundles", { method: "POST", body });
+      const r = await putFile("/bundles/upload?name=" + encodeURIComponent(file.name), file,
+        (d, t) => sending(`Envoi de « ${file.name} »`, d, t, "o"));
       poll(r.id, status, card);
-    } catch (e) { showError(e); }
+    } catch (e) { showError(e); fill(status); }
+  }
+  async function sendFolder(files) {
+    const keep = files.filter((f) => SUPPORTED.some((x) => f.name.toLowerCase().endsWith(x)) && !f.name.startsWith("~$") && !f.name.startsWith("."));
+    const name = (files[0].webkitRelativePath || "dossier").split("/")[0];
+    if (!keep.length) return toast("Aucun fichier PDF, image ou Word dans ce dossier.", "error");
+    try {
+      const { token } = await api("/bundles/folder", { method: "POST" });
+      let done = 0;
+      const queue = [...keep];
+      const worker = async () => {
+        while (queue.length) {
+          const f = queue.shift();
+          const rel = (f.webkitRelativePath || f.name).split("/").slice(1).join("/") || f.name;   // sans le dossier choisi
+          await putFile(`/bundles/folder/${token}?path=` + encodeURIComponent(rel), f);
+          sending(`Envoi du dossier « ${name} »`, ++done, keep.length);
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      const r = await api(`/bundles/folder/${token}/finish`, { method: "POST", body: { name } });
+      if (files.length > keep.length) toast(`${files.length - keep.length} fichier(s) d'un autre format ignoré(s).`);
+      poll(r.id, status, card);
+    } catch (e) { showError(e); fill(status); }
   }
   const running = (await api("/bundles")).find((b) => b.state === "en cours");
   if (running) poll(running.id, status, card);
@@ -189,7 +235,9 @@ async function poll(id, status, card) {
       `erreur : ${b.error}`), h("div.progress", h("div", { style: `width:${b.state === "terminé" ? 100 : pc}%` })));
   if (b.state === "en cours") { pollTimer = setTimeout(() => poll(id, status, card), 1000); return; }
   if (b.state === "terminé") {
-    toast("Pièces importées et rattachées.", "ok");
+    const un = (await api("/documents/unassigned")).length;
+    toast(un ? `Pièces importées. ${un} fichier(s) non attribué(s) au total : voir la liste en bas de page.`
+      : "Pièces importées et toutes rattachées.", "ok");
     renderUnassigned(cards.un);
     offerProcessing();
   }
@@ -217,8 +265,13 @@ async function renderUnassigned(card) {
         },
       }, "Rattacher")));
   }));
-  put(card, h("p", "Ces fichiers ne contiennent pas « nom ET prénom » d'un enseignant actif. Rattachez-les à la main si besoin."),
-    q, h("datalist#teachers-dl"), h("div.scroll", h("table.simple", h("tbody", tbody))));
+  const hist = await api("/si-imports");
+  const noSi = !hist.some((r) => r.state === "validé");
+  put(card, noSi ? h("div.notice.warn", "Aucun extrait SI n'est encore importé : ces fichiers seront rattachés automatiquement ",
+    "quand vous validerez l'extrait (étape 1).") :
+    h("p", "Ces fichiers ne contiennent pas « nom ET prénom » d'un enseignant actif. Rattachez-les à la main si besoin."),
+    q, h("datalist#teachers-dl"), h("div.scroll", { style: "margin-top:.5rem" }, h("table.simple",
+      h("thead", h("tr", h("th", "Fichier"), h("th", "Taille"), h("th", "Enseignant"), h("th", ""))), tbody)));
 }
 
 let sugTimer;

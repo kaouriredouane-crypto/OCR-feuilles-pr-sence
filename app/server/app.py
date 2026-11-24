@@ -38,6 +38,15 @@ def _host_ok(value):
     return host in ALLOWED_HOSTS | extra
 
 
+def error_ref(exc):
+    """Référence d'erreur sans donnée personnelle : type + dernier emplacement dans le code de l'application."""
+    import traceback
+    frames = [f for f in traceback.extract_tb(exc.__traceback__)
+              if any(k in f.filename.replace("\\", "/") for k in ("/server/", "/ocr_dossiers/"))]
+    where = f" {os.path.basename(frames[-1].filename)}:{frames[-1].lineno}" if frames else ""
+    return f"{type(exc).__name__}{where}"
+
+
 def err(status, msg, code=None):
     return JSONResponse({"detail": msg, "code": code}, status_code=status)
 
@@ -69,9 +78,10 @@ def create_app():
             return err(403, "Requête refusée.")
         try:
             resp = await call_next(request)
-        except Exception:
-            log.exception("erreur serveur")
-            resp = err(500, "Erreur inattendue. Le détail est dans le journal technique.")
+        except Exception as e:
+            log.exception("erreur serveur sur %s", path)
+            resp = err(500, f"Erreur inattendue (référence : {error_ref(e)}). Envoyez cette référence au support ; "
+                            "le détail est dans le journal technique.", "unexpected")
         for k, v in SECURITY_HEADERS.items():
             resp.headers.setdefault(k, v)
         if path.startswith("/api/"):

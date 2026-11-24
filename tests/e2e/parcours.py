@@ -85,45 +85,50 @@ def main(url, work, zip_for_server=None, legacy=False):
             expect(page.locator("h2", has_text="Lectures de l'ancienne version")).to_be_hidden()
             page.click("a[data-tab=imports]")
 
-        # 2. import SI
+        # 2. pièces AVANT l'extrait SI (cas réel signalé le 24/11/2026), avec le bouton « Choisir un fichier ZIP… »
         expect(page.locator("h1", has_text="Imports")).to_be_visible()
+        expect(page.locator(".notice.warn", has_text="Importez d'abord l'extrait SI")).to_be_visible()
+        with page.expect_file_chooser() as fc:
+            page.click("text=Choisir un fichier ZIP…")
+        fc.value.set_files(z)
+        expect(page.locator("h2", has_text="Fichiers non attribués (7)")).to_be_visible(timeout=120_000)
+        expect(page.locator(".notice.warn", has_text="seront rattachés automatiquement")).to_be_visible()
+        shot(page, "03_zip_importe_avant_extrait")
+
+        # 3. extrait SI : correspondance → récapitulatif → validation → rattachement automatique
         page.set_input_files("#si-file", si)
         page.click("text=Lire le fichier")
         expect(page.locator("h2", has_text="Correspondance des colonnes")).to_be_visible()
-        shot(page, "03_correspondance_colonnes")
+        shot(page, "04_correspondance_colonnes")
         page.click("text=Continuer : voir les écarts")
         expect(page.locator("h2", has_text="Récapitulatif du premier import")).to_be_visible()
-        shot(page, "04_recapitulatif_import")
+        shot(page, "05_recapitulatif_import")
         page.click("text=Valider l'import")
-        page.locator(".modal button", has_text="Annuler").click()      # « Lancer le traitement ? » : plus tard
-
-        # 3. import ZIP
-        page.fill("#zip-path", zip_for_server or z)
-        page.click("text=Importer ce ZIP / dossier")
-        expect(page.locator(".modal h2", has_text="Lancer le traitement")).to_be_visible(timeout=120_000)
-        shot(page, "05_zip_importe")
+        expect(page.locator(".modal h2", has_text="Lancer le traitement")).to_be_visible(timeout=60_000)
+        expect(page.locator("h2", has_text="Fichiers non attribués (1)")).to_be_visible()
+        shot(page, "06_fichiers_rattaches")
         page.locator(".modal button", has_text="Aller au traitement").click()
 
         # 4. traitement OCR
         expect(page.locator("h1", has_text="Traitement OCR")).to_be_visible()
         page.locator("button", has_text="Traiter les").click()
         time.sleep(2)
-        shot(page, "06_traitement_en_cours")
+        shot(page, "07_traitement_en_cours")
         expect(page.locator("h2", has_text="terminé")).to_be_visible(timeout=600_000)
         if legacy:
             expect(page.locator("p", has_text="Fichiers à lire : 0 / 0")).to_be_visible()
-        shot(page, "07_traitement_termine")
+        shot(page, "08_traitement_termine")
 
         # 5. enseignants
         page.click("a[data-tab=enseignants]")
         expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
         n_rows = page.locator(".tabulator-row").count()
         assert n_rows == 7, f"{n_rows} lignes (7 vacataires attendus, permanent masqué)"
-        shot(page, "08_grille_enseignants")
+        shot(page, "09_grille_enseignants")
         page.locator(".tabulator-row", has_text="Nadia").first.click()
         expect(page.locator(".drawer")).to_be_visible()
         expect(page.locator(".drawer")).to_contain_text("Oui – signé et légalisé")
-        shot(page, "09_detail_enseignant")
+        shot(page, "10_detail_enseignant")
         page.click(".drawer header button")
 
         # 6. export « Format modèle OCR »
@@ -133,7 +138,7 @@ def main(url, work, zip_for_server=None, legacy=False):
             page.click("text=Télécharger le fichier Excel")
         out = os.path.join(work, "export_format_modele_OCR.xlsx")
         dl.value.save_as(out)
-        shot(page, "10_export")
+        shot(page, "11_export")
         from openpyxl import load_workbook
         ws = load_workbook(out).worksheets[0]
         hdr = [c.value for c in ws[2]]
@@ -143,7 +148,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         # 7. journal d'audit
         page.click("a[data-tab=journal]")
         expect(page.locator("td", has_text="import SI validé")).to_be_visible()
-        shot(page, "11_journal_audit")
+        shot(page, "12_journal_audit")
         browser.close()
     real = [p for p in problems if "favicon" not in p]
     print("captures :", len(shots))

@@ -11,5 +11,8 @@ CONTRÔLE DES DOSSIERS VACATAIRES — démarrage rapide
 4. Pour arrêter : bouton « Quitter l'application » en haut à droite.
    Un nouveau double-clic sur ControleDossiers.exe rouvre simplement le navigateur.
 
+Ordre conseillé : onglet Imports → 1. l'extrait SI (Excel ou CSV), puis 2. les pièces (ZIP ou dossier),
+puis onglet Traitement OCR. Pour vous entraîner sans risque, utilisez les fichiers fictifs du dossier « exemples ».
+
 Vos données (chiffrées) sont dans %LOCALAPPDATA%\ControleDossiers — jamais dans ce dossier.
 Aucune donnée ne quitte votre PC. Le guide d'utilisation complet sera livré en phase 4.

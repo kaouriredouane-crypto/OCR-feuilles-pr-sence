@@ -70,6 +70,17 @@ def copy_app():
     shutil.copy(os.path.join(ROOT, "build", "LISEZ-MOI.txt"), PKG)
 
 
+def make_examples():
+    """Exemples fictifs assortis (extrait SI + ZIP de pièces) pour s'entraîner : aucune donnée réelle."""
+    ex = os.path.join(PKG, "exemples")
+    os.makedirs(ex)
+    code = ("import sys; sys.path.insert(0, %r); from e2e.parcours import fixtures; fixtures(%r)"
+            % (os.path.join(ROOT, "tests"), ex))
+    subprocess.check_call([sys.executable, "-c", code])
+    os.replace(os.path.join(ex, "extrait_SI_fictif.xlsx"), os.path.join(ex, "Exemple - extrait SI fictif.xlsx"))
+    os.replace(os.path.join(ex, "pieces_fictives.zip"), os.path.join(ex, "Exemple - pieces fictives.zip"))
+
+
 def precompile():
     """Code précompilé (.pyc « unchecked-hash » : jamais revalidé, donc jamais réécrit) avec un Python 3.12 :
     le programme n'écrit rien dans son dossier et démarre plus vite."""
@@ -110,6 +121,7 @@ if __name__ == "__main__":
     os.makedirs(PKG)
     copy_runtime()
     copy_app()
+    make_examples()
     precompile()
     build_launcher()
     z = make_zip()

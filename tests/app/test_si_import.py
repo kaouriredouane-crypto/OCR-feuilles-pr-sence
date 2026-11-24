@@ -166,3 +166,32 @@ def test_champs_obligatoires(unlocked, tmp_path):
         iid = S.create_draft(db, "a.xlsx", fh.read())
     with pytest.raises(S.ImportErrorFR, match="Prénom"):
         S.set_mapping(db, iid, {"Nom": "nom"})
+
+
+# CSV enregistrés de toutes les façons proposées par Excel (cas réel signalé le 24/11/2026)
+_CSV = "Nom;Prenom;Grade;N CNIE\r\nFICTIF;Zoé;Médecin;ZZ1\r\nEXEMPLE;\"Salma; Ép.\";PES;ZZ2\r\n"
+
+
+@pytest.mark.parametrize("nom,data", [
+    ("CSV UTF-8 avec BOM", "﻿".encode() + _CSV.encode()),
+    ("CSV UTF-8 sans BOM", _CSV.encode()),
+    ("CSV Windows-1252", _CSV.encode("cp1252")),
+    ("Windows-1252 avec octet non défini", _CSV.encode("cp1252") + b"A\x81B;X;Y;Z\r\n"),
+    ("Texte Unicode (UTF-16, tabulations)", ("﻿" + _CSV.replace(";", "\t").replace('"Salma\t Ép."', "Salma, Ép.")).encode("utf-16-le")),
+    ("UTF-16 sans BOM", _CSV.encode("utf-16-le")),
+    ("CSV Macintosh (fins de ligne CR)", _CSV.replace("\r\n", "\r").encode("cp1252")),
+    ("séparateur virgule", _CSV.replace(";", ",").replace('"Salma, Ép."', '"Salma; Ép."').encode()),
+    ("caractère nul parasite", _CSV.encode() + b"X\x00;Y;Z;W\r\n"),
+])
+def test_csv_toutes_variantes_excel(nom, data):
+    from server.services import si_import as S
+    t = S.read_table("BDD PROF.csv", data)
+    assert t["headers"] == ["Nom", "Prenom", "Grade", "N CNIE"], nom
+    assert t["rows"][0][:2] == ["FICTIF", "Zoé"], nom
+    assert t["rows"][1][0] == "EXEMPLE" and t["rows"][1][1].startswith("Salma"), nom
+
+
+def test_fichier_illisible_message_clair_jamais_erreur_inattendue(unlocked):
+    from server.services import si_import as S
+    with pytest.raises(S.ImportErrorFR, match="Fichier Excel illisible|illisible"):
+        S.create_draft(unlocked.db, "x.xlsx", b"PK\x03\x04 ceci n'est pas un vrai classeur")

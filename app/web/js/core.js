@@ -129,3 +129,23 @@ export function filterQuery(f = getFilters()) {
 export const STATUS_ICON = { ok: "✓", ko: "✗", av: "⚠", absent: "✗", corrige: "✎" };
 export const BADGE_CLASS = { "Nouveau": "nouveau", "Modifié SI": "modifie", "Sorti": "sorti", "Validé": "valide", "Corrigé": "corrige" };
 export const badge = (b) => h("span.badge." + (BADGE_CLASS[b] || "sorti"), b);
+
+// envoi d'un fichier en flux (PUT, corps brut) avec suivi de progression
+export function putFile(path, blob, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", "/api" + path);
+    if (S.csrf) x.setRequestHeader("X-CSRF-Token", S.csrf);
+    x.setRequestHeader("X-Requested-With", "cd");
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    if (onProgress) x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
+    x.onload = () => {
+      let d = {};
+      try { d = JSON.parse(x.responseText); } catch { /* vide */ }
+      if (x.status === 401 && S.onAuthLost) S.onAuthLost();
+      x.status < 300 ? resolve(d) : reject(new Error(d.detail || `Erreur ${x.status}`));
+    };
+    x.onerror = () => reject(new Error("Envoi interrompu. L'application est-elle toujours ouverte ?"));
+    x.send(blob);
+  });
+}

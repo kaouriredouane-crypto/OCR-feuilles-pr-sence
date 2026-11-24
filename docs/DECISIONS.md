@@ -232,3 +232,26 @@ qu'après validation de l'utilisateur.
 
 ### D-044 — Processus de lecture en mode « spawn » partout
 - Même comportement sous Linux (tests) que sous Windows ; évite les blocages de `fork` avec des fils actifs.
+
+## Correctif 2.0.1 — 24/11/2026 (retours du premier test sur le PC de l'utilisateur)
+
+### D-045 — Import des pièces : boutons « Choisir un fichier ZIP… » et « Choisir un dossier… »
+- Demande de l'utilisateur. Le fichier (ou chaque fichier du dossier) est envoyé en flux direct au serveur local
+  (`PUT`, corps brut, 4 envois en parallèle pour un dossier) dans `%LOCALAPPDATA%\ControleDossiers\tmp`, importé
+  (copie chiffrée) puis supprimé. Pas de fichier temporaire système (l'envoi « multipart » écrivait dans %TEMP%).
+  Chemins reçus nettoyés (aucun fichier ne peut sortir du dossier temporaire). Le chemin saisi reste possible.
+- Avertissement tant qu'aucun extrait SI n'est validé : les pièces importées avant sont rattachées automatiquement
+  à la validation de l'extrait.
+
+### D-046 — Lecture CSV robuste à tous les enregistrements d'Excel
+- Constaté : un CSV réel provoquait une « Erreur inattendue ». Reproduit sur 3 variantes : Texte Unicode (UTF-16),
+  Windows-1252 avec octet non défini, fins de ligne Macintosh. Désormais : détection UTF-8 (avec/sans BOM),
+  UTF-16 (avec/sans BOM), Windows-1252 sans échec, fins de ligne CR/LF/CRLF, caractères nuls retirés, séparateur
+  `;` `,` tabulation `|`. 9 variantes testées. Toute autre erreur de lecture donne un message clair.
+
+### D-047 — Référence d'erreur sans donnée personnelle
+- Une erreur imprévue affiche « Erreur inattendue (référence : TypeErreur fichier.py:ligne) » : l'utilisateur peut la
+  transmettre sans rien révéler. Le journal technique masque CIN et RIB aussi dans les traces d'erreur.
+
+### D-048 — Dossier `exemples` dans le paquet
+- Extrait SI fictif + ZIP de pièces fictives assortis, générés à la fabrication, pour s'entraîner sans risque.

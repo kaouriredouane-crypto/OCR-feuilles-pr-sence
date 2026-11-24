@@ -72,9 +72,13 @@ def _run_import(state, bid, path, delete_after):
         with db.tx() as c:
             c.execute("UPDATE source_bundle SET state='erreur', error=? WHERE id=?", (msg, bid))
     finally:
-        if delete_after:
+        if delete_after:                       # copie envoyée par le navigateur : supprimée après import
             try:
-                os.remove(path)
+                if os.path.isdir(path):
+                    import shutil
+                    shutil.rmtree(path, ignore_errors=True)
+                else:
+                    os.remove(path)
             except OSError:
                 pass
 

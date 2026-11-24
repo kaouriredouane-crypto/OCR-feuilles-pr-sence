@@ -33,6 +33,13 @@ class MaskFilter(logging.Filter):
         return True
 
 
+class MaskFormatter(logging.Formatter):
+    """Masque CIN et RIB dans tout le texte écrit, y compris les traces d'erreur."""
+
+    def format(self, record):
+        return mask_text(super().format(record))
+
+
 def setup_logging(level=logging.INFO):
     root = logging.getLogger()
     if any(getattr(h, "_cd", False) for h in root.handlers):
@@ -40,7 +47,7 @@ def setup_logging(level=logging.INFO):
     h = logging.handlers.RotatingFileHandler(paths.sub("journaux", "app.log"), maxBytes=2_000_000,
                                              backupCount=5, encoding="utf-8")
     h._cd = True
-    h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s : %(message)s"))
+    h.setFormatter(MaskFormatter("%(asctime)s %(levelname)s %(name)s : %(message)s"))
     h.addFilter(MaskFilter())
     root.addHandler(h)
     root.setLevel(level)
