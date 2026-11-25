@@ -94,6 +94,11 @@ def create_job(state, scope="proposition", teacher_ids=None):
         raise ValueError("Un traitement est déjà en cours : attendez sa fin, ou annulez-le.")
     if scope == "tout":
         ids = [t["id"] for t in eligible_teachers(db)]
+    elif scope == "période":                 # vacataires actifs de la période en cours (listes d'activité)
+        from . import activity
+        from . import periods as P
+        act = activity.active_ids(db, P.current_year(db), current=True)
+        ids = [t["id"] for t in eligible_teachers(db) if t["id"] in act]
     elif scope == "sélection":
         elig = {t["id"] for t in eligible_teachers(db)}
         ids = [i for i in (teacher_ids or []) if i in elig]
@@ -144,6 +149,8 @@ class OcrRunner:
             recount(self.state)
         except Exception:
             log.exception("recalcul des fichiers restants")
+        from . import authorizations  # dossiers traités avant la v2.1 : historique depuis le cache
+        authorizations.start_backfill(self.state)
         if self._thread is None or not self._thread.is_alive():
             self._stop = False
             self._thread = threading.Thread(target=self._loop, name="ocr-runner", daemon=True)
@@ -355,6 +362,7 @@ def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, tod
                   (teacher_id, job_id, ts, C.VERSION, dumps(vals), dumps(sorted(doubtful)), dumps(notes),
                    dumps(detail), vals.get("score"), vals.get("_grade_etat"), vals.get("_contrat_etat"),
                    vals.get("_banque_etat"), vals.get("rib_score"), len(docs)))
+        result_id = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
         for d in docs:
             pg = pages_by_doc.get(d["id"])
             if not isinstance(pg, list):
@@ -368,6 +376,9 @@ def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, tod
                           "sig_json=excluded.sig_json, zones_json=excluded.zones_json",
                           (d["id"], p.get("page"), label_to_typ.get(lab, lab), p.get("method"), p.get("conf"),
                            p.get("rot"), p.get("script"), dumps(p.get("sig")), dumps(p.get("zones"))))
+    # historique des autorisations (règle A13) : lu dans les pages classées « Autorisation » par le moteur
+    from . import authorizations
+    authorizations.store(db, teacher_id, result_id, authorizations.extract_history(docs, pages_by_doc, detail))
     return vals, doubtful, notes, detail
 
 

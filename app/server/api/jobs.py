@@ -22,7 +22,12 @@ class JobIn(BaseModel):
 def proposal():
     db = get_state().db
     p = Q.proposed_scope(db)
-    return {k: len(v) for k, v in p.items()} | {"tout": len(Q.eligible_teachers(db))}
+    from ..services import activity
+    from ..services import periods as P
+    act = activity.active_ids(db, P.current_year(db), current=True)
+    elig = Q.eligible_teachers(db)
+    return {k: len(v) for k, v in p.items()} | {"tout": len(elig), "période": sum(1 for t in elig if t["id"] in act),
+                                                "annee_courante": P.current_year(db)}
 
 
 @router.post("/jobs")

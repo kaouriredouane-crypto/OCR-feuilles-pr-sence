@@ -44,7 +44,10 @@ def export(db, out_path, teacher_ids, si_columns=(), today=None):
     work = out_path + ".work.xlsx"
     build_template(work)
     teachers = {t["id"]: t for t in db.q("SELECT * FROM teacher")}
-    records = {r["teacher_id"]: loads(r["raw_json"], {}) for r in db.q(LATEST_RECORDS)}
+    from .formatting import display_si  # téléphones au format +212, RIB illisibles signalés
+    m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
+    mapping = loads(m["mapping_json"], {}) if m else {}
+    records = {r["teacher_id"]: display_si(loads(r["raw_json"], {}), mapping) for r in db.q(LATEST_RECORDS)}
     wb = load_workbook(work)
     ws = wb.worksheets[0]
     rows = {}

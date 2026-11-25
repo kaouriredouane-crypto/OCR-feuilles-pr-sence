@@ -136,3 +136,5 @@ table.simple th { background: #f0f3f7; font-weight: 600; position: sticky; top: 
 
 @media print { .nav, .topbar, .footer, .filters, .toolbar, button { display: none !important; } }
 .layout > div { min-width: 0; }
+.kpi.clic { cursor: pointer; border-color: var(--primary); }
+.kpi.clic:hover, .kpi.clic:focus { background: var(--primary-light); }

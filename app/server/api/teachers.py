@@ -13,7 +13,7 @@ def _filters(request: Request):
     q = request.query_params
     return {"status": q.get("status", "actif"), "departement": q.get("departement") or None,
             "pole": q.get("pole") or None, "segment": q.get("segment", "vacataires"),
-            "since": q.get("since") or None, "new_only": q.get("new_only") == "1"}
+            "since": q.get("since") or None, "new_only": q.get("new_only") == "1", "periode": q.get("periode") or None}
 
 
 @router.get("/teachers")
@@ -53,7 +53,16 @@ def detail(tid: int):
     docs = B.teacher_documents(db, tid)
     changes = db.q("SELECT c.kind, c.field, c.old_value, c.new_value, i.committed_at FROM si_change c "
                    "JOIN si_import i ON i.id=c.import_id WHERE c.teacher_id=? ORDER BY c.id DESC", (tid,))
-    return {"teacher": t, "si": loads(rec["raw_json"], {}) if rec else {},
+    from ..services import activity, authorizations
+    from ..services.formatting import display_si
+    m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
+    hist = authorizations.by_teacher(db, tid)
+    cur = authorizations.current_year(db)
+    txt, etat = authorizations.verdict(hist, cur)
+    si = display_si(loads(rec["raw_json"], {}) if rec else {}, loads(m["mapping_json"], {}) if m else {})
+    return {"teacher": t, "si": si,
+            "activite": activity.teacher_history(db, tid),
+            "autorisations": {"annee_courante": cur, "verdict": txt, "etat": etat, "historique": hist or []},
             "values": {k: R.fmt(vals.get(k)) for k in R.OCR_FIELDS if k != "obs"},
             "labels": R.OCR_LABELS, "status": R.cell_status(vals, loads(res["doubtful_json"], []) if res else []),
             "notes": loads(res["notes_json"], []) if res else [], "computed_at": res["computed_at"] if res else None,

@@ -55,6 +55,8 @@ def commit(iid: int, request: Request):
     repaired = bool((S.draft_info(st.db, iid) or {}).get("repair_encoding"))
     imp = S.commit(st.db, iid)
     B.rematch(st.db)
+    from ..services import activity
+    activity.rematch(st.db)                  # personnes des listes d'activité désormais présentes dans le SI
     audit(st.db, "import SI validé", "si_import", iid,
           {"fichier": imp["filename"], "nouveaux": imp["n_new"], "modifiés": imp["n_modified"],
            "sortis": imp["n_exited"], "accents corrigés": "oui" if repaired else "non"})

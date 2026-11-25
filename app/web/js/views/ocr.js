@@ -25,6 +25,7 @@ async function renderProposal() {
       kpi(p.incomplets, "incomplets ou score < 80 %"), kpi(p.tout, "vacataires actifs au total")),
     h("div.row",
       h("button.primary", { disabled: !n, onclick: () => start("proposition") }, `Traiter les ${n} dossier(s) proposé(s)`),
+      p.période ? h("button", { onclick: () => start("période") }, `Traiter les ${p.période} actif(s) de la période en cours`) : null,
       h("button", { disabled: !p.tout, onclick: async () => {
         if (await confirmBox("Tout relancer", `Les ${p.tout} dossiers seront analysés de nouveau. Les fichiers déjà lus ne sont ` +
           "pas relus (cache) : c'est rapide sauf pour les nouvelles pièces.", "Tout relancer")) start("tout");

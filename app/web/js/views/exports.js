@@ -9,7 +9,8 @@ export async function render(main) {
   const f = getFilters();
   const desc = [f.departement ? `département « ${f.departement} »` : "tous départements", f.pole ? `pôle « ${f.pole} »` : null,
     { actif: "actifs", sorti: "sortis", tous: "actifs et sortis" }[f.status || "actif"],
-    { vacataires: "vacataires", permanents: "permanents", tous: "vacataires et permanents" }[f.segment || "vacataires"]].filter(Boolean).join(", ");
+    { vacataires: "vacataires", permanents: "permanents", tous: "vacataires et permanents" }[f.segment || "vacataires"],
+    f.periode === "courante" ? "actifs de la période en cours" : f.periode ? `période ${f.periode.slice(2).replace(":", " ")}` : null].filter(Boolean).join(", ");
   put(main, h("h1", "Exports"),
     h("div.card", h("h2", "Format modèle OCR (Excel)"),
       h("p", "Produit le fichier Excel au format exact de votre fichier de travail : mêmes colonnes (Département d'attache avant ",
@@ -25,7 +26,7 @@ export async function render(main) {
             try {
               toast("Préparation du fichier Excel…");
               const name = await download("/exports/ocr-template", { status: f.status || "actif", segment: f.segment || "vacataires",
-                departement: f.departement || null, pole: f.pole || null, si_columns: cols, remember: true });
+                departement: f.departement || null, pole: f.pole || null, periode: f.periode || null, si_columns: cols, remember: true });
               toast(`Fichier « ${name} » téléchargé (dossier Téléchargements).`, "ok");
             } catch (e) { showError(e); }
           },

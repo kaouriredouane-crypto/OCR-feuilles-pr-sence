@@ -1,5 +1,15 @@
 # Livraison phase 1 — Socle (23/11/2026, correctif 2.0.1 du 24/11/2026)
 
+## Version 2.1.0 (25/11/2026) — vos demandes du 25/11
+- **Nouvel onglet « Périodes et autorisations »** : année universitaire en cours, semestres (bornes par département),
+  import des **listes de vacataires actifs** (modes compléter / remplacer, annulation), suivi par période (actifs,
+  par pôle, nouveaux, n'interviennent plus, avec/sans autorisation), personnes non reconnues dans le SI.
+- **Filtre global « Période »** (actifs de la période en cours, d'une année, d'un semestre) partout, y compris l'export.
+- **Contrôle des autorisations par année universitaire** : colonne « Autorisation 2026-2027 », historique par
+  enseignant (détail) et par année (onglet), règle A13 de l'Annexe A. Calculé aussi pour les dossiers déjà traités.
+- **Téléphones au format +212** ; **RIB illisibles** (notation scientifique d'Excel) signalés.
+- Exemple fictif de liste d'activité dans le dossier `exemples`.
+
 ## Correctif 2.0.5 (24/11/2026)
 - Lecture OCR environ 30 % plus rapide (Tesseract limité à un fil par lecture parallèle), résultats identiques.
 - Fichiers restant à lire recalculés au redémarrage (temps restant juste après reprise des lectures v1.8).
@@ -69,7 +79,7 @@ et la durée du premier traitement.
 ## Résultats des tests
 | Vérification | Résultat |
 |---|---|
-| Règles métier (66 tests) + application (52 tests), Linux, Python 3.12 | **137 / 137 verts** (2.0.5) |
+| Règles métier (66 tests) + application (52 tests), Linux, Python 3.12 | **160 / 160 verts** (2.1.0) |
 | Même suite sous Wine avec le Python Windows du paquet | **102 / 102 verts** (avant ajout du test de reprise v1.8, exécuté sous Linux) |
 | Résultats de l'application = résultats du moteur seul (valeurs, cellules douteuses, observations) | identiques (test dédié) |
 | Rattachement des fichiers = `engine.match_files` | identique (2 tests dédiés) |

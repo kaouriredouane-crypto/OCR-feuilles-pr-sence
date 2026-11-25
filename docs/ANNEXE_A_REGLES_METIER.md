@@ -160,6 +160,18 @@ Ordre/travail, RIB. « AUCUN FICHIER TROUVÉ » si aucun fichier. Observations s
 Vert `C6EFCE` conforme/certain · Orange `FFC000` douteux/à saisir · Rouge `FFC7CE` non conforme/non valide ·
 Jaune `FFF2CC` score < 80 % · Bleu `DDEBF7` validé puis modifié · Texte rouge `C00000` pièce absente.
 
+## A13. Autorisation de l'année universitaire en cours (application v2.1, demandée le 25/11/2026) [tests/app/test_periodes.py]
+- Paramètre « Année universitaire en cours » (par défaut : septembre → août ; 2026-2027 à la date de la demande).
+- Historique : toutes les pages classées « Autorisation » par le moteur sont relues avec `extract.autorisation_fields`
+  (année, date, heures) ; consultable par enseignant et par année universitaire.
+- Année d'une autorisation : celle écrite sur la pièce ; sinon déduite de sa date par la règle du moteur
+  (A7 : à partir de juillet → année suivante), marquée « à vérifier ».
+- Verdict (information indicative, **sans effet** sur les pièces manquantes ni sur le score) :
+  **Autorisation AAAA-AAAA présente** (vert) · **… année déduite de la date – à vérifier** (orange) ·
+  **Autorisation d'une année antérieure seulement (AAAA-AAAA)** (rouge) · **Autorisation présente – année illisible**
+  ou **pour une autre année seulement** (orange) · **Aucune autorisation** (rouge).
+- Encadrants de stage : même contrôle, sans exigence de volume horaire.
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,

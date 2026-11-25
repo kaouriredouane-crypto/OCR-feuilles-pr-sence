@@ -79,6 +79,7 @@ def make_examples():
     subprocess.check_call([sys.executable, "-c", code])
     os.replace(os.path.join(ex, "extrait_SI_fictif.xlsx"), os.path.join(ex, "Exemple - extrait SI fictif.xlsx"))
     os.replace(os.path.join(ex, "pieces_fictives.zip"), os.path.join(ex, "Exemple - pieces fictives.zip"))
+    os.replace(os.path.join(ex, "liste_activite_fictive.xlsx"), os.path.join(ex, "Exemple - liste d'activite fictive.xlsx"))
 
 
 def precompile():

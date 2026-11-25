@@ -101,4 +101,29 @@ CREATE TABLE audit_log (
 CREATE INDEX ix_audit_at ON audit_log(at)
 """
 
-MIGRATIONS = [(1, M1)]
+# Version 2.1 (25/11/2026) : périodes, listes d'activité, historique des autorisations (D-055 à D-058)
+M2 = """
+CREATE TABLE period (
+  id INTEGER PRIMARY KEY, annee TEXT NOT NULL, semestre TEXT NOT NULL DEFAULT '', created_at TEXT,
+  UNIQUE(annee, semestre));
+CREATE TABLE activity_import (
+  id INTEGER PRIMARY KEY, imported_at TEXT, committed_at TEXT, cancelled_at TEXT, filename TEXT, sha256 TEXT,
+  mode TEXT, period_id INTEGER, state TEXT NOT NULL DEFAULT 'brouillon', headers_json TEXT, draft_json TEXT,
+  summary_json TEXT);
+CREATE TABLE activity (
+  id INTEGER PRIMARY KEY, period_id INTEGER NOT NULL REFERENCES period(id), teacher_id INTEGER REFERENCES teacher(id),
+  import_id INTEGER NOT NULL REFERENCES activity_import(id), row_number INTEGER, nom TEXT, prenom TEXT, cin TEXT,
+  pole TEXT, departement TEXT, raw_json TEXT, mapped_json TEXT, active INTEGER NOT NULL DEFAULT 1,
+  removed_by_import INTEGER, created_at TEXT);
+CREATE INDEX ix_activity_period ON activity(period_id, active);
+CREATE INDEX ix_activity_teacher ON activity(teacher_id, active);
+CREATE TABLE authorization_doc (
+  id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES teacher(id), result_id INTEGER, file TEXT,
+  page INTEGER, annee TEXT, annee_source TEXT, date TEXT, total_h TEXT, h_sem TEXT, semaines TEXT,
+  encadrement INTEGER DEFAULT 0, created_at TEXT);
+CREATE INDEX ix_authorization_teacher ON authorization_doc(teacher_id);
+CREATE INDEX ix_authorization_annee ON authorization_doc(annee);
+ALTER TABLE result ADD COLUMN aut_scanned INTEGER NOT NULL DEFAULT 0
+"""
+
+MIGRATIONS = [(1, M1), (2, M2)]

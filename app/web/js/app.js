@@ -6,6 +6,7 @@ import * as teachers from "./views/teachers.js";
 import * as exportsView from "./views/exports.js";
 import * as settings from "./views/settings.js";
 import * as audit from "./views/audit.js";
+import * as periodes from "./views/periodes.js";
 import { placeholder } from "./views/placeholder.js";
 
 const TABS = [
@@ -14,6 +15,7 @@ const TABS = [
   { id: "imports", label: "Imports", ico: "⇪", view: imports },
   { id: "traitement", label: "Traitement OCR", ico: "⚙", view: ocr },
   { id: "enseignants", label: "Enseignants", ico: "☰", view: teachers },
+  { id: "periodes", label: "Périodes et autorisations", ico: "◷", view: periodes },
   { id: "fiche", label: "Fiche enseignant", ico: "🗎", view: placeholder(2, "Fiche enseignant",
     "Visionneuse des pièces avec zones surlignées, corrections manuelles historisées et validation du dossier. " +
     "En attendant, cliquez sur une ligne de l'onglet Enseignants pour voir le détail.") },
@@ -148,18 +150,23 @@ function renderShell() {
 async function renderFilters() {
   const f = getFilters();
   let opts = { departements: [], poles: [] };
-  try { opts = await api("/filters"); } catch (e) { /* liste vide */ }
+  let per = { annees: [], listes_annee_courante: false, annee_courante: "" };
+  try { [opts, per] = await Promise.all([api("/filters"), api("/periods/settings")]); } catch (e) { /* listes vides */ }
+  // une liste d'activité existe pour l'année en cours : par défaut, on montre les actifs de la période en cours
+  if (f.periode === undefined && per.listes_annee_courante) { f.periode = "courante"; setFilters(f); }
   const sel = (key, label, options) => h("label", label, h("select", {
     onchange: (e) => { setFilters({ ...getFilters(), [key]: e.target.value }); route(); },
   }, options.map(([v, l]) => h("option", { value: v, selected: (f[key] || "") === v }, l))));
   fill(filtersBar, 
     sel("departement", "Département d'attache", [["", "Tous"], ...opts.departements.map((d) => [d, d])]),
     sel("pole", "Pôle", [["", "Tous"], ...opts.poles.map((d) => [d, d])]),
-    sel("status", "Statut", [["actif", "Actifs"], ["sorti", "Sortis"], ["tous", "Tous"]]),
+    sel("periode", "Période (listes d'activité)", [["", "Toutes"], ["courante", "Actifs de la période en cours"],
+      ...per.annees.flatMap((y) => [[`A:${y}`, `Année ${y}`], [`S:${y}:S1`, `${y} – S1`], [`S:${y}:S2`, `${y} – S2`]])]),
+    sel("status", "Statut SI", [["actif", "Présents dans le SI"], ["sorti", "Sortis du SI"], ["tous", "Tous"]]),
     sel("segment", "Population", [["vacataires", "Vacataires"], ["permanents", "Permanents"], ["tous", "Tous"]]),
     h("label", "Nouveaux depuis le", h("input", { type: "date", value: f.since || "",
       onchange: (e) => { setFilters({ ...getFilters(), since: e.target.value, new_only: e.target.value ? "1" : "" }); route(); } })),
-    h("button", { onclick: () => { setFilters({}); renderFilters(); route(); } }, "Réinitialiser"));
+    h("button", { onclick: () => { setFilters({ periode: "" }); renderFilters(); route(); } }, "Réinitialiser"));
 }
 export const refreshFilters = () => renderFilters();
 

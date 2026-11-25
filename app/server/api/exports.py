@@ -20,6 +20,7 @@ class OcrExportIn(BaseModel):
     segment: str = "vacataires"
     departement: str | None = None
     pole: str | None = None
+    periode: str | None = None
     teacher_ids: list[int] | None = None
     si_columns: list[str] = []
     remember: bool = True
@@ -45,7 +46,8 @@ def export(body: OcrExportIn):
         ids = body.teacher_ids
     else:
         rows = R.grid_rows(db, {"status": body.status, "segment": body.segment, "departement": body.departement,
-                                "pole": body.pole, "with_si": False})
+                                "pole": body.pole, "periode": body.periode,
+                                "with_si": False})
         ids = [r["id"] for r in rows]
     if not ids:
         raise ValueError("Aucun enseignant ne correspond à ce choix.")

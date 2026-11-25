@@ -311,3 +311,39 @@ qu'après validation de l'utilisateur.
   n'est pas touché (variable d'environnement transmise aux processus). 4 processus au lieu de 3 : pas de gain mesuré.
 - Au démarrage de la file, les fichiers restant à lire sont recalculés (lectures v1.8 reprises entre-temps).
 - Essai de coupure brutale refait sur la 2.0.5 : reprise automatique, 7/7 dossiers, 12/12 fichiers, 0 erreur.
+
+## Version 2.1.0 — 25/11/2026 (demandes de l'utilisateur du 25/11/2026)
+
+### D-055 — Périodes : année universitaire en cours et semestres
+- Paramètre « Année universitaire en cours » (par défaut septembre → août). Semestres par défaut S1 01/09 → 31/01,
+  S2 01/02 → 31/07, bornes modifiables par département (onglet « Périodes et autorisations »). Une période =
+  année + semestre (vide = toute l'année ; une ligne « toute l'année » rend actif sur les deux semestres).
+
+### D-056 — Listes des vacataires actifs par période (facultatives)
+- Import Excel/CSV aux colonnes libres ; seule l'identification est requise (CIN, matricule, passeport ou nom +
+  prénom) ; année/semestre lus dans le fichier s'ils existent, sinon choisis à l'import ; pôle, département,
+  matières, heures conservés s'ils existent. Modes « compléter » (ajoute) et « remplacer » (liste exhaustive qui
+  remplace l'ancienne) ; rien n'est supprimé (lignes retirées gardées en historique) ; annulation de la dernière
+  liste ; personnes absentes du SI conservées puis rattachées automatiquement au prochain import SI ou à la main.
+- Deux notions (accord Q1) : « présent dans le SI » et « actif sur la période ». Filtre global « Période » ; si une
+  liste existe pour l'année en cours, le filtre par défaut affiche les actifs de la période en cours (semestre
+  calculé avec les bornes du département de chacun). Indicateurs par période : actifs, par pôle, nouveaux /
+  n'intervenant plus (vs période précédente), avec / sans autorisation de l'année, non reconnus. Traitement OCR :
+  bouton « actifs de la période en cours ». Badge « Actif période en cours ».
+
+### D-057 — Contrôle des autorisations par année universitaire (règle A13, Annexe A)
+- Historique de toutes les autorisations lues (année, date, heures, pièce), par enseignant et par année ; verdict par
+  rapport à l'année en cours, à titre d'information (accord Q5 : sans effet sur les pièces manquantes ni le score).
+  Encadrants : même contrôle, volume horaire non exigé (accord Q4). Année absente : déduite de la date avec la règle
+  du moteur (bascule en juillet, A7), pour rester cohérent avec la colonne ANNEE ; marquée « à vérifier ».
+- Dossiers traités avant la v2.1 : historique reconstitué depuis le cache au démarrage (aucune relecture OCR).
+  Vérifié sous Wine : mise à jour 2.0.5 → 2.1.0 avec données, 7/7 dossiers conservés, verdicts calculés.
+- Le moteur n'est pas modifié : l'application réutilise `extract.autorisation_fields` et le classement des pages.
+
+### D-058 — Téléphones au format +212 et RIB en notation scientifique
+- Affichage et exports : « +212 6 63 04 95 96 » (0 initial, 00212, 212, numéro de 9 chiffres dont le 0 a été perdu
+  par Excel) ; numéros étrangers laissés tels quels. La valeur brute du SI reste enregistrée (historique, écarts).
+- RIB du SI au format scientifique (« 1,45E+23 ») : chiffres perdus dans le fichier → signalé « illisible » avec la
+  consigne d'exporter l'extrait en .xlsx.
+
+### Export personnalisable : maintenu en phase 3 (décision de l'utilisateur du 25/11/2026).

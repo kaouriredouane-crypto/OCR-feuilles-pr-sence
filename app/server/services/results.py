@@ -103,6 +103,30 @@ def grid_rows(db, filters=None):
         for r in db.q(LATEST_RECORDS):
             records[r["teacher_id"]] = loads(r["raw_json"], {})
     seg = f.get("segment", "vacataires")
+    # période d'activité (listes) : "courante", "A:2026-2027" (année) ou "S:2026-2027:S1" (semestre)
+    from . import activity, authorizations
+    from . import periods as P
+    from .formatting import display_si
+    cur_year = P.current_year(db)
+    per_filter = None
+    pf = f.get("periode") or ""
+    if pf == "courante":
+        per_filter = activity.active_ids(db, cur_year, current=True)
+    elif pf.startswith("A:"):
+        per_filter = activity.active_ids(db, pf[2:])
+    elif pf.startswith("S:"):
+        _s, y, sem = pf.split(":", 2)
+        per_filter = activity.active_ids(db, y, sem)
+    act_cur = activity.active_ids(db, cur_year, current=True)
+    act_hist = {}
+    for a in db.q("SELECT a.teacher_id, p.annee, p.semestre FROM activity a JOIN period p ON p.id=a.period_id "
+                  "WHERE a.active=1 AND a.teacher_id IS NOT NULL ORDER BY p.annee DESC, p.semestre"):
+        act_hist.setdefault(a["teacher_id"], []).append(P.period_label(a["annee"], a["semestre"]))
+    aut = authorizations.all_by_teacher(db)
+    mapping = {}
+    if f.get("with_si", True):
+        m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
+        mapping = loads(m["mapping_json"], {}) if m else {}
     out = []
     for t in teachers:
         perm = is_permanent(t["statut_si"])
@@ -111,6 +135,8 @@ def grid_rows(db, filters=None):
         if seg == "permanents" and not perm:
             continue
         if f.get("new_only") and t["id"] not in new_ids:
+            continue
+        if per_filter is not None and t["id"] not in per_filter:
             continue
         r = results.get(t["id"])
         vals, corrected = displayed(r, ovs.get(t["id"]))
@@ -127,6 +153,8 @@ def grid_rows(db, filters=None):
             badges.append("Validé")
         if corrected:
             badges.append("Corrigé")
+        if t["id"] in act_cur:
+            badges.append("Actif période en cours")
         row = {"id": t["id"], "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"],
                "pole": t["pole"], "grade_si": t["grade_si"], "statut_si": t["statut_si"], "status": t["status"],
                "badges": badges, "traite_le": r["computed_at"] if r else None, "n_files": r["n_files"] if r else None}
@@ -135,10 +163,16 @@ def grid_rows(db, filters=None):
         st = cell_status(vals, doubtful)
         for k in corrected:
             st[k] = "corrige"
+        txt, etat = authorizations.verdict(aut.get(t["id"]), cur_year) if t["id"] in aut else (None, None)
+        row["aut_verdict"] = txt or ("Pas encore traité" if not r else "")
+        row["aut_annees"] = authorizations.years_summary(aut.get(t["id"], []))
+        if etat:
+            st["aut_verdict"] = etat
+        row["periodes"] = ", ".join(act_hist.get(t["id"], []))
         row["_st"] = st
         row["_row"] = "jaune" if r and (vals.get("score") or 0) < C.SCORE_THRESHOLD else ""
         if f.get("with_si", True):
-            row["si"] = records.get(t["id"], {})
+            row["si"] = display_si(records.get(t["id"], {}), mapping)
         out.append(row)
     return out
 
@@ -149,7 +183,11 @@ def grid_columns(db):
             {"field": "grade_si", "title": "Grade (SI)"}, {"field": "statut_si", "title": "Statut SI"},
             {"field": "badges", "title": "Badges"}]
     cols += [{"field": k, "title": OCR_LABELS.get(k, k), "ocr": True} for k in OCR_FIELDS]
-    cols += [{"field": "traite_le", "title": "Traité le"}, {"field": "n_files", "title": "Fichiers"}]
+    from .periods import current_year
+    cols += [{"field": "aut_verdict", "title": f"Autorisation {current_year(db)}"},
+             {"field": "aut_annees", "title": "Années d'autorisation (pièces)"},
+             {"field": "periodes", "title": "Périodes d'activité (listes)"},
+             {"field": "traite_le", "title": "Traité le"}, {"field": "n_files", "title": "Fichiers"}]
     m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
     mapping = loads(m["mapping_json"], {}) if m else {}
     imp = db.one("SELECT headers_json FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")

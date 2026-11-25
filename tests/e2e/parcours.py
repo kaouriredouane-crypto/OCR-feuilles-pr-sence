@@ -32,18 +32,45 @@ ZIP = {"FICTIF Youssef/Contrat_FICTIF_Youssef_both.pdf": "Contrat_FICTIF_Youssef
        "Contrat_numerique_vide.pdf": "Contrat_numerique_vide.pdf"}
 
 
+def _pdf_texte(path, lignes):
+    """PDF texte fictif (autorisation) : lu comme « texte du PDF » par le moteur."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(path, pagesize=A4)
+    y = 780
+    for ln in lignes:
+        c.drawString(60, y, ln)
+        y -= 22
+    c.save()
+    return path
+
+
 def fixtures(work):
     rows = [si_row(n, p, c, grade=g, dep=d, statut="Permanent" if n == "PERMANENT" else "Vacataire")
             for n, p, c, d, g in TEACHERS]
     si = make_si_xlsx(os.path.join(work, "extrait_SI_fictif.xlsx"), rows)
-    z = make_zip(os.path.join(work, "pieces_fictives.zip"), {k: os.path.join(CONTRATS, v) for k, v in ZIP.items()})
-    return si, z
+    entries = {k: os.path.join(CONTRATS, v) for k, v in ZIP.items()}
+    entries["FICTIF Youssef/Autorisation_FICTIF_Youssef.pdf"] = _pdf_texte(os.path.join(work, "_aut1.pdf"), [
+        "UNIVERSITE FICTIVE - FACULTE DE MEDECINE", "AUTORISATION D'ENSEIGNER",
+        "Le Doyen autorise le Pr FICTIF Youssef a assurer des vacations", "au titre de l'annee universitaire 2026-2027.",
+        "Volume horaire : 40 heures", "Fait le 15/09/2026"])
+    entries["Contrat_MODELE_Hind_autorisation.pdf"] = _pdf_texte(os.path.join(work, "_aut2.pdf"), [
+        "UNIVERSITE FICTIVE - FACULTE DE MEDECINE", "AUTORISATION D'ENSEIGNER",
+        "Le Doyen autorise Dr MODELE Hind a assurer des vacations", "au titre de l'annee universitaire 2025-2026.",
+        "Fait le 20/09/2025"])
+    z = make_zip(os.path.join(work, "pieces_fictives.zip"), entries)
+    for f in ("_aut1.pdf", "_aut2.pdf"):
+        os.remove(os.path.join(work, f))
+    liste = make_si_xlsx(os.path.join(work, "liste_activite_fictive.xlsx"),
+                         [{"N° CIN": c, "Semestre": "S1", "Pôle": "Santé"} for _n, _p, c, _d, _g in TEACHERS[:4]] +
+                         [{"N° CIN": "ZZ100006", "Semestre": "S2", "Pôle": "Santé"}], ["N° CIN", "Semestre", "Pôle"])
+    return si, z, liste
 
 
 def main(url, work, zip_for_server=None, legacy=False):
     from playwright.sync_api import expect, sync_playwright
     os.makedirs(os.path.join(work, "captures"), exist_ok=True)
-    si, z = fixtures(work)
+    si, z, liste = fixtures(work)
     problems = []
     shots = []
 
@@ -91,7 +118,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         with page.expect_file_chooser() as fc:
             page.click("text=Choisir un fichier ZIP…")
         fc.value.set_files(z)
-        expect(page.locator("h2", has_text="Fichiers non attribués (7)")).to_be_visible(timeout=120_000)
+        expect(page.locator("h2", has_text="Fichiers non attribués (9)")).to_be_visible(timeout=120_000)
         expect(page.locator(".notice.warn", has_text="seront rattachés automatiquement")).to_be_visible()
         shot(page, "03_zip_importe_avant_extrait")
 
@@ -145,10 +172,36 @@ def main(url, work, zip_for_server=None, legacy=False):
         assert hdr[2] == " Departement d'attache" and hdr[3] == "Grade" and hdr[-1] == "SI – Adresse mail", hdr
         assert ws.max_row == 2 + 7
 
-        # 7. journal d'audit
+        # 7. périodes et autorisations (v2.1) : liste d'activité, suivi, autorisations par année
+        page.click("a[data-tab=periodes]")
+        expect(page.locator("h2", has_text="Autorisations")).to_be_visible()
+        expect(page.locator("#annee-cour")).to_have_value("2026-2027")
+        page.set_input_files("#act-file", liste)
+        page.click("text=Lire la liste")
+        expect(page.locator("h2", has_text="Liste d'activité – réglages")).to_be_visible()
+        shot(page, "12_liste_activite_reglages")
+        page.click("text=Continuer : voir le récapitulatif")
+        expect(page.locator("h2", has_text="Récapitulatif – mode « compléter »")).to_be_visible()
+        page.click("text=Valider la liste")
+        expect(page.locator(".kpi.clic").nth(0)).to_contain_text("5")      # année : 4 au S1 + 1 au S2
+        expect(page.locator(".kpi.clic").nth(1)).to_contain_text("4")      # S1
+        aut = page.locator("div.card", has=page.locator("h2", has_text="Autorisations"))
+        expect(aut.locator("td", has_text="Autorisation 2026-2027 présente")).to_be_visible()
+        expect(aut.locator("td", has_text="année antérieure seulement (2025-2026)")).to_be_visible()
+        shot(page, "13_periodes_et_autorisations")
+        page.locator(".kpi.clic").nth(1).click()                     # « actifs » du S1 → liste filtrée
+        expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
+        assert page.locator(".tabulator-row").count() == 4, page.locator(".tabulator-row").count()
+        page.locator(".tabulator-row", has_text="Youssef").first.click()
+        expect(page.locator(".drawer")).to_contain_text("Autorisation 2026-2027 présente")
+        expect(page.locator(".drawer")).to_contain_text("2026-2027 S1")
+        shot(page, "14_detail_autorisation_periode")
+        page.click(".drawer header button")
+
+        # 8. journal d'audit
         page.click("a[data-tab=journal]")
         expect(page.locator("td", has_text="import SI validé")).to_be_visible()
-        shot(page, "12_journal_audit")
+        shot(page, "15_journal_audit")
         browser.close()
     real = [p for p in problems if "favicon" not in p]
     print("captures :", len(shots))
