@@ -344,7 +344,8 @@ def main(url, work, zip_for_server=None, legacy=False):
         snap = os.path.join(work, "instantane_protege.html")
         dl.value.save_as(snap)
         shot(page, "25_partages")
-        sp = ctx.browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR").new_page()
+        sp = ctx.browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2,
+                                     locale="fr-FR").new_page()
         sp.on("pageerror", lambda e: problems.append(f"erreur JS (instantané) : {e}"))
         sp.goto("file://" + snap)
         sp.fill("#pw", "mauvais mot de passe")

@@ -12,7 +12,8 @@ GRADES = ["Médecin", "Médecin spécialiste", "Professeur de l'enseignement sup
           "Chirurgien-dentiste", "Pharmacien", "Ingénieur d'état", "Infirmier diplômé d'état", "Architecte", "Docteur"]
 CONTRATS = [("Oui – signé et légalisé", "OK"), ("Signé – NON légalisé", "KO"), ("Non signé par le vacataire", "KO"),
             ("Signé – légalisation à vérifier", "AV"), ("Non", None)]
-BANKS = [("007", "Attijariwafa bank"), ("011", "Bank of Africa (BMCE)"), ("230", "CIH Bank"), ("190", "Banque Centrale Populaire")]
+BANKS = [("007", "Attijariwafa bank"), ("011", "Bank of Africa (BMCE)"), ("230", "CIH Bank"),
+         ("190", "Banque Centrale Populaire")]
 
 
 def nom(rnd, n=3):
@@ -44,8 +45,8 @@ def peupler(db, seed=11, pages_par_teacher=15, docs_par_teacher=5):
     teachers = [r["id"] for r in db.q("SELECT id FROM teacher")]
     ts = now_iso()
     with db.tx() as c:
-        bid = c.execute("INSERT INTO source_bundle(imported_at, filename, state) VALUES (?, 'charge_fictive.zip', 'terminé')",
-                        (ts,)).lastrowid
+        bid = c.execute("INSERT INTO source_bundle(imported_at, filename, state) "
+                        "VALUES (?, 'charge_fictive.zip', 'terminé')", (ts,)).lastrowid
         for k, tid in enumerate(teachers):
             for d in range(docs_par_teacher):
                 did = c.execute("INSERT INTO document(bundle_id, rel_path, cache_key, sha256, size, ext, created_at) "
