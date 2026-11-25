@@ -60,3 +60,73 @@ def export(body: OcrExportIn):
                                                          "colonnes SI": len(body.si_columns)})
     return FileResponse(out, filename=name,
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+# ----------------------------------------------------------------------- exports personnalisables (phase 3)
+class CustomIn(BaseModel):
+    name: str = "Export"
+    fields: list[str]
+    filters: dict = {}
+    format: str = "xlsx"
+    mask: bool = True
+    teacher_ids: list[int] | None = None
+    filter_label: str = ""
+
+
+class TemplateIn(BaseModel):
+    name: str
+    fields: list[str]
+    filters: dict = {}
+    format: str = "xlsx"
+    mask: bool = True
+
+
+@router.get("/exports/custom/catalog")
+def custom_catalog():
+    from ..services import export_custom as X
+    db = get_state().db
+    return {"fields": X.catalog(db), "templates": X.templates(db)}
+
+
+@router.post("/exports/custom")
+def custom_export(body: CustomIn):
+    import re
+
+    from fastapi.responses import Response
+
+    from ..services import export_custom as X
+    db = get_state().db
+    data, ext, mime, n = X.render(db, body.model_dump())
+    safe = re.sub(r"[^\w\-]+", "_", body.name, flags=re.UNICODE).strip("_") or "Export"
+    name = f"{safe}_{dt.date.today().strftime('%Y-%m-%d')}.{ext}"
+    audit(db, "export personnalisé", None, None, {"modèle": body.name, "format": ext, "enseignants": n,
+                                                  "champs": len(body.fields), "masquage": "oui" if body.mask else "non"})
+    from urllib.parse import quote
+    return Response(data, media_type=mime, headers={"Content-Disposition": f"attachment; filename*=utf-8''{quote(name)}"})
+
+
+@router.post("/exports/custom/templates")
+def create_template(body: TemplateIn):
+    from ..services import export_custom as X
+    db = get_state().db
+    tid = X.save_template(db, body.name, body.fields, body.filters, body.format, body.mask)
+    audit(db, "modèle d'export créé", "export_template", tid, {"nom": body.name})
+    return {"id": tid}
+
+
+@router.put("/exports/custom/templates/{tid}")
+def update_template(tid: int, body: TemplateIn):
+    from ..services import export_custom as X
+    db = get_state().db
+    X.save_template(db, body.name, body.fields, body.filters, body.format, body.mask, tid)
+    audit(db, "modèle d'export modifié", "export_template", tid, {"nom": body.name})
+    return {"id": tid}
+
+
+@router.delete("/exports/custom/templates/{tid}")
+def delete_template(tid: int):
+    from ..services import export_custom as X
+    db = get_state().db
+    name = X.delete_template(db, tid)
+    audit(db, "modèle d'export supprimé", "export_template", tid, {"nom": name})
+    return {"ok": True}

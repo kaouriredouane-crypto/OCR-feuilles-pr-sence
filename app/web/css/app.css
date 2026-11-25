@@ -189,3 +189,14 @@ button.kpi { text-align: left; font: inherit; color: inherit; }
 .grid2 > .chart-card { min-width: 0; }
 tr.clic { cursor: pointer; } tr.clic:hover td, tr.clic:focus td { background: var(--primary-light); }
 .kpi-banner { display: flex; align-items: center; gap: .6rem; }
+/* exports personnalisables */
+.row.wrap { flex-wrap: wrap; gap: .8rem; align-items: flex-end; }
+.exp-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; margin: .6rem 0; }
+.exp-avail details { margin-bottom: .4rem; } .exp-avail summary { font-weight: 600; cursor: pointer; }
+.exp-chosen { margin: 0; padding: 0; list-style: none; max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; }
+.exp-chosen li { display: flex; align-items: center; gap: .3rem; padding: .15rem .3rem; border-bottom: 1px solid #eef1f4; }
+.exp-chosen li .spacer { flex: 1; }
+.exp-chosen button.icon { padding: .1rem .45rem; }
+label.check { display: block; margin-top: .4rem; }
+@media (max-width: 900px) { .exp-grid { grid-template-columns: 1fr; } }
+.exp-chosen .num { min-width: 1.8em; text-align: right; }
