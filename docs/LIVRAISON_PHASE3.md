@@ -34,7 +34,8 @@
 | Vérification | Résultat |
 |---|---|
 | Règles métier (66) + application (138), Linux, Python 3.12 | **204 / 204 verts** |
-| Même suite sous Wine avec le Python Windows du paquet | voir message de livraison |
+| Même suite sous Wine avec le Python Windows du paquet | **204 / 204 verts** |
+| Écritures dans le dossier de l'application après le parcours | aucune |
 | Parcours complet dans un navigateur, paquet lancé par `ControleDossiers.exe` sous Wine : tout le parcours des phases 1-2 + tableau de bord (indicateur → grille, PDF vérifié), export personnalisé CSV + modèle, partage activé, lien ouvert par un « collègue » (CIN masquées), fiche partagée, journal, révocation, instantané ouvert depuis le disque (mauvais puis bon mot de passe) | ✅ 28 captures, dont `docs/captures/phase3/` |
 | Mise à jour 2.2.1 → 2.3.0 avec données sous Wine | données conservées, migration M5, partage (serveur réseau sous Wine), exports Excel/PDF, instantané : OK |
 | Le serveur de partage n'expose que `/s/<jeton>/…` ; l'application reste sur 127.0.0.1 ; partage désactivé = aucun port ouvert | vérifié par tests |
