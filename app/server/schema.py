@@ -145,4 +145,11 @@ CREATE INDEX ix_si_exclusion ON si_exclusion(kind, value, active);
 ALTER TABLE teacher ADD COLUMN quality_ok INTEGER NOT NULL DEFAULT 0
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4)]
+# Phase 3 (27/11/2026) : instantanés pour l'évolution import après import (tableau de bord)
+M5 = """
+CREATE TABLE dashboard_snapshot (
+  id INTEGER PRIMARY KEY, at TEXT NOT NULL, event TEXT, actifs INTEGER, nouveaux INTEGER, sortis INTEGER,
+  traites INTEGER, complets INTEGER, valides INTEGER)
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5)]

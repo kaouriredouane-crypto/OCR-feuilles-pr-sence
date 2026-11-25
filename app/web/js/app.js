@@ -9,11 +9,11 @@ import * as audit from "./views/audit.js";
 import * as periodes from "./views/periodes.js";
 import * as fiche from "./views/fiche.js";
 import * as atraiter from "./views/atraiter.js";
+import * as dashboard from "./views/dashboard.js";
 import { placeholder } from "./views/placeholder.js";
 
 const TABS = [
-  { id: "tableau-de-bord", label: "Tableau de bord", ico: "▦", view: placeholder(3, "Tableau de bord",
-    "Indicateurs cliquables, graphiques, priorités et export PDF.") },
+  { id: "tableau-de-bord", label: "Tableau de bord", ico: "▦", view: dashboard },
   { id: "imports", label: "Imports", ico: "⇪", view: imports },
   { id: "traitement", label: "Traitement OCR", ico: "⚙", view: ocr },
   { id: "enseignants", label: "Enseignants", ico: "☰", view: teachers },
@@ -175,7 +175,7 @@ export const refreshFilters = () => renderFilters();
 
 let current = null;
 async function route() {
-  const id = (location.hash.replace(/^#\//, "") || "imports").split("?")[0];
+  const id = (location.hash.replace(/^#\//, "") || "tableau-de-bord").split("?")[0];
   const tab = TABS.find((t) => t.id === id) || TABS[1];
   document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab.id));
   if (current && current.leave) current.leave();

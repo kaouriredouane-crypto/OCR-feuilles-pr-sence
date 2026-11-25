@@ -179,3 +179,13 @@ ul.anomalies li { margin-bottom: .35rem; }
 a.btn { display: inline-block; text-decoration: none; }
 details.card summary { cursor: pointer; }
 .empty-viewer { color: #fff; padding: 2rem; font-size: 1.05rem; pointer-events: auto; }
+/* tableau de bord (phase 3) */
+.toolbar .spacer, .card h2 .spacer { flex: 1; }
+button.kpi { text-align: left; font: inherit; color: inherit; }
+.kpi b small { font-size: .55em; font-weight: 500; color: var(--muted); }
+.kpi-group h2 { font-size: 1rem; margin: .6rem 0 0; color: var(--muted); }
+.kpi-group .kpis { margin: .35rem 0 .4rem; }
+.chart-box { position: relative; height: 260px; }
+.grid2 > .chart-card { min-width: 0; }
+tr.clic { cursor: pointer; } tr.clic:hover td, tr.clic:focus td { background: var(--primary-light); }
+.kpi-banner { display: flex; align-items: center; gap: .6rem; }

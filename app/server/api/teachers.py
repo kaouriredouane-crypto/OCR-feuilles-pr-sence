@@ -18,7 +18,13 @@ def _filters(request: Request):
 
 @router.get("/teachers")
 def teachers(request: Request):
-    return R.grid_rows(get_state().db, _filters(request))
+    db = get_state().db
+    rows = R.grid_rows(db, _filters(request))
+    kpi = request.query_params.get("kpi")
+    if kpi:
+        from ..services import dashboard
+        rows = dashboard.filter_rows(db, rows, kpi)
+    return rows
 
 
 @router.get("/teachers/columns")

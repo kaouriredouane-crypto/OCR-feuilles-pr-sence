@@ -45,7 +45,13 @@ export async function render(main) {
     h("p.small.muted", "Légende : ✓ vert = conforme / certain · ⚠ orange = à vérifier · ✗ rouge = non conforme ou absent · ",
       "ligne jaune = score < 80 % · ligne bleue = validé puis modifié. Cliquez sur une ligne pour ouvrir la fiche ; Ctrl/Maj + clic pour une sélection multiple."),
     gridEl);
-  const data = await api("/teachers?" + filterQuery(getFilters()));
+  const kpi = new URLSearchParams(location.hash.split("?")[1] || "").get("kpi");
+  if (kpi) {
+    const labels = await api("/dashboard/kpis");
+    gridEl.before(h("div.notice.kpi-banner", h("span", "Liste filtrée par l'indicateur du tableau de bord : ", h("b", labels[kpi] || kpi)),
+      h("button", { onclick: () => { location.hash = "#/enseignants"; } }, "Retirer ce filtre")));
+  }
+  const data = await api("/teachers?" + filterQuery({ ...getFilters(), kpi }));
   const height = Math.max(320, window.innerHeight - gridEl.getBoundingClientRect().top - 70);
   table = new window.Tabulator(gridEl, {
     data, height, layout: "fitData", index: "id", selectableRows: true, selectableRowsRangeMode: "click",

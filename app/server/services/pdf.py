@@ -1,0 +1,36 @@
+"""PDF à partir de HTML simple (PyMuPDF `fitz.Story`, déjà embarqué : aucune dépendance de plus, D-008)."""
+import html as H
+import io
+
+CSS = """
+body { font-family: sans-serif; font-size: 9pt; color: #1d2733; }
+h1 { font-size: 16pt; color: #1f4e79; margin: 0 0 4pt 0; } h2 { font-size: 12pt; color: #1f4e79; margin: 10pt 0 4pt 0; }
+p { margin: 2pt 0; } .muted { color: #5b6878; }
+table { border-collapse: collapse; width: 100%; } th, td { border: 0.5pt solid #b9c2cd; padding: 2pt 3pt; text-align: left; }
+th { background-color: #e8f0f8; } .ok { background-color: #C6EFCE; } .ko { background-color: #FFC7CE; }
+.av { background-color: #FFC000; } .jaune { background-color: #FFF2CC; } .bleu { background-color: #DDEBF7; }
+"""
+
+
+def esc(v):
+    return H.escape("" if v is None else str(v))
+
+
+def html_to_pdf(body_html, images=None, landscape=True):
+    import fitz
+    arch = fitz.Archive()
+    for name, data in (images or {}).items():
+        arch.add(data, name)
+    story = fitz.Story(html=f"<html><body>{body_html}</body></html>", archive=arch, user_css=CSS)
+    out = io.BytesIO()
+    w = fitz.DocumentWriter(out)
+    mb = fitz.paper_rect("a4-l" if landscape else "a4")
+    where = mb + (30, 30, -30, -30)
+    more = 1
+    while more:
+        dev = w.begin_page(mb)
+        more, _ = story.place(where)
+        story.draw(dev)
+        w.end_page()
+    w.close()
+    return out.getvalue()

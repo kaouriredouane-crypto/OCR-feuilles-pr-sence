@@ -102,6 +102,10 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".code-box")).to_be_visible()
         shot(page, "02_code_de_secours")
         page.click("text=J'ai noté mon code")
+        # phase 3 : le tableau de bord est l'écran d'accueil (vide tant que rien n'est importé)
+        expect(page.locator("h1", has_text="Tableau de bord")).to_be_visible()
+        expect(page.locator(".notice", has_text="Aucun enseignant pour ce filtre")).to_be_visible()
+        page.click("a[data-tab=imports]")
 
         if legacy:                         # reprise de l'ancien cache v1.8 (D-018), avant tout traitement
             page.click("a[data-tab=traitement]")
@@ -245,6 +249,28 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".fiche-left")).to_contain_text("Autorisation 2026-2027 présente")
         expect(page.locator(".fiche-left")).to_contain_text("2026-2027 S1")
         shot(page, "15_fiche_autorisation_periode")
+
+        # tableau de bord (phase 3) : indicateurs, graphiques, indicateur cliqué → grille filtrée, PDF
+        page.click("a[data-tab=tableau-de-bord]")
+        expect(page.locator("h2", has_text="Priorités")).to_be_visible()
+        page.wait_for_function("() => document.querySelectorAll('.chart-box canvas').length >= 5")
+        page.wait_for_timeout(500)
+        expect(page.locator("button.kpi[data-kpi=actifs] b")).to_have_text("4")          # période en cours (S1)
+        shot(page, "19_tableau_de_bord")
+        page.screenshot(path=os.path.join(work, "captures", "19b_tableau_de_bord_complet.png"), full_page=True)
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("text=Exporter en PDF")
+        pdf = os.path.join(work, "tableau_de_bord.pdf")
+        dl.value.save_as(pdf)
+        import fitz
+        doc = fitz.open(pdf)
+        assert "Tableau de bord" in doc[0].get_text() and sum(len(p.get_images()) for p in doc) >= 5
+        page.locator("button.kpi[data-kpi=actifs]").click()
+        expect(page.locator(".kpi-banner", has_text="Enseignants")).to_be_visible()
+        expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
+        assert page.locator(".tabulator-row").count() == 4, page.locator(".tabulator-row").count()
+        shot(page, "20_indicateur_vers_grille")
+        page.click("text=Retirer ce filtre")
 
         # À traiter : files d'anomalies, ignorer avec motif obligatoire
         page.click("a[data-tab=a-traiter]")

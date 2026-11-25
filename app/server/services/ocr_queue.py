@@ -287,6 +287,7 @@ class OcrRunner:
         elif st == "en cours" and not pending and not open_tasks:
             with db.tx() as c:
                 c.execute("UPDATE ocr_job SET state='terminé', finished_at=? WHERE id=?", (now_iso(), jid))
+            _snapshot(db, "Fin de lecture OCR")
 
     def _open_task(self, jid, task_id, open_tasks, inflight, waiting):
         db = self.state.db
@@ -419,3 +420,13 @@ def job_status(state):
 def job_errors(db, jid):
     return db.q("SELECT k.teacher_id, t.nom, t.prenom, k.state, k.error, k.finished_at FROM ocr_task k "
                 "JOIN teacher t ON t.id=k.teacher_id WHERE k.job_id=? AND k.error IS NOT NULL ORDER BY t.nom", (jid,))
+
+
+def _snapshot(db, event):
+    """Instantané du tableau de bord (jamais bloquant pour la lecture)."""
+    try:
+        from . import dashboard
+        dashboard.snapshot(db, event)
+    except Exception:
+        import logging
+        logging.getLogger("cd").exception("instantané du tableau de bord")

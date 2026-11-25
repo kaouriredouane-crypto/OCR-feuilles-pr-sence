@@ -576,6 +576,8 @@ def commit(db, iid):
                               (iid, det.get("row"))).fetchone()
                 if r:
                     c.execute("UPDATE duplicate_candidate SET teacher_b=? WHERE id=?", (r["teacher_id"], dup["id"]))
+    from .ocr_queue import _snapshot
+    _snapshot(db, "Import SI")
     return db.one("SELECT * FROM si_import WHERE id=?", (iid,))
 
 
