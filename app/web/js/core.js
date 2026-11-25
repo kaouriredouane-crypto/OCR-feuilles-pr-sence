@@ -50,7 +50,9 @@ export const fill = (el, ...kids) => put(clear(el), ...kids);
 
 export function toast(msg, kind = "") {
   const t = h("div.toast" + (kind ? "." + kind : ""), msg);
-  document.getElementById("toasts").append(t);
+  const box = document.getElementById("toasts");
+  box.append(t);
+  while (box.children.length > 3) box.firstElementChild.remove();      // pas d'empilement sur les fenêtres
   setTimeout(() => t.remove(), kind === "error" ? 9000 : 5000);
 }
 export function showError(e) { toast(e.message || String(e), "error"); }

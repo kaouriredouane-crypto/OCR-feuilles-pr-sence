@@ -1,0 +1,14 @@
+body { margin: 0; }
+.topbar .ro { background: rgba(255,255,255,.18); border-radius: 999px; padding: .15rem .7rem; font-size: .85em; }
+#share { max-width: 1400px; margin: 0 auto; padding: 1rem 1.2rem 3rem; }
+.share-tabs { display: flex; gap: .4rem; border-bottom: 1px solid var(--border); margin: .6rem 0 1rem; flex-wrap: wrap; }
+.share-tabs button { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: transparent; }
+.share-tabs button.active { background: var(--surface); border-color: var(--border); font-weight: 600; }
+.share-meta { color: var(--muted); font-size: .9em; }
+table.simple td.st-ok { background: #C6EFCE; } table.simple td.st-ko { background: #FFC7CE; }
+table.simple td.st-av { background: #FFC000; } table.simple td.st-corrige { background: #DDEBF7; }
+table.simple td.st-absent { color: #C00000; }
+table.simple tr.row-jaune td { background-color: #FFF2CC; } table.simple tr.row-bleu td { background-color: #DDEBF7; }
+.list-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: 4px; }
+.page-img { max-width: 100%; border: 1px solid var(--border); margin: .4rem 0; }
+.toolbar { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-bottom: .6rem; }

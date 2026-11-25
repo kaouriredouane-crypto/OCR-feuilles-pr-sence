@@ -10,7 +10,7 @@ import * as periodes from "./views/periodes.js";
 import * as fiche from "./views/fiche.js";
 import * as atraiter from "./views/atraiter.js";
 import * as dashboard from "./views/dashboard.js";
-import { placeholder } from "./views/placeholder.js";
+import * as partages from "./views/partages.js";
 
 const TABS = [
   { id: "tableau-de-bord", label: "Tableau de bord", ico: "▦", view: dashboard },
@@ -21,8 +21,7 @@ const TABS = [
   { id: "fiche", label: "Fiche enseignant", ico: "🗎", view: fiche },
   { id: "a-traiter", label: "À traiter", ico: "⚑", view: atraiter },
   { id: "exports", label: "Exports", ico: "⇩", view: exportsView },
-  { id: "partages", label: "Partages", ico: "⇄", view: placeholder(3, "Partages",
-    "Lien en lecture seule sur le réseau local et instantané protégé par mot de passe.") },
+  { id: "partages", label: "Partages", ico: "⇄", view: partages },
   { id: "parametres", label: "Paramètres", ico: "⚒", view: settings },
   { id: "journal", label: "Journal d'audit", ico: "≡", view: audit },
 ];

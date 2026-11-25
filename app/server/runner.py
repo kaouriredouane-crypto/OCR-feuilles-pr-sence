@@ -54,6 +54,11 @@ def _start_ocr(state):
     state.backups.start()
 
 
+def _start_share(state):
+    from .services.shares import apply_setting  # partage LAN : seulement si « Partage actif » était activé
+    apply_setting(state)
+
+
 def serve(port=None, open_browser=False):
     import uvicorn
 
@@ -70,6 +75,7 @@ def serve(port=None, open_browser=False):
     clean_tmp()
     st = get_state()
     st.on_unlock.append(_start_ocr)
+    st.on_unlock.append(_start_share)
     st.port = free_port(port or int(os.environ.get("CD_PORT", DEFAULT_PORT)))
     atomic_write(server_file(), json.dumps({"port": st.port, "pid": os.getpid(),
                                             "instance": st.instance_id}).encode())

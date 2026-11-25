@@ -23,6 +23,7 @@ class AppState:
         self.server = None
         self.ocr = None               # OcrRunner, démarré au premier déverrouillage
         self.backups = None           # BackupRunner (sauvegardes automatiques)
+        self.share = None             # ShareServer (serveur de partage LAN, seulement si « Partage actif »)
 
     # ------------------------------------------------------------ déverrouillage
     @property
@@ -84,6 +85,8 @@ class AppState:
     def shutdown(self):
         """« Quitter l'application » : la clé de données est effacée de la mémoire."""
         self.sessions.clear()
+        if self.share:
+            self.share.stop()
         self.keys = {}
         if self.db:
             self.db.close()
@@ -103,6 +106,8 @@ def get_state():
 def reset_state():
     """Pour les tests."""
     global STATE
+    if STATE and STATE.share:
+        STATE.share.stop()
     if STATE and STATE.db:
         STATE.db.close()
     STATE = None
