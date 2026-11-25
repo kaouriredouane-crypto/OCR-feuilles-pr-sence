@@ -76,7 +76,15 @@ def test_donnees_filtrees_et_masquees(unlocked, tmp_path):
     share = db.one("SELECT * FROM share WHERE id=?", (sid,))
     with pytest.raises(LookupError):
         SH.fiche_data(db, share, ids["Alpha"])           # hors périmètre
+    from server.db import dumps
+    with db.tx() as c:
+        c.execute("UPDATE result SET notes_json=? WHERE teacher_id=? AND is_current=1",
+                  (dumps(["RIB 007450000012345678901234 illisible", "fichier(s) possible(s) à vérifier : Autre_Nom.pdf"]),
+                   ids["Beta"]))
+    obs = next(r for r in SH.list_data(db, {}, False, False)["rows"] if r["prenom"] == "Beta")["obs"]
+    assert "Autre_Nom" not in obs and "007450000012345678901234" not in obs and obs.endswith("illisible")
     f = SH.fiche_data(db, share, ids["Beta"])
+    assert "Autre_Nom" not in f["values"]["obs"]
     assert f["values"]["contrat"] == "Non signé par le vacataire" and f["documents"] == []
 
 

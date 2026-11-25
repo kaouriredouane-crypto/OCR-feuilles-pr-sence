@@ -205,6 +205,21 @@ anomalie « Écart SI ↔ pièces » :
   l'application ; CIN / matricule / passeport / nom brut mémorisés : la ligne est ignorée dans tous les extraits SI
   suivants, avec mention au récapitulatif ; réintégration possible) ou **C'est un vrai vacataire** (plus jamais proposé).
 
+## A17. Indicateurs du tableau de bord (application v2.3, phase 3) [tests/app/test_dashboard.py]
+Calculés sur les **valeurs affichées** (corrections comprises), avec le filtre global. Chaque indicateur ouvre la liste
+exacte des enseignants comptés (même définition côté grille).
+- **Dossier complet** : traité par l'OCR et sans « Pièces manquantes » ni « AUCUN FICHIER » ; le pourcentage est
+  calculé sur les dossiers **traités**. **Incomplet** : traité avec au moins une pièce manquante.
+- **Contrats** : valides (vert) ; « Non signé… » ; « … NON légalisé » ; à vérifier (orange) ; sans contrat (traité, « Non »).
+- **Grades** : conformes ; « Non conforme… » ; « Non justifié… ». **RIB** : 100 % ; entre 1 et 99 % ; 0 % ou absent (traité).
+- **Écarts SI ↔ pièces** : anomalie « écart » ouverte (A14). **Anomalie bloquante** : au moins une anomalie ouverte
+  de gravité « bloquant ». **Autorisation** : verdict A13 de l'année universitaire en cours.
+- **Nouveaux / Modifiés / Sortis** : par rapport au dernier import SI validé.
+- **Priorités** : dossiers qui remplissent au moins un critère coché (par défaut : non signé, non légalisé, grade non
+  conforme, RIB absent, pas encore traité, sans autorisation de l'année, écart SI) ; triés par nombre de critères.
+- **Évolution import après import** : un point à chaque import SI validé et à chaque fin de lecture OCR (vacataires
+  présents dans le SI, sans filtre) : enseignants, nouveaux, sortis, % de dossiers complets.
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,

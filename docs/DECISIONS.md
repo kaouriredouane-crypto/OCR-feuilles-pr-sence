@@ -405,3 +405,58 @@ qu'après validation de l'utilisateur.
   l'écran, alors que le serveur et les tests étaient prêts). Corrigé ; le parcours de bout en bout vérifie désormais
   toutes les cartes de l'onglet Imports et fait une reprise v1.8 dans l'interface. Visionneuse : plus d'image cassée
   quand un dossier n'a aucune pièce.
+
+## Version 2.3.0 — phase 3 (pilotage et diffusion)
+
+### D-068 — Tableau de bord : une seule définition par indicateur (règle A17)
+- Chaque indicateur est un prédicat sur les lignes de la grille (valeurs affichées) ; la grille accepte le paramètre
+  `kpi` : cliquer un indicateur ouvre exactement les enseignants comptés, avec un bandeau « Retirer ce filtre ».
+- Le tableau de bord devient l'écran d'accueil (message d'aide tant que rien n'est importé).
+- Critères de priorité paramétrables (réglage `priority_criteria`), 50 dossiers affichés au plus.
+
+### D-069 — Table `dashboard_snapshot` (migration M5, purement additive)
+- Nécessaire à la courbe « évolution import après import » validée au cahier des charges ; aucune table existante
+  n'est modifiée. Point enregistré après chaque import SI validé et chaque fin de lecture OCR (une erreur n'interrompt
+  jamais l'import ou la lecture).
+
+### D-070 — Graphiques : Chart.js 4.6.1 copié dans `web/vendor/chartjs/` (licence MIT jointe)
+- Version stable la plus récente datant de plus de deux semaines ; aucune ressource externe ; animations désactivées.
+
+### D-071 — PDF (tableau de bord, listes) avec PyMuPDF (`fitz.Story`), déjà embarqué
+- Aucune dépendance supplémentaire. Les graphiques sont envoyés par le navigateur sous forme d'images PNG (taille
+  et type contrôlés côté serveur).
+
+### D-072 — Exports personnalisables
+- Champs = colonnes de la grille (identité, contrôle des pièces, verdicts, scores, badges, périodes, autorisations)
+  + toutes les colonnes de l'extrait SI ; ordre libre ; filtre global + indicateur facultatif ; Excel (palette de
+  l'Excel, légende, filtres automatiques, volet figé), CSV (UTF-8 avec BOM, « ; » : ouverture directe dans Excel),
+  PDF (liste A4 paysage).
+- **Masquage CIN / RIB coché par défaut** (et toute colonne SI sensible) ; décocher est un choix explicite, journalisé.
+- Modèles enregistrés ; une colonne SI reconnue est mémorisée par son champ (`sif:rib`…) : le modèle reste valable si
+  le nouveau SI renomme ses colonnes. Modèles fournis : « Paie » (non masqué, Excel), « COMEX » (PDF), « Dossiers
+  incomplets » (Excel) — modifiables, supprimables, non recréés après suppression.
+- L'export « Format modèle OCR » est inchangé.
+
+### D-073 — Partage A : lien réseau local en lecture seule
+- 2ᵉ serveur Uvicorn dans un fil séparé, `0.0.0.0:8742` (port modifiable), **démarré uniquement quand « Partage actif »
+  est activé**, arrêté à la désactivation, à la fermeture et à « Quitter » ; relancé automatiquement à la connexion
+  suivante si l'utilisateur l'avait laissé actif. Il n'expose que `/s/<jeton>/…` et des fichiers statiques nommés :
+  l'application elle-même reste sur 127.0.0.1.
+- Jeton de 256 bits remis **une seule fois**, stocké haché (SHA-256), vérifié à chaque requête (révocation et
+  expiration immédiates : lendemain de la date d'expiration). Aucun cookie, méthodes GET/HEAD seulement, CSP stricte.
+- Rubriques : tableau de bord, liste, fiches (les fiches impliquent la liste). Périmètre = filtre global au moment de
+  la création (+ indicateur facultatif), figé dans le lien et appliqué côté serveur. CIN/RIB masqués sauf cases
+  explicites ; données SI brutes et handicap jamais partagés ; pièces visibles seulement sur option, sous forme
+  d'images des pages (pas de fichier d'origine).
+- Journal des consultations : date, adresse IP, rubrique (le jeton est retiré du chemin enregistré).
+- Les liens ne fonctionnent que si l'application est ouverte et déverrouillée sur le PC.
+
+### D-074 — Partage B : instantané protégé
+- Fichier HTML unique et autonome (aucune ressource externe, CSP dans la page), contenu chiffré AES-256-GCM, clé
+  PBKDF2-SHA256 600 000 itérations (recommandation OWASP), déchiffrement WebCrypto dans le navigateur (fonctionne en
+  `file://`, Chrome / Edge / Firefox).
+- Titre et date d'expiration en clair, **liés au contenu chiffré** (donnée associée) : modifier la date rend le fichier
+  illisible. Expiration obligatoire ; mot de passe de 10 caractères au moins ; graphiques en barres HTML (fichier léger).
+- L'interface et la page expliquent honnêtement : un fichier copié ne peut pas être révoqué, la date limite dépend de
+  l'horloge de l'ordinateur qui l'ouvre.
+

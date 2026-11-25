@@ -145,7 +145,7 @@ CREATE INDEX ix_si_exclusion ON si_exclusion(kind, value, active);
 ALTER TABLE teacher ADD COLUMN quality_ok INTEGER NOT NULL DEFAULT 0
 """
 
-# Phase 3 (27/11/2026) : instantanés pour l'évolution import après import (tableau de bord)
+# Phase 3 : instantanés pour l'évolution import après import (tableau de bord)
 M5 = """
 CREATE TABLE dashboard_snapshot (
   id INTEGER PRIMARY KEY, at TEXT NOT NULL, event TEXT, actifs INTEGER, nouveaux INTEGER, sortis INTEGER,

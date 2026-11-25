@@ -14,5 +14,9 @@ CONTRÔLE DES DOSSIERS VACATAIRES — démarrage rapide
 Ordre conseillé : onglet Imports → 1. l'extrait SI (Excel ou CSV), puis 2. les pièces (ZIP ou dossier),
 puis onglet Traitement OCR. Pour vous entraîner sans risque, utilisez les fichiers fictifs du dossier « exemples ».
 
+Partage avec des collègues (onglet Partages) : à la première activation de « Partage actif », Windows peut afficher
+« Le Pare-feu Windows a bloqué certaines fonctionnalités ». Cochez seulement « Réseaux privés » puis « Autoriser
+l'accès ». Tant que le partage est désactivé, rien n'est accessible depuis le réseau.
+
 Vos données (chiffrées) sont dans %LOCALAPPDATA%\ControleDossiers — jamais dans ce dossier.
 Aucune donnée ne quitte votre PC. Le guide d'utilisation complet sera livré en phase 4.

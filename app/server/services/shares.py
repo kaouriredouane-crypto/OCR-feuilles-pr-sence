@@ -21,7 +21,7 @@ import threading
 import time
 
 from ..db import dumps, loads, now_iso
-from ..logs import mask_value
+from ..logs import mask_text, mask_value
 from . import results as R
 
 log = logging.getLogger("cd")
@@ -144,6 +144,12 @@ def _mask_row(row, show_cin, show_rib, fields):
         out["cin"] = mask_value(out["cin"])
     if not show_rib and out.get("rib"):
         out["rib"] = mask_value(out["rib"])
+    if out.get("obs"):
+        # pas de noms de fichiers d'autres dossiers ; numéros CIN / RIB masqués dans le texte libre
+        parts = [p for p in str(out["obs"]).split(" | ") if not p.lower().startswith("fichier(s) possible")]
+        out["obs"] = " | ".join(parts)
+        if not (show_cin and show_rib):
+            out["obs"] = mask_text(out["obs"])
     return out
 
 
