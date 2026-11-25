@@ -57,7 +57,8 @@ function renderLeft(left) {
       h("p", [t.departement, t.pole, t.grade_si && `Grade SI : ${t.grade_si}`, t.statut_si].filter(Boolean).join(" · ")),
       h("div", (F.validation ? [F.validation.changes.length ? "Validé puis modifié" : "Validé"] : []).concat(F.corrected.length ? ["Corrigé"] : []).map(badge)),
       h("p.small.muted", F.computed_at ? `Pièces analysées le ${dateTimeFR(F.computed_at)} · score de fiabilité ${F.score ?? "—"} %` : "Pas encore traité par l'OCR."),
-      validationBox()),
+      validationBox(),
+      qualityBanner()),
     h("div.card", h("h2", "Valeurs"), h("p.small.muted", "🔍 affiche la pièce source avec la zone surlignée · ✎ corrige la valeur (historisé ; une relance OCR ne l'écrase jamais)."),
       valuesTable()),
     F.anomalies.length ? h("div.card", h("h2", `À traiter (${F.anomalies.length})`), anomaliesList()) : null,
@@ -74,6 +75,22 @@ function renderLeft(left) {
     h("details.card", h("summary", h("b", "Données SI")), h("dl.kv", Object.entries(F.si).flatMap(([k, v]) => [h("dt", k), h("dd", v || "—")]))),
     h("details.card", h("summary", h("b", `Historique (${F.history.length})`)), h("ul.small", F.history.map((e) => h("li", `${dateTimeFR(e.at)} – [${e.type}] ${e.text}`)))),
     F.possible.length ? h("div.notice.warn.small", "Fichiers possibles (nom sans prénom), non utilisés : " + F.possible.join(", ")) : null);
+}
+
+function qualityBanner() {
+  const a = F.anomalies.find((x) => x.type === "si_suspect" && x.state === "ouverte");
+  if (F.teacher.status === "exclu") return h("div.notice.warn", "Fiche exclue définitivement de l'extrait SI (réintégration possible dans Imports → Qualité de l'extrait SI).");
+  if (!a) return null;
+  return h("div.notice.warn", h("b", "Fiche SI suspecte : "), a.message,
+    h("div.row", { style: "margin-top:.4rem" },
+      h("button.danger", { onclick: async () => {
+        const m = h("input", { value: "Ligne invalide ou de test dans l'extrait SI", style: "width:100%" });
+        if (!await modal("Exclure définitivement", h("div", h("p", "La fiche disparaîtra de l'application et la ligne sera ignorée dans les prochains extraits SI. Motif :"), m),
+          [{ label: "Annuler", value: false }, { label: "Exclure définitivement", value: true, danger: true }])) return;
+        try { await api(`/si-quality/${tid}/exclude`, { method: "POST", body: { reason: m.value } }); toast("Fiche exclue.", "ok"); go(1); }
+        catch (e) { showError(e); }
+      } }, "Exclure définitivement"),
+      h("button", { onclick: async () => { await api(`/si-quality/${tid}/keep`, { method: "POST" }); F = await api(`/teachers/${tid}/fiche`); renderLeft(document.querySelector(".fiche-left")); } }, "C'est un vrai vacataire")));
 }
 
 function validationBox() {
@@ -270,6 +287,8 @@ function makeViewer(box) {
     open,
     setDocs(ds, lab) {
       docs = ds; labels = lab || {};
+      if (!ds.length) { img.removeAttribute("src"); img.style.display = "none"; fill(overlay, h("p.empty-viewer", "Aucune pièce rattachée à ce dossier.")); }
+      else img.style.display = "";
       fill(docSel, ds.length ? ds.map((d) => h("option", { value: d.id }, d.rel_path)) : h("option", "Aucune pièce rattachée"));
       if (cur) docSel.value = cur.did;
     },

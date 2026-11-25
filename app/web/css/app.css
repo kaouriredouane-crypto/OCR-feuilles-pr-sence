@@ -178,3 +178,4 @@ ul.anomalies li { margin-bottom: .35rem; }
 .caps { color: var(--ko-text); margin-top: .3rem; }
 a.btn { display: inline-block; text-decoration: none; }
 details.card summary { cursor: pointer; }
+.empty-viewer { color: #fff; padding: 2rem; font-size: 1.05rem; pointer-events: auto; }

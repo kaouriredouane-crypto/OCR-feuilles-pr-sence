@@ -33,6 +33,7 @@ TYPES = {
     "rib_si": ("RIB du SI illisible (format scientifique)", "à vérifier"),
     "contradiction": ("Correction contredite par une relance OCR", "à vérifier"),
     "autorisation": ("Autorisation de l'année en cours", "information"),
+    "si_suspect": ("Fiche SI suspecte (vide, test, incomplète)", "à vérifier"),
 }
 STATES = ("ouverte", "traitée", "ignorée", "résolue automatiquement")
 
@@ -129,12 +130,18 @@ def crosscheck(si, vals, extra):
 
 
 # ----------------------------------------------------------------------- calcul
-def _found(db, tid, si, res, ovs, aut_hist, cur_year, is_new):
+def _found(db, tid, si, res, ovs, aut_hist, cur_year, is_new, quality_ok=False):
     """Anomalies d'un enseignant : {empreinte: (type, champ, message, gravité)}."""
     out = {}
 
     def add(typ, field, msg, sev=None):
         out[f"{tid}|{typ}|{field or ''}"] = (typ, field, msg, sev or TYPES[typ][1])
+    if not quality_ok:
+        from .si_quality import STRONG, reasons
+        rs = reasons(si)
+        if rs:
+            add("si_suspect", None, " ; ".join(t for _g, t in rs) + " – à exclure définitivement ou à confirmer",
+                "bloquant" if any(g == STRONG for g, _t in rs) else "à vérifier")
     if res is None:
         if is_new:
             add("nouveau_non_traite", None, "Nouveau vacataire : dossier pas encore traité par l'OCR")
@@ -189,7 +196,7 @@ def _found(db, tid, si, res, ovs, aut_hist, cur_year, is_new):
 def compute(db, teacher_ids=None):
     """Recalcule les anomalies (tous les enseignants actifs hors permanents, ou la liste donnée)."""
     from .authorizations import all_by_teacher
-    teachers = db.q("SELECT id, statut_si, status, first_import_id FROM teacher")
+    teachers = db.q("SELECT id, statut_si, status, first_import_id, quality_ok FROM teacher")
     last_imp = db.val("SELECT max(id) FROM si_import WHERE state='validé'")
     scope = {t["id"] for t in teachers if t["status"] == "actif" and not is_permanent(t["statut_si"])}
     todo = scope if teacher_ids is None else (set(teacher_ids) & scope)
@@ -201,10 +208,11 @@ def compute(db, teacher_ids=None):
     aut = all_by_teacher(db)
     cur_year = P.current_year(db)
     first = {t["id"]: t["first_import_id"] for t in teachers}
+    qok = {t["id"]: bool(t["quality_ok"]) for t in teachers}
     found = {}
     for tid in todo:
         found.update(_found(db, tid, si.get(tid, {}), results.get(tid), ovs.get(tid, []), aut.get(tid), cur_year,
-                            first.get(tid) == last_imp))
+                            first.get(tid) == last_imp, qok.get(tid, False)))
     ts = now_iso()
     q_ids = list(todo) if teacher_ids is not None else None
     existing = {a["fingerprint"]: a for a in (

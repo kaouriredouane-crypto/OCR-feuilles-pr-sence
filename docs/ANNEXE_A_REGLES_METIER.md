@@ -195,6 +195,16 @@ anomalie « Écart SI ↔ pièces » :
   nouveau non traité) ; information (autorisation de l'année, A13). « Traitée » / « ignorée » : motif obligatoire,
   état conservé aux recalculs ; une anomalie disparue passe « résolue automatiquement ».
 
+## A16. Qualité de l'extrait SI : lignes suspectes et exclusions définitives (v2.2.1, demande du 26/11/2026) [tests/app/test_si_quality.py]
+- Ligne suspecte : **identité invalide** (nom et prénom sans aucune lettre, ou l'un des deux manquant) ;
+  **ligne de test probable** (nom ou prénom d'une seule lettre, nom ou prénom formé à lui seul d'un mot de test ou de
+  remplissage : test, essai, demo, exemple, inconnu, nom, prénom…, ou xxx / zzz / null / toto n'importe où, lettres
+  répétées) ; **fiche incomplète** (ni CIN, ni grade, ni département, ni contact).
+- Signalée dans le récapitulatif d'import, dans « À traiter » (« Fiche SI suspecte ») et sur la fiche.
+- Décision de l'utilisateur : **Exclure définitivement** (motif obligatoire ; fiche archivée « exclue », retirée de toute
+  l'application ; CIN / matricule / passeport / nom brut mémorisés : la ligne est ignorée dans tous les extraits SI
+  suivants, avec mention au récapitulatif ; réintégration possible) ou **C'est un vrai vacataire** (plus jamais proposé).
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,

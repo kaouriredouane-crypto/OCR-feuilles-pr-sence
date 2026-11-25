@@ -1,5 +1,5 @@
 // Onglet Imports : extrait SI (correspondance → récapitulatif → validation), ZIP de pièces, fichiers non attribués.
-import { api, h, clear, toast, showError, confirmBox, dateTimeFR, sizeFR, fill, put, putFile } from "../core.js";
+import { api, h, clear, toast, showError, confirmBox, modal, dateTimeFR, sizeFR, fill, put, putFile } from "../core.js";
 
 let root, ctx, pollTimer;
 const cards = {};
@@ -12,14 +12,16 @@ export async function render(main, context) {
   put(main, h("h1", "Imports"));
   const siCard = h("div.card"), zipCard = h("div.card");
   put(main, h("div.grid2", siCard, zipCard));
-  const histCard = h("div.card"), dupCard = h("div.card"), unCard = h("div.card");
-  Object.assign(cards, { hist: histCard, dup: dupCard, un: unCard, zip: zipCard });
-  put(main, histCard, dupCard, unCard);
+  const histCard = h("div.card"), dupCard = h("div.card"), unCard = h("div.card"), migCard = h("div.card"), qCard = h("div.card");
+  Object.assign(cards, { hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard });
+  put(main, histCard, qCard, dupCard, unCard, migCard);
   renderSiStart(siCard);
   renderZip(zipCard);
   renderHistory(histCard);
+  renderQuality(qCard);
   renderDuplicates(dupCard);
   renderUnassigned(unCard);
+  renderMigration(migCard);
 }
 
 // ------------------------------------------------------------------ extrait SI
@@ -84,7 +86,9 @@ function renderPreview(card, info, pv) {
     h("div.kpis",
       kpi(c.nouveaux + c.réintégrés, "nouveaux" + (c.réintégrés ? ` (dont ${c.réintégrés} réintégré(s))` : "")),
       kpi(c.modifiés, "modifiés"), kpi(c.sortis, "sortis"), kpi(c.inchangés, "inchangés"),
-      c.doublons ? kpi(c.doublons, "doublons probables") : null, c.ignorées ? kpi(c.ignorées, "lignes ignorées") : null),
+      c.doublons ? kpi(c.doublons, "doublons probables") : null, c.ignorées ? kpi(c.ignorées, "lignes ignorées") : null,
+      c.suspectes ? kpi(c.suspectes, "lignes suspectes") : null),
+    pv.n_exclues ? h("div.notice", `${pv.n_exclues} ligne(s) exclue(s) définitivement lors d'un import précédent : ignorée(s) automatiquement.`) : null,
     list("Nouveaux", pv.nouveaux, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", r.departement))),
     list("Modifiés", pv.modifiés, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`),
       h("td.small", r.changes.map((x) => h("div", h("b", x.field), ` : ${x.old || "(vide)"} → ${x.new || "(vide)"}`))))),
@@ -92,6 +96,8 @@ function renderPreview(card, info, pv) {
     list("Doublons probables (à confirmer ensuite)", pv.doublons, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td", r.reason),
       h("td.small.muted", r.details ? Object.entries(r.details).map(([k, v]) => `${k} : ${v}`).join(" · ") : ""))),
     list("Lignes ignorées", pv.ignorées, (r) => h("tr", h("td", `Ligne ${r.row}`), h("td", r.reason))),
+    list("Lignes suspectes (à décider après validation : carte « Qualité de l'extrait SI »)", pv.suspectes || [],
+      (r) => h("tr", h("td", `Ligne ${r.row} : « ${r.nom} ${r.prenom} »`), h("td.small", r.raisons.join(" ; ")))),
     h("div.row", { style: "margin-top:.8rem" },
       h("button", { onclick: () => renderMapping(card, info) }, "Revenir à la correspondance"),
       h("button.danger", { onclick: async () => { await api(`/si-imports/${info.id}/cancel`, { method: "POST" }); renderSiStart(card); } }, "Abandonner"),
@@ -104,6 +110,7 @@ function renderPreview(card, info, pv) {
             renderSiStart(card);
             renderHistory(cards.hist);
             renderDuplicates(cards.dup);
+            renderQuality(cards.q);
             renderUnassigned(cards.un);
             renderZip(cards.zip);
             offerProcessing();
@@ -148,7 +155,7 @@ async function renderDuplicates(card) {
   const rows = (await api("/duplicates")).filter((d) => d.state === "à confirmer");
   fill(card, h("h2", "Doublons probables à confirmer"));
   if (!rows.length) return put(card, h("p.muted", "Aucun doublon à confirmer."));
-  put(card, h("p", "Ces fiches n'ont pas été fusionnées. Indiquez s'il s'agit de la même personne (la fusion des fiches sera proposée en phase 2)."),
+  put(card, h("p", "Ces fiches n'ont pas été fusionnées automatiquement. « Même personne » fusionne les deux fiches (pièces, périodes, corrections et validation sont regroupées sur la fiche présente dans le SI ; l'autre est archivée)."),
     h("div.scroll", h("table.simple", h("tbody", rows.map((d) => h("tr",
       h("td", d.reason), h("td", [d.a_nom, d.a_prenom].filter(Boolean).join(" ")), h("td", [d.b_nom, d.b_prenom].filter(Boolean).join(" ")),
       h("td.small.muted", d.details ? Object.entries(d.details).map(([k, v]) => `${k} : ${v}`).join(" · ") : ""),
@@ -332,4 +339,38 @@ function renderMigrationPreview(card, d) {
             h("button", { onclick: () => renderMigration(card) }, "Fermer"));
         } catch (e) { showError(e); }
       } }, "Appliquer la sélection")));
+}
+
+// ------------------------------------------------------------------ qualité de l'extrait SI (D-067)
+async function renderQuality(card) {
+  const [rows, excl] = await Promise.all([api("/si-quality/suspects"), api("/si-quality/exclusions")]);
+  fill(card, h("h2", `Qualité de l'extrait SI : fiches suspectes (${rows.length})`));
+  const boxes = [];
+  if (rows.length) {
+    const lvl = { "identité invalide": "st-ko", "ligne de test probable": "st-av", "fiche incomplète": "" };
+    put(card, h("p", "Lignes du SI qui ne ressemblent pas à un vrai vacataire. ", h("b", "« Exclure définitivement »"),
+      " retire la fiche partout et ignorera automatiquement cette ligne dans tous les prochains extraits SI (réversible ci-dessous)."),
+    h("div.scroll", h("table.simple", h("thead", h("tr", h("th", h("input", { type: "checkbox", onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) })),
+      ["Fiche", "Niveau", "Raisons", ""].map((t) => h("th", t)))),
+    h("tbody", rows.map((r) => {
+      const b = h("input", { type: "checkbox", "data-id": r.id, checked: r.niveau === "identité invalide" });
+      boxes.push(b);
+      return h("tr", h("td", b), h("td", h("a", { href: `#/fiche?id=${r.id}` }, `« ${r.nom || ""} ${r.prenom || ""} »`), h("div.small.muted", r.departement || "")),
+        h("td." + (lvl[r.niveau] || "x"), r.niveau), h("td.small", r.raisons.join(" ; ")),
+        h("td.nowrap", h("button.small", { onclick: async () => { await api(`/si-quality/${r.id}/keep`, { method: "POST" }); toast("Fiche confirmée : elle ne sera plus proposée.", "ok"); renderQuality(card); } }, "C'est un vrai vacataire")));
+    })))),
+    h("div.row", { style: "margin-top:.6rem" }, h("button.danger", { onclick: async () => {
+      const ids = boxes.filter((b) => b.checked).map((b) => Number(b.dataset.id));
+      if (!ids.length) return toast("Cochez d'abord les fiches à exclure.", "error");
+      const m = h("input", { value: "Ligne invalide ou de test dans l'extrait SI", style: "width:100%" });
+      if (!await modal(`Exclure définitivement ${ids.length} fiche(s)`, h("div", h("p", "Ces fiches disparaîtront de toute l'application et leurs lignes seront ignorées dans les prochains extraits SI. Motif :"), m),
+        [{ label: "Annuler", value: false }, { label: "Exclure définitivement", value: true, danger: true }])) return;
+      try { await api("/si-quality/exclude", { method: "POST", body: { ids, reason: m.value } }); toast(`${ids.length} fiche(s) exclue(s).`, "ok"); renderQuality(card); ctx.refreshFilters(); }
+      catch (e) { showError(e); }
+    } }, "Exclure définitivement la sélection")));
+  } else put(card, h("p.muted", "Aucune fiche suspecte."));
+  if (excl.length) put(card, h("details", { style: "margin-top:.6rem" }, h("summary", `Exclusions mémorisées (${excl.length})`),
+    h("table.simple.small", h("tbody", excl.map((x) => h("tr", h("td", x.label), h("td", x.reason), h("td", dateTimeFR(x.created_at)), h("td.muted", x.cles),
+      h("td", h("button.small", { onclick: async () => { if (!await confirmBox("Réintégrer", `« ${x.label} » réapparaîtra dans l'application et ne sera plus ignorée aux prochains imports.`, "Réintégrer")) return;
+        await api(`/si-quality/${x.teacher_id}/reintegrate`, { method: "POST" }); renderQuality(card); } }, "Réintégrer"))))))));
 }

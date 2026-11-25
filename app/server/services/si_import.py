@@ -357,7 +357,9 @@ def _label(key):
 
 
 def _resolve(db, headers, rows, row_numbers, mapping):
-    teachers = db.q("SELECT * FROM teacher WHERE status<>'fusionné'")
+    teachers = db.q("SELECT * FROM teacher WHERE status NOT IN ('fusionné','exclu')")
+    from .si_quality import load_exclusions, match_exclusion
+    excl = load_exclusions(db)
     by_mat, by_cin, by_pass, by_name = {}, {}, {}, {}
     for t in teachers:
         if t["matricule"]:
@@ -385,6 +387,12 @@ def _resolve(db, headers, rows, row_numbers, mapping):
         raw = dict(zip(headers, vals, strict=True))
         mapped = {f: raw.get(h, "") for h, f in mapping.items()}
         nom, prenom = mapped.get("nom", ""), mapped.get("prenom", "")
+        ex = match_exclusion(excl, mapped) if excl else None
+        if ex:                                   # exclue définitivement par l'utilisateur (D-067)
+            d = ex["created_at"]
+            plan["skipped"].append({"row": rn, "excluded": True, "reason": f"« {nom} {prenom} » exclue définitivement "
+                                    f"le {d[8:10]}/{d[5:7]}/{d[:4]} ({ex['reason']})"})
+            continue
         if not (nom or prenom):
             plan["skipped"].append({"row": rn, "reason": "nom et prénom vides"})
             continue
@@ -463,14 +471,20 @@ def preview(db, iid):
                 "departement": e["mapped"].get("departement", ""), "changes": [
                     {"field": f, "old": o, "new": n} for f, o, n in e.get("changes", [])]}
     rows = plan["rows"]
+    from .si_quality import STRONG, TESTLIKE, reasons
+    suspects = [{"row": e["row"], "nom": e["nom"], "prenom": e["prenom"], "raisons": [t for g, t in reasons(e["mapped"])
+                                                                                    if g in (STRONG, TESTLIKE)]}
+                for e in rows if e["kind"] in ("nouveau", "réintégré")]
+    suspects = [x for x in suspects if x["raisons"]]
     return {
         "first_import": first,
+        "suspectes": suspects[:500], "n_exclues": sum(1 for x in plan["skipped"] if x.get("excluded")),
         "counts": {"nouveaux": sum(e["kind"] == "nouveau" for e in rows),
                    "réintégrés": sum(e["kind"] == "réintégré" for e in rows),
                    "modifiés": sum(e["kind"] == "modifié" for e in rows),
                    "inchangés": sum(e["kind"] == "inchangé" for e in rows),
                    "sortis": len(plan["exited"]), "doublons": len(plan["duplicates"]),
-                   "ignorées": len(plan["skipped"])},
+                   "ignorées": len(plan["skipped"]), "suspectes": len(suspects)},
         "nouveaux": [brief(e) for e in rows if e["kind"] in ("nouveau", "réintégré")][:500],
         "modifiés": [brief(e) for e in rows if e["kind"] == "modifié"][:500],
         "sortis": [{"id": t["id"], "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"]}

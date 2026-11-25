@@ -102,3 +102,69 @@ def decide(did: int, body: Decision):
     audit(st.db, "doublon : décision", "duplicate", did,
           {"décision": body.state, "fusion": f"{merged[1]} → {merged[0]}" if merged else "non"})
     return {"ok": True, "merged": merged}
+
+
+# ---- qualité de l'extrait SI : lignes suspectes, exclusions définitives (D-067)
+class ExcludeIn(BaseModel):
+    reason: str
+
+
+class BulkExcludeIn(BaseModel):
+    ids: list[int]
+    reason: str
+
+
+def _after_quality(db, tids=None):
+    from ..services import anomalies
+    anomalies.compute(db, tids)
+
+
+@router.get("/si-quality/suspects")
+def quality_suspects():
+    from ..services import si_quality
+    return si_quality.suspects(get_state().db)
+
+
+@router.post("/si-quality/{tid}/exclude")
+def quality_exclude(tid: int, body: ExcludeIn):
+    from ..services import si_quality
+    db = get_state().db
+    si_quality.exclude(db, tid, body.reason)
+    audit(db, "fiche SI exclue définitivement", "teacher", tid, {"motif": body.reason})
+    return {"ok": True}
+
+
+@router.post("/si-quality/exclude")
+def quality_exclude_bulk(body: BulkExcludeIn):
+    from ..services import si_quality
+    db = get_state().db
+    for tid in body.ids:
+        si_quality.exclude(db, tid, body.reason)
+    audit(db, "fiches SI exclues définitivement", None, None, {"fiches": len(body.ids), "motif": body.reason})
+    return {"ok": True, "n": len(body.ids)}
+
+
+@router.post("/si-quality/{tid}/keep")
+def quality_keep(tid: int):
+    from ..services import si_quality
+    db = get_state().db
+    si_quality.keep(db, tid)
+    audit(db, "fiche SI confirmée (vrai vacataire)", "teacher", tid)
+    _after_quality(db, [tid])
+    return {"ok": True}
+
+
+@router.get("/si-quality/exclusions")
+def quality_exclusions():
+    from ..services import si_quality
+    return si_quality.exclusions(get_state().db)
+
+
+@router.post("/si-quality/{tid}/reintegrate")
+def quality_reintegrate(tid: int):
+    from ..services import si_quality
+    db = get_state().db
+    si_quality.reintegrate(db, tid)
+    audit(db, "fiche SI réintégrée", "teacher", tid)
+    _after_quality(db, [tid])
+    return {"ok": True}

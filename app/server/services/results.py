@@ -71,7 +71,7 @@ def grid_rows(db, filters=None):
     f = filters or {}
     where, params = [], []
     status = f.get("status", "actif")
-    where.append("t.status<>'fusionné'")
+    where.append("t.status NOT IN ('fusionné','exclu')")
     if status in ("actif", "sorti"):
         where.append("t.status=?")
         params.append(status)

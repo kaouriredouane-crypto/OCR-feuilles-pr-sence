@@ -1,4 +1,12 @@
-# Livraison phase 2 — Fiche enseignant et traitement (version 2.2.0, 26/11/2026)
+# Livraison phase 2 — Fiche enseignant et traitement (version 2.2.1, 26/11/2026)
+
+## Correctif 2.2.1 (26/11/2026)
+- **Qualité de l'extrait SI** (Imports) : fiches suspectes (« . . », lignes de test, fiches vides) ; **exclusion
+  définitive** mémorisée pour tous les imports suivants, ou « C'est un vrai vacataire » ; liste des exclusions avec
+  réintégration ; aussi dans « À traiter » et sur la fiche.
+- **Correction** : la carte « Reprise de votre fichier v1.8 » est maintenant affichée dans Imports (elle manquait en 2.2.0).
+- Visionneuse : message « Aucune pièce rattachée » au lieu d'une image cassée.
+
 
 ## Ce qui est livré
 | Fonction | État |
@@ -38,11 +46,11 @@
 ## Résultats des tests
 | Vérification | Résultat |
 |---|---|
-| Règles métier (66) + application (114), Linux, Python 3.12 | **180 / 180 verts** |
-| Même suite sous Wine avec le Python Windows du paquet | **180 / 180 verts** |
+| Règles métier (66) + application (127), Linux, Python 3.12 | **193 / 193 verts** (2.2.1) |
+| Même suite sous Wine avec le Python Windows du paquet | **193 / 193 verts** (2.2.1) |
 | Les 66 tests métier après la modification du moteur (coordonnées, Q6) | verts, inchangés |
 | Résultats de l'application = moteur seul (équivalence) | identiques |
-| Parcours complet navigateur sur le paquet lancé par `ControleDossiers.exe` sous Wine (import, OCR, fiche, zone de signature surlignée, correction refusée puis acceptée, validation, À traiter avec motif, sauvegarde, audit, périodes) | ✅ 18 captures (`docs/captures/phase2/`) |
+| Parcours complet navigateur sur le paquet lancé par `ControleDossiers.exe` sous Wine (import, OCR, fiche, zone de signature surlignée, correction refusée puis acceptée, validation, À traiter avec motif, sauvegarde, audit, périodes) | ✅ 20 captures (`docs/captures/phase2/`), dont qualité de l'extrait SI et reprise v1.8 |
 | Mise à jour 2.1.0 → 2.2.0 avec données sous Wine | dossiers conservés, anomalies calculées, zones calculées à la demande (3,3 s puis immédiat) |
 | Écritures dans le dossier de l'application | aucune |
 

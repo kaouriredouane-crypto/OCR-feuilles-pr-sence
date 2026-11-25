@@ -388,3 +388,20 @@ qu'après validation de l'utilisateur.
   Ctrl + Entrée (valider) ; le panneau de détail de la phase 1 est remplacé par la fiche.
 
 ### D-066 — Connexion : bouton « œil » et avertissement Verr. Maj (proposé le 24/11/2026).
+
+## Version 2.2.1 — 26/11/2026
+
+### D-067 — Qualité de l'extrait SI et exclusions définitives (demande de l'utilisateur, règle A16)
+- Détection des lignes suspectes (identité sans lettres, lignes de test, fiches quasi vides). Décision par cas ou par
+  lot : « Exclure définitivement » ou « C'est un vrai vacataire ».
+- **Exclure = archiver, pas effacer** (CLAUDE.md règle 7 : une suppression de données demande un accord explicite) :
+  statut « exclu », absente de la grille, de l'OCR, des anomalies, des exports, des listes d'activité et de la reprise
+  v1.8 ; identifiants mémorisés (table `si_exclusion`) ; ligne ignorée à chaque import SI suivant ; réintégration
+  possible. Un effacement physique pourra être ajouté si l'utilisateur le demande explicitement.
+- Mots de test : uniquement s'ils forment à eux seuls le nom ou le prénom (« Ben Exemple » n'est pas suspect).
+
+### Correctif de la 2.2.0
+- La carte « Reprise de votre fichier de l'ancienne version (v1.8) » n'était pas affichée (modification non appliquée à
+  l'écran, alors que le serveur et les tests étaient prêts). Corrigé ; le parcours de bout en bout vérifie désormais
+  toutes les cartes de l'onglet Imports et fait une reprise v1.8 dans l'interface. Visionneuse : plus d'image cassée
+  quand un dossier n'a aucune pièce.

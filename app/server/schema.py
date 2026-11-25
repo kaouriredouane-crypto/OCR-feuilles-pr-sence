@@ -136,4 +136,13 @@ ALTER TABLE anomaly ADD COLUMN resolved_at TEXT;
 CREATE INDEX ix_anomaly_teacher ON anomaly(teacher_id)
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3)]
+# 2.2.1 (26/11/2026) : qualité de l'extrait SI — exclusions définitives mémorisées, cas confirmés (D-067)
+M4 = """
+CREATE TABLE si_exclusion (
+  id INTEGER PRIMARY KEY, teacher_id INTEGER, kind TEXT NOT NULL, value TEXT NOT NULL, label TEXT, reason TEXT,
+  created_at TEXT, active INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX ix_si_exclusion ON si_exclusion(kind, value, active);
+ALTER TABLE teacher ADD COLUMN quality_ok INTEGER NOT NULL DEFAULT 0
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4)]

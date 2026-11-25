@@ -48,6 +48,7 @@ def _pdf_texte(path, lignes):
 def fixtures(work):
     rows = [si_row(n, p, c, grade=g, dep=d, statut="Permanent" if n == "PERMANENT" else "Vacataire")
             for n, p, c, d, g in TEACHERS]
+    rows.append(si_row(".", ".", "", grade="", dep="Pôle Santé"))          # ligne vide du SI (cas réel du 26/11/2026)
     si = make_si_xlsx(os.path.join(work, "extrait_SI_fictif.xlsx"), rows)
     entries = {k: os.path.join(CONTRATS, v) for k, v in ZIP.items()}
     entries["FICTIF Youssef/Autorisation_FICTIF_Youssef.pdf"] = _pdf_texte(os.path.join(work, "_aut1.pdf"), [
@@ -115,6 +116,8 @@ def main(url, work, zip_for_server=None, legacy=False):
 
         # 2. pièces AVANT l'extrait SI (cas réel signalé le 24/11/2026), avec le bouton « Choisir un fichier ZIP… »
         expect(page.locator("h1", has_text="Imports")).to_be_visible()
+        for titre in ("Qualité de l'extrait SI", "Reprise de votre fichier de l'ancienne version (v1.8)"):
+            expect(page.locator("h2", has_text=titre)).to_be_visible()      # toutes les cartes de l'onglet
         expect(page.locator(".notice.warn", has_text="Importez d'abord l'extrait SI")).to_be_visible()
         with page.expect_file_chooser() as fc:
             page.click("text=Choisir un fichier ZIP…")
@@ -133,9 +136,18 @@ def main(url, work, zip_for_server=None, legacy=False):
         shot(page, "05_recapitulatif_import")
         page.click("text=Valider l'import")
         expect(page.locator(".modal h2", has_text="Lancer le traitement")).to_be_visible(timeout=60_000)
+        page.locator(".modal button", has_text="Annuler").click()
         expect(page.locator("h2", has_text="Fichiers non attribués (1)")).to_be_visible()
         shot(page, "06_fichiers_rattaches")
-        page.locator(".modal button", has_text="Aller au traitement").click()
+        # qualité de l'extrait SI : la ligne « . . » est proposée (cochée) et exclue définitivement
+        q = page.locator("div.card", has=page.locator("h2", has_text="Qualité de l'extrait SI"))
+        expect(q.locator("td", has_text="identité invalide")).to_be_visible()
+        q.locator("button", has_text="Exclure définitivement la sélection").click()
+        page.locator(".modal button", has_text="Exclure définitivement").click()
+        expect(page.locator(".toast.ok", has_text="fiche(s) exclue(s)")).to_be_visible()
+        expect(q.locator("summary", has_text="Exclusions mémorisées (1)")).to_be_visible()
+        shot(page, "06b_qualite_extrait_si")
+        page.click("a[data-tab=traitement]")
 
         # 4. traitement OCR
         expect(page.locator("h1", has_text="Traitement OCR")).to_be_visible()
@@ -198,6 +210,15 @@ def main(url, work, zip_for_server=None, legacy=False):
         hdr = [c.value for c in ws[2]]
         assert hdr[2] == " Departement d'attache" and hdr[3] == "Grade" and hdr[-1] == "SI – Adresse mail", hdr
         assert ws.max_row == 2 + 7
+        # reprise d'un fichier au format v1.8 (ici l'export qu'on vient de produire) : écran de confirmation
+        page.click("a[data-tab=imports]")
+        page.set_input_files("#mig-file", out)
+        page.click("text=Analyser le fichier")
+        expect(page.locator("h2", has_text="Reprise du fichier v1.8 – à confirmer")).to_be_visible()
+        expect(page.locator(".kpi", has_text="lignes")).to_contain_text("7")
+        shot(page, "12b_reprise_v18")
+        page.locator("button", has_text="Abandonner").last.click()
+        expect(page.locator("h2", has_text="Reprise de votre fichier de l'ancienne version (v1.8)")).to_be_visible()
 
         # 7. périodes et autorisations (v2.1) : liste d'activité, suivi, autorisations par année
         page.click("a[data-tab=periodes]")
