@@ -57,6 +57,8 @@ def commit(iid: int, request: Request):
     B.rematch(st.db)
     from ..services import activity
     activity.rematch(st.db)                  # personnes des listes d'activité désormais présentes dans le SI
+    from ..services import anomalies
+    anomalies.compute(st.db)                 # écarts SI ↔ pièces recalculés avec le nouvel extrait
     audit(st.db, "import SI validé", "si_import", iid,
           {"fichier": imp["filename"], "nouveaux": imp["n_new"], "modifiés": imp["n_modified"],
            "sortis": imp["n_exited"], "accents corrigés": "oui" if repaired else "non"})
@@ -87,6 +89,16 @@ def duplicates():
 @router.patch("/duplicates/{did}")
 def decide(did: int, body: Decision):
     st = get_state()
+    d = st.db.one("SELECT * FROM duplicate_candidate WHERE id=?", (did,))
+    if not d:
+        raise ValueError("Doublon introuvable.")
+    merged = None
+    if body.state == "même personne" and d["teacher_a"] and d["teacher_b"] and d["teacher_a"] != d["teacher_b"]:
+        from ..services import anomalies, merge
+        merged = merge.merge(st.db, d["teacher_a"], d["teacher_b"])         # fiches fusionnées (D-041)
+        B.rematch(st.db)
+        anomalies.compute(st.db, [merged[0]])
     S.decide_duplicate(st.db, did, body.state)
-    audit(st.db, "doublon : décision", "duplicate", did, {"décision": body.state})
-    return {"ok": True}
+    audit(st.db, "doublon : décision", "duplicate", did,
+          {"décision": body.state, "fusion": f"{merged[1]} → {merged[0]}" if merged else "non"})
+    return {"ok": True, "merged": merged}

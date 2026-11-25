@@ -175,7 +175,8 @@ class OcrRunner:
             # (≈ 30 % plus rapide mesuré, résultats identiques à l'octet près — D-054). Hérité par les processus.
             os.environ["OMP_THREAD_LIMIT"] = "1"
             # « spawn » partout : même comportement que sous Windows
-            self._pool = cf.ProcessPoolExecutor(max_workers=self.workers, initializer=engine._worker_init,
+            from . import ocr_worker
+            self._pool = cf.ProcessPoolExecutor(max_workers=self.workers, initializer=ocr_worker.worker_init,
                                                 initargs=(self.tessdata,), mp_context=mp.get_context("spawn"))
         return self._pool
 
@@ -311,7 +312,8 @@ class OcrRunner:
                 ot["pages"][d["id"]] = {"erreur": "pièce introuvable dans les données (réimportez le ZIP)"}
                 continue
             waiting[ck] = [(task_id, d["id"])]
-            fut = self._get_pool().submit(engine._read_job, d["rel_path"], data)
+            from . import ocr_worker
+            fut = self._get_pool().submit(ocr_worker.read_job, d["rel_path"], data)
             inflight[fut] = (ck, d["rel_path"], time.time())
 
     def _finish_ready(self, jid, open_tasks):
@@ -379,6 +381,10 @@ def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, tod
     # historique des autorisations (règle A13) : lu dans les pages classées « Autorisation » par le moteur
     from . import authorizations
     authorizations.store(db, teacher_id, result_id, authorizations.extract_history(docs, pages_by_doc, detail))
+    # date de naissance et sexe lus sur la carte (contrôle croisé SI ↔ pièces), puis anomalies du dossier
+    from . import anomalies
+    anomalies.store_extra(db, result_id, anomalies.mrz_info(docs, pages_by_doc, detail))
+    anomalies.compute(db, [teacher_id])
     return vals, doubtful, notes, detail
 
 

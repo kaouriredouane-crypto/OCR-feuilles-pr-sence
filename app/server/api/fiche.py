@@ -1,0 +1,166 @@
+"""Fiche enseignant : corrections, validation, historique ; onglet À traiter (anomalies)."""
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+from ..db import loads
+from ..logs import audit
+from ..services import anomalies as AN
+from ..services import overrides as OV
+from ..services import results as R
+from ..state import get_state
+
+router = APIRouter()
+
+
+class CorrectionIn(BaseModel):
+    field: str
+    value: str | None = None
+    comment: str = ""
+
+
+class ValidationIn(BaseModel):
+    comment: str = ""
+
+
+class ActionIn(BaseModel):
+    action: str
+    ids: list[int]
+    comment: str = ""
+
+
+class AnomalyIn(BaseModel):
+    state: str
+    reason: str = ""
+
+
+def fiche(db, tid):
+    from ..services import activity, authorizations, bundles
+    from ..services.formatting import display_si
+    t = db.one("SELECT * FROM teacher WHERE id=?", (tid,))
+    if not t:
+        raise ValueError("Enseignant introuvable.")
+    rec = db.one("SELECT raw_json FROM si_record WHERE teacher_id=? ORDER BY import_id DESC LIMIT 1", (tid,))
+    m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
+    res = db.one("SELECT * FROM result WHERE teacher_id=? AND is_current=1", (tid,))
+    ovs = db.q("SELECT * FROM override WHERE teacher_id=? AND active=1 ORDER BY id", (tid,))
+    vals, corrected = R.displayed(res, ovs)
+    ocr = loads(res["values_json"], {}) if res else {}
+    st = R.cell_status(vals, loads(res["doubtful_json"], []) if res else [])
+    for k in corrected:
+        st[k] = "corrige"
+    ovinfo = {o["field"]: {"comment": o["comment"], "at": o["created_at"], "verified": bool(o["verified"]),
+                           "ocr": R.fmt(loads(o["ocr_value"]))} for o in ovs if not o["field"].startswith("_")}
+    docs = []
+    for d in bundles.teacher_documents(db, tid):
+        pages = db.q("SELECT page_no, typ, method, conf FROM page WHERE document_id=? ORDER BY page_no", (d["id"],))
+        docs.append({"id": d["id"], "rel_path": d["rel_path"], "ext": d["ext"], "pages": pages})
+    hist = authorizations.by_teacher(db, tid)
+    cur = authorizations.current_year(db)
+    av, ae = authorizations.verdict(hist, cur)
+    v = db.one("SELECT * FROM validation WHERE teacher_id=? AND active=1", (tid,))
+    changed = OV.changed_since_validation(db, tid)
+    from ocr_dossiers import config as C
+    return {
+        "teacher": t, "si": display_si(loads(rec["raw_json"], {}) if rec else {}, loads(m["mapping_json"], {}) if m else {}),
+        "values": {k: R.fmt(vals.get(k)) for k in R.OCR_FIELDS if k != "obs"},
+        "ocr": {k: R.fmt(ocr.get(k)) for k in R.OCR_FIELDS},
+        "labels": R.OCR_LABELS, "status": st, "corrected": sorted(k for k in corrected if not k.startswith("_")),
+        "overrides": ovinfo, "notes": loads(res["notes_json"], []) if res else [],
+        "computed_at": res["computed_at"] if res else None, "score": vals.get("score"),
+        "documents": docs, "possible": bundles.teacher_possible(db, tid),
+        "doc_labels": C.DOC_LABEL,
+        "validation": ({"at": v["validated_at"], "comment": v["comment"],
+                        "changes": [{"field": R.OCR_LABELS.get(k, k), "before": b, "now": n} for k, b, n in (changed or [])]}
+                       if v else None),
+        "autorisations": {"annee_courante": cur, "verdict": av, "etat": ae, "historique": hist or []},
+        "activite": activity.teacher_history(db, tid),
+        "anomalies": [a for a in AN.queue(db, state="toutes")
+                      if a["teacher_id"] == tid and a["state"] != "résolue automatiquement"],
+        "history": OV.history(db, tid),
+        "editable": OV.EDITABLE, "choices": {**OV.CHOICES, "grade_check": OV.grade_choices()},
+    }
+
+
+@router.get("/teachers/{tid}/fiche")
+def get_fiche(tid: int):
+    return fiche(get_state().db, tid)
+
+
+@router.post("/teachers/{tid}/overrides")
+def add_override(tid: int, body: CorrectionIn, request: Request):
+    db = get_state().db
+    new = OV.correct(db, tid, body.field, body.value, body.comment)
+    from ..logs import mask_value
+    shown = {k: (mask_value(v) if k in ("rib", "cin") and v else v) for k, v in new.items() if not k.startswith("_")}
+    audit(db, "correction manuelle", "teacher", tid,
+          {"champ": body.field, "valeur": str(shown), "commentaire": body.comment})
+    AN.compute(db, [tid])
+    return fiche(db, tid)
+
+
+@router.delete("/teachers/{tid}/overrides/{field}")
+def del_override(tid: int, field: str):
+    db = get_state().db
+    OV.revert(db, tid, field)
+    audit(db, "correction annulée", "teacher", tid, {"champ": field})
+    AN.compute(db, [tid])
+    return fiche(db, tid)
+
+
+@router.post("/teachers/{tid}/validation")
+def validate(tid: int, body: ValidationIn):
+    db = get_state().db
+    OV.validate(db, tid, body.comment)
+    audit(db, "dossier validé", "teacher", tid, {"commentaire": body.comment})
+    return fiche(db, tid)
+
+
+@router.delete("/teachers/{tid}/validation")
+def unvalidate(tid: int):
+    db = get_state().db
+    OV.unvalidate(db, tid)
+    audit(db, "validation retirée", "teacher", tid)
+    return fiche(db, tid)
+
+
+@router.post("/teachers/actions")
+def actions(body: ActionIn):
+    db = get_state().db
+    if body.action != "valider":
+        raise ValueError("Action inconnue.")
+    for tid in body.ids:
+        OV.validate(db, tid, body.comment)
+    audit(db, "validation groupée", None, None, {"dossiers": len(body.ids), "commentaire": body.comment})
+    return {"ok": True, "n": len(body.ids)}
+
+
+def _filtered_ids(db, q):
+    """Enseignants retenus par le filtre global (département, pôle, période), ou None."""
+    ids = None
+    if q.get("periode") or q.get("departement") or q.get("pole"):
+        rows = R.grid_rows(db, {"status": "actif", "departement": q.get("departement") or None,
+                                "pole": q.get("pole") or None, "periode": q.get("periode") or None,
+                                "segment": "vacataires", "with_si": False})
+        ids = {r["id"] for r in rows}
+    return ids
+
+
+@router.get("/anomalies/summary")
+def anomaly_summary(request: Request):
+    db = get_state().db
+    return AN.summary(db, _filtered_ids(db, request.query_params))
+
+
+@router.get("/anomalies")
+def anomaly_list(request: Request):
+    q = request.query_params
+    db = get_state().db
+    return AN.queue(db, q.get("type") or None, q.get("state", "ouverte"), _filtered_ids(db, q))
+
+
+@router.patch("/anomalies/{aid}")
+def anomaly_state(aid: int, body: AnomalyIn):
+    db = get_state().db
+    AN.set_state(db, aid, body.state, body.reason)
+    audit(db, f"anomalie {body.state}", "anomaly", aid, {"motif": body.reason})
+    return {"ok": True}

@@ -347,3 +347,44 @@ qu'après validation de l'utilisateur.
   consigne d'exporter l'extrait en .xlsx.
 
 ### Export personnalisable : maintenu en phase 3 (décision de l'utilisateur du 25/11/2026).
+
+
+## Phase 2 — version 2.2.0 (26/11/2026)
+
+### D-059 — Coordonnées pour la visionneuse (application de D-019)
+- `reader.signature_zones` ajoute `box` / `legal_box` / `label_box` ; `img_size` (repère de l'image analysée) par page.
+  Lignes OCR compactées gardées sous `hl_lines` par la fonction de lecture de l'application (`services/ocr_worker.py`,
+  identique à `engine._read_job` sinon) : aucune fonction d'analyse du moteur ne lit cette clé. Vérifié : 66 tests
+  métier verts, résultats identiques au moteur (test d'équivalence).
+- Pages lues avant la v2.2 : boîtes calculées à la demande pour la seule page ouverte (même image, même langue),
+  enregistrées dans le cache ; les verdicts enregistrés ne sont jamais modifiés (test).
+
+### D-060 — Visionneuse : image rendue par le serveur dans le repère du moteur
+- PDF texte 150 dpi ; PDF scanné 300 dpi + même préparation et rotation que l'OCR ; images idem ; DOCX : texte affiché.
+  Zoom et rotation côté navigateur ; zones en surimpression (signature orange, légalisation bleue, texte vert).
+  Clic 🔍 sur une valeur → pièces du type attendu, la plus probable d'abord, « source suivante » pour les autres.
+
+### D-061 — Corrections : contrôles et corrections déduites
+- Un RIB saisi entraîne la banque (code banque) et le score 100 % (corrections « auto », annulées avec le RIB). Score de
+  fiabilité et observations ne se corrigent pas à la main. Grade : « Conforme (contrôle manuel) », « Non justifié
+  (contrôle manuel) » ou « Non conforme → proposé : <libellé exact> ».
+
+### D-062 — Anomalies recalculées par empreinte
+- Après chaque analyse, import SI, correction, validation, changement d'année ; au démarrage pour tous les dossiers.
+  Le filtre global (département, pôle, période) s'applique aux compteurs et à la liste.
+
+### D-063 — Sauvegardes (application de D-017)
+- Compteur de modifications de la base ; copie SQLCipher par l'API de sauvegarde, même clé ; fichiers `.cdb` datés ;
+  rétention testée sur 200 jours simulés. Restauration : sauvegarde « avant-restauration » puis remplacement atomique,
+  reconnexion demandée. `.cdsave` : ZIP non compressé (contenu déjà chiffré). Dossier des sauvegardes réglable.
+
+### D-064 — Reprise du fichier v1.8 et fusion des doublons (applications de D-032 et D-041)
+- Reprise : rapprochement par CIN puis nom + prénom ; propositions cochables ; mêmes contrôles qu'une saisie (les valeurs
+  refusées sont listées) ; « Conforme » de la v1.8 → « Conforme (contrôle manuel) ».
+- Fusion : la fiche présente dans le SI est conservée ; l'autre passe « fusionnée » (jamais supprimée, jamais réintégrée
+  par un import SI ni une liste).
+
+### D-065 — Fiche : raccourcis J / K (suivant / précédent dans l'ordre de la grille ou de « À traiter ») et
+  Ctrl + Entrée (valider) ; le panneau de détail de la phase 1 est remplacé par la fiche.
+
+### D-066 — Connexion : bouton « œil » et avertissement Verr. Maj (proposé le 24/11/2026).

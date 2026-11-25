@@ -124,7 +124,7 @@ class _Index:
     def __init__(self, db):
         self.by = {"matricule": {}, "cin": {}, "passeport": {}}
         self.by_name = {}
-        for t in db.q("SELECT id, matricule, cin_si, passeport, name_key FROM teacher"):
+        for t in db.q("SELECT id, matricule, cin_si, passeport, name_key FROM teacher WHERE status<>'fusionné'"):
             for k, col in (("matricule", "matricule"), ("cin", "cin_si"), ("passeport", "passeport")):
                 if t[col]:
                     self.by[k][t[col]] = t["id"]

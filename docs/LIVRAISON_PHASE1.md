@@ -83,7 +83,7 @@ et la durée du premier traitement.
 | Même suite sous Wine avec le Python Windows du paquet | **102 / 102 verts** (avant ajout du test de reprise v1.8, exécuté sous Linux) |
 | Résultats de l'application = résultats du moteur seul (valeurs, cellules douteuses, observations) | identiques (test dédié) |
 | Rattachement des fichiers = `engine.match_files` | identique (2 tests dédiés) |
-| Parcours complet dans un navigateur sur le paquet lancé par `ControleDossiers.exe` sous Wine (ZIP choisi avant l'extrait SI, comme lors de votre test) | ✅ 12 captures (`docs/captures/phase1/`) |
+| Parcours complet dans un navigateur sur le paquet lancé par `ControleDossiers.exe` sous Wine (ZIP choisi avant l'extrait SI, comme lors de votre test) | ✅ 12 captures (`docs/captures/phase2/` (captures mises à jour à chaque version)) |
 | Démarrage du serveur sous Wine | ≈ 5 s |
 | Second double-clic (instance unique) | rouvre le navigateur, pas de second serveur |
 | Écoute réseau | 127.0.0.1 uniquement ; hôte étranger refusé (HTTP 400) |

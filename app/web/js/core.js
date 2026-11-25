@@ -127,7 +127,8 @@ export function filterQuery(f = getFilters()) {
 }
 
 export const STATUS_ICON = { ok: "✓", ko: "✗", av: "⚠", absent: "✗", corrige: "✎" };
-export const BADGE_CLASS = { "Nouveau": "nouveau", "Modifié SI": "modifie", "Sorti": "sorti", "Validé": "valide", "Corrigé": "corrige" };
+export const BADGE_CLASS = { "Nouveau": "nouveau", "Modifié SI": "modifie", "Sorti": "sorti", "Validé": "valide", "Corrigé": "corrige",
+  "Validé puis modifié": "valide-modifie", "Actif période en cours": "periode" };
 export const badge = (b) => h("span.badge." + (BADGE_CLASS[b] || "sorti"), b);
 
 // envoi d'un fichier en flux (PUT, corps brut) avec suivi de progression

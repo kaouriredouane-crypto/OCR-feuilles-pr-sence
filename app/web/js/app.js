@@ -7,6 +7,8 @@ import * as exportsView from "./views/exports.js";
 import * as settings from "./views/settings.js";
 import * as audit from "./views/audit.js";
 import * as periodes from "./views/periodes.js";
+import * as fiche from "./views/fiche.js";
+import * as atraiter from "./views/atraiter.js";
 import { placeholder } from "./views/placeholder.js";
 
 const TABS = [
@@ -16,11 +18,8 @@ const TABS = [
   { id: "traitement", label: "Traitement OCR", ico: "⚙", view: ocr },
   { id: "enseignants", label: "Enseignants", ico: "☰", view: teachers },
   { id: "periodes", label: "Périodes et autorisations", ico: "◷", view: periodes },
-  { id: "fiche", label: "Fiche enseignant", ico: "🗎", view: placeholder(2, "Fiche enseignant",
-    "Visionneuse des pièces avec zones surlignées, corrections manuelles historisées et validation du dossier. " +
-    "En attendant, cliquez sur une ligne de l'onglet Enseignants pour voir le détail.") },
-  { id: "a-traiter", label: "À traiter", ico: "⚑", view: placeholder(2, "À traiter",
-    "Files d'anomalies par type (grades, contrats, RIB, pièces manquantes, écarts SI ↔ pièces…).") },
+  { id: "fiche", label: "Fiche enseignant", ico: "🗎", view: fiche },
+  { id: "a-traiter", label: "À traiter", ico: "⚑", view: atraiter },
   { id: "exports", label: "Exports", ico: "⇩", view: exportsView },
   { id: "partages", label: "Partages", ico: "⇄", view: placeholder(3, "Partages",
     "Lien en lecture seule sur le réseau local et instantané protégé par mot de passe.") },
@@ -82,6 +81,10 @@ export async function showRecoveryCode(code, first) {
 function renderLogin(mode = "login") {
   if (mode === "recover") return renderRecover();
   const pw = h("input", { type: "password", autocomplete: "current-password", id: "pw" });
+  const caps = h("div.small.caps.hidden", "⚠ La touche Verr. Maj est activée.");
+  pw.addEventListener("keyup", (e) => caps.classList.toggle("hidden", !(e.getModifierState && e.getModifierState("CapsLock"))));
+  const eye = h("button.icon", { type: "button", title: "Afficher / masquer le mot de passe", "aria-label": "Afficher le mot de passe",
+    onclick: () => { pw.type = pw.type === "password" ? "text" : "password"; eye.textContent = pw.type === "password" ? "👁" : "🙈"; pw.focus(); } }, "👁");
   const form = h("form.card", {
     onsubmit: async (e) => {
       e.preventDefault();
@@ -90,7 +93,7 @@ function renderLogin(mode = "login") {
     },
   },
     h("h1", "Contrôle des dossiers vacataires"),
-    h("label.field", { for: "pw" }, "Mot de passe", pw),
+    h("label.field", { for: "pw" }, "Mot de passe", h("div.pw-row", pw, eye), caps),
     h("div.row", h("button.primary", { type: "submit" }, "Se connecter"),
       h("a", { href: "#", onclick: (e) => { e.preventDefault(); renderRecover(); } }, "Mot de passe oublié ?")),
     h("p.small.muted", `Par sécurité, la session se ferme après ${S.session.idle_minutes} minutes d'inactivité ; `,

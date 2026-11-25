@@ -171,7 +171,7 @@ def ocr_image(img):
             if best[0] >= 80:
                 break
     conf, text, lines, im = best
-    return {"text": text, "conf": round(conf, 1), "method": "ocr", "rot": best_rot,
+    return {"text": text, "conf": round(conf, 1), "method": "ocr", "rot": best_rot, "img_size": list(im.size),
             "script": script, "lines": lines, "image": im}
 
 
@@ -190,6 +190,7 @@ def read_pdf(data):
                     pix = page.get_pixmap(dpi=150)
                     img = Image.open(io.BytesIO(pix.tobytes("png")))
                     pg["sig"] = signature_zones(img, _fitz_lines(page, 150 / 72))
+                    pg["img_size"] = list(img.size)          # repère des coordonnées (rendu 150 dpi), D-019
                 except Exception:
                     pg["sig"] = []
             pages.append(pg)
@@ -549,11 +550,13 @@ def signature_zones(img, lines):
         rule = find_rule(zx0, zx1, y1 + int(0.3 * lh), min(H, y1 + int(0.16 * H)))
         if rule is not None:
             # signature au-dessus de la ligne (et un peu en dessous), légalisation en dessous
-            sig = measure((zx0, zy0, zx1, min(H, rule + int(0.006 * H))))   # le cachet commence juste sous la ligne
+            sig_box = (zx0, zy0, zx1, min(H, rule + int(0.006 * H)))       # le cachet commence juste sous la ligne
+            sig = measure(sig_box)
             legal_box = (max(0, zx0 - int(0.05 * W)), rule + int(0.004 * H),
                          min(W, zx1 + int(0.05 * W)), min(H, rule + int(0.25 * H)))
         else:
-            sig = measure((zx0, zy0, zx1, min(H, y1 + int(0.17 * H))))
+            sig_box = (zx0, zy0, zx1, min(H, y1 + int(0.17 * H)))
+            sig = measure(sig_box)
             legal_box = (zx0, min(H, y1 + int(0.06 * H)), zx1, min(H, y1 + int(0.30 * H)))
         if sig is None:
             continue
@@ -562,6 +565,9 @@ def signature_zones(img, lines):
         rouge = sum(red.histogram()[128:]) / max(1, red.size[0] * red.size[1])
         sig.update({"role": a["role"], "col": col, "rouge": round(rouge, 5), "ligne": rule is not None,
                     "tampon": lvl, "tampon_ratio": lratio})
+        # v2 (D-019, accord du 23/11/2026) : coordonnées conservées pour la visionneuse — aucun effet sur les verdicts
+        sig.update({"box": [int(v) for v in sig_box], "legal_box": [int(v) for v in legal_box],
+                    "label_box": [int(v) for v in a["b"]]})
         out.append(sig)
     return out
 

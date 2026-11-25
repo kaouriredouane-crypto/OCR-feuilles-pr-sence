@@ -126,4 +126,14 @@ CREATE INDEX ix_authorization_annee ON authorization_doc(annee);
 ALTER TABLE result ADD COLUMN aut_scanned INTEGER NOT NULL DEFAULT 0
 """
 
-MIGRATIONS = [(1, M1), (2, M2)]
+# Phase 2 (26/11/2026) : données lues sur la carte (contrôle croisé), fusion des doublons, sauvegardes
+M3 = """
+ALTER TABLE result ADD COLUMN extra_json TEXT;
+UPDATE result SET aut_scanned=0;
+ALTER TABLE teacher ADD COLUMN merged_into INTEGER;
+ALTER TABLE anomaly ADD COLUMN severity_rank INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE anomaly ADD COLUMN resolved_at TEXT;
+CREATE INDEX ix_anomaly_teacher ON anomaly(teacher_id)
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3)]

@@ -189,6 +189,15 @@ class Keystore:
         self._success()
         return dek
 
+    def unlock_any(self, login, secret):
+        """Mot de passe OU code de secours (restauration d'une sauvegarde) ; ne modifie pas le trousseau."""
+        acc = self._account(login)
+        try:
+            return unwrap(derive_kek(secret, _unb64(acc["pw_salt"]), acc["kdf"]), acc["pw_wrap"], self._aad(login, "pw"))
+        except WrongSecret:
+            return unwrap(derive_kek(norm_recovery_code(secret), _unb64(acc["rc_salt"]), acc["kdf"]), acc["rc_wrap"],
+                          self._aad(login, "rc"))
+
     def recover(self, login, code, new_password):
         """Code de secours → nouveau mot de passe et nouveau code. Renvoie (DEK, nouveau code)."""
         check_password_policy(new_password)

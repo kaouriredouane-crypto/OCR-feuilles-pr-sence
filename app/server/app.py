@@ -105,9 +105,9 @@ def create_app():
     async def wrong(_request, _exc):
         return err(401, "Mot de passe ou code de secours incorrect.", "wrong")
 
-    from .api import auth, bundles, exports, imports, jobs, misc, periods, teachers
+    from .api import auth, backups, bundles, exports, fiche, imports, jobs, misc, periods, teachers, viewer
     for r in (auth.router, imports.router, bundles.router, jobs.router, teachers.router, exports.router, misc.router,
-              periods.router):
+              periods.router, viewer.router, fiche.router, backups.router):
         app.include_router(r, prefix="/api")
 
     # Les fichiers de l'interface sont servis sous /v/<version>/ : après une mise à jour, le navigateur ne peut

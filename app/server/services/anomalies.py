@@ -1,0 +1,273 @@
+"""Anomalies (onglet « À traiter ») et contrôle croisé SI ↔ pièces (règle A14, MASTER_PROMPT § 7.6 et § 8.3).
+
+Chaque anomalie a une empreinte (enseignant + type + champ) : son état « traitée » / « ignorée » (motif obligatoire)
+est conservé d'un calcul à l'autre ; une anomalie qui disparaît passe « résolue automatiquement ».
+Les contrôles utilisent les valeurs AFFICHÉES (corrections manuelles comprises).
+"""
+import datetime as dt
+import re
+
+from ocr_dossiers import config as C
+from ocr_dossiers import extract as E
+from rapidfuzz import fuzz
+
+from ..db import dumps, loads, now_iso
+from . import periods as P
+from .formatting import rib_is_scientific
+from .results import LATEST_RECORDS, displayed, fmt
+from .si_import import is_permanent, norm_id
+
+SEV = {"bloquant": 3, "à vérifier": 2, "information": 1}
+TYPES = {
+    "aucun_fichier": ("Aucun fichier trouvé", "bloquant"),
+    "nouveau_non_traite": ("Nouveau non traité", "à vérifier"),
+    "grade_ko": ("Grade non conforme", "bloquant"),
+    "grade_nj": ("Grade non justifié", "à vérifier"),
+    "contrat_ko": ("Contrat non signé ou non légalisé", "bloquant"),
+    "contrat_av": ("Contrat à vérifier", "à vérifier"),
+    "rib_0": ("RIB à 0 % (absent, illisible ou clé fausse)", "bloquant"),
+    "rib_70": ("RIB à 70 % (à vérifier)", "à vérifier"),
+    "banque": ("Banque à vérifier", "à vérifier"),
+    "pieces": ("Pièces manquantes", "à vérifier"),
+    "ecart_si": ("Écart SI ↔ pièces", "à vérifier"),
+    "rib_si": ("RIB du SI illisible (format scientifique)", "à vérifier"),
+    "contradiction": ("Correction contredite par une relance OCR", "à vérifier"),
+    "autorisation": ("Autorisation de l'année en cours", "information"),
+}
+STATES = ("ouverte", "traitée", "ignorée", "résolue automatiquement")
+
+
+# ----------------------------------------------------------------------- données lues sur la carte (MRZ)
+def _mrz_sex(text):
+    for ln in E._mrz_lines(text):
+        if re.search(r"\d{7}[MF<]\d{7}", E._digits(ln[:15])):
+            c = ln.ljust(30, "<")[7]
+            return c if c in "MF" else None
+    return None
+
+
+def mrz_info(docs, pages_by_doc, detail):
+    """Date de naissance (validée par son chiffre de contrôle) et sexe lus sur la zone MRZ des pages « CIN »."""
+    cin_pages = {(d[0], d[1]) for d in detail or [] if str(d[2]).split(" – ")[0] == C.DOC_LABEL["CIN"]}
+    out = {}
+    for doc in docs:
+        for p in pages_by_doc.get(doc["id"]) or []:
+            if not isinstance(p, dict) or (doc["rel_path"], p.get("page")) not in cin_pages:
+                continue
+            m = E.parse_mrz(p.get("text", "")) or {}
+            if m.get("naissance") and m.get("dob_ok") and "naissance" not in out:
+                out["naissance"] = m["naissance"].isoformat()
+            s = _mrz_sex(p.get("text", ""))
+            if s and "sexe" not in out:
+                out["sexe"] = s
+    return out
+
+
+def store_extra(db, result_id, extra):
+    with db.tx() as c:
+        c.execute("UPDATE result SET extra_json=? WHERE id=?", (dumps(extra), result_id))
+
+
+# ----------------------------------------------------------------------- contrôle croisé SI ↔ pièces
+def _bank_group(name):
+    t = E.norm(name or "")
+    for pat, g in C.BANK_TEXT:
+        if re.search(pat, t):
+            return g
+    return None
+
+
+def _si_date(v):
+    m = re.fullmatch(r"\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*", str(v or ""))
+    if not m:
+        return None
+    try:
+        return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    except ValueError:
+        return None
+
+
+def crosscheck(si, vals, extra):
+    """[(champ, valeur SI, valeur pièces, gravité)] — seulement les champs présents des deux côtés."""
+    out = []
+    cin_p = str(vals.get("cin") or "")
+    if si.get("cin") and re.fullmatch(r"[A-Z]{1,2}\d{3,7}", cin_p) and norm_id(si["cin"]) != cin_p:
+        out.append(("N° CIN", si["cin"], cin_p, "bloquant"))
+    rib_p = re.sub(r"\D", "", str(vals.get("rib") or ""))
+    rib_s = re.sub(r"\D", "", str(si.get("rib") or ""))
+    if len(rib_p) == 24 and len(rib_s) == 24 and rib_p != rib_s and not rib_is_scientific(si.get("rib")):
+        out.append(("RIB", si["rib"], vals.get("rib"), "bloquant"))
+    if si.get("banque") and vals.get("banque"):
+        gs, gp = _bank_group(si["banque"]), _bank_group(vals["banque"])
+        if gs and gp and gs != gp:
+            out.append(("Banque", si["banque"], vals["banque"], "à vérifier"))
+    if si.get("etab") and vals.get("etab") and fuzz.token_set_ratio(E.norm(si["etab"]), E.norm(vals["etab"])) < 60:
+        out.append(("Établissement", si["etab"], vals["etab"], "information"))
+    if si.get("specialite") and vals.get("specialite"):
+        s_si = E.specialite_in(si["specialite"]) or si["specialite"]
+        if E.norm(str(s_si)) != E.norm(str(vals["specialite"])) and \
+                fuzz.token_set_ratio(E.norm(si["specialite"]), E.norm(vals["specialite"])) < 70:
+            out.append(("Spécialité", si["specialite"], vals["specialite"], "information"))
+    attendu = None
+    if (si.get("n_somme") or "").strip() or E.norm(si.get("origine_public") or "").strip() in ("o", "oui"):
+        attendu = "Public"
+    elif (si.get("n_cnss") or "").strip():
+        attendu = "Privé"
+    if attendu and vals.get("secteur") in ("Public", "Privé") and vals["secteur"] != attendu:
+        why = "N° de Somme / établissement public" if attendu == "Public" else "N° CNSS"
+        out.append(("Privé/public", f"{attendu} (d'après {why})", vals["secteur"], "à vérifier"))
+    if si.get("date_naissance") and (extra or {}).get("naissance"):
+        d = _si_date(si["date_naissance"])
+        if d and d.isoformat() != extra["naissance"]:
+            out.append(("Date de naissance", si["date_naissance"],
+                        dt.date.fromisoformat(extra["naissance"]).strftime("%d/%m/%Y") + " (CIN)", "bloquant"))
+    if si.get("sexe") and (extra or {}).get("sexe"):
+        s = E.norm(si["sexe"]).strip()[:1].upper()
+        if s in ("M", "F") and s != extra["sexe"]:
+            out.append(("Sexe", si["sexe"], extra["sexe"] + " (CIN)", "à vérifier"))
+    return out
+
+
+# ----------------------------------------------------------------------- calcul
+def _found(db, tid, si, res, ovs, aut_hist, cur_year, is_new):
+    """Anomalies d'un enseignant : {empreinte: (type, champ, message, gravité)}."""
+    out = {}
+
+    def add(typ, field, msg, sev=None):
+        out[f"{tid}|{typ}|{field or ''}"] = (typ, field, msg, sev or TYPES[typ][1])
+    if res is None:
+        if is_new:
+            add("nouveau_non_traite", None, "Nouveau vacataire : dossier pas encore traité par l'OCR")
+        return out
+    vals, corrected = displayed(res, ovs)
+    notes = loads(res["notes_json"], [])
+    extra = loads(res.get("extra_json"), {}) or {}
+    if any(n.startswith("AUCUN FICHIER") for n in notes):
+        add("aucun_fichier", None, "Aucun fichier trouvé pour cet enseignant dans les pièces importées")
+    ge = vals.get("_grade_etat")
+    if ge == "KO":
+        add("grade_ko", "grade_check", str(vals.get("grade_check")))
+    elif ge == "NJ":
+        add("grade_nj", "grade_check", str(vals.get("grade_check")))
+    ce = vals.get("_contrat_etat")
+    if ce == "KO":
+        add("contrat_ko", "contrat", str(vals.get("contrat")))
+    elif ce == "AV":
+        add("contrat_av", "contrat", str(vals.get("contrat")))
+    rs = vals.get("rib_score")
+    if "rib" in corrected:
+        pass
+    elif not rs:
+        add("rib_0", "rib", f"RIB : {fmt(vals.get('rib')) or 'Non'}")
+    elif rs < 100:
+        add("rib_70", "rib", f"RIB {fmt(vals.get('rib'))} : une seule lecture ou chiffre complété")
+    if vals.get("_banque_etat") == "AV":
+        add("banque", "banque", f"Banque : {fmt(vals.get('banque'))}")
+    miss = next((n for n in notes if n.startswith("Pièces manquantes")), None)
+    if miss:
+        add("pieces", None, miss)
+    for field, sv, pv, sev in crosscheck(si, vals, extra):
+        add("ecart_si", field, f"{field} : SI « {sv} » / pièces « {pv} »", sev)
+    if si.get("rib") and rib_is_scientific(si["rib"]):
+        add("rib_si", "rib", f"RIB du SI « {si['rib']} » : chiffres perdus par Excel ; exportez l'extrait en .xlsx")
+    ocr = loads(res["values_json"], {})
+    for o in ovs:
+        if o["field"].startswith("_") or (o["comment"] or "").startswith("auto : "):
+            continue
+        at_time, now_ocr, mine = loads(o["ocr_value"]), ocr.get(o["field"]), loads(o["new_value"])
+        if fmt(now_ocr) != fmt(at_time) and fmt(now_ocr) != fmt(mine) and now_ocr not in (None, "", "Non"):
+            add("contradiction", o["field"], f"Les pièces indiquent « {fmt(now_ocr)} » "
+                f"(corrigé manuellement en « {fmt(mine)} »)")
+    if aut_hist is not None:
+        from .authorizations import verdict
+        txt, etat = verdict(aut_hist, cur_year)
+        if etat in ("ko", "av"):
+            add("autorisation", "aut_verdict", txt)
+    return out
+
+
+def compute(db, teacher_ids=None):
+    """Recalcule les anomalies (tous les enseignants actifs hors permanents, ou la liste donnée)."""
+    from .authorizations import all_by_teacher
+    teachers = db.q("SELECT id, statut_si, status, first_import_id FROM teacher")
+    last_imp = db.val("SELECT max(id) FROM si_import WHERE state='validé'")
+    scope = {t["id"] for t in teachers if t["status"] == "actif" and not is_permanent(t["statut_si"])}
+    todo = scope if teacher_ids is None else (set(teacher_ids) & scope)
+    si = {r["teacher_id"]: loads(r["mapped_json"], {}) for r in db.q(LATEST_RECORDS)}
+    results = {r["teacher_id"]: r for r in db.q("SELECT * FROM result WHERE is_current=1")}
+    ovs = {}
+    for o in db.q("SELECT * FROM override WHERE active=1 ORDER BY id"):
+        ovs.setdefault(o["teacher_id"], []).append(o)
+    aut = all_by_teacher(db)
+    cur_year = P.current_year(db)
+    first = {t["id"]: t["first_import_id"] for t in teachers}
+    found = {}
+    for tid in todo:
+        found.update(_found(db, tid, si.get(tid, {}), results.get(tid), ovs.get(tid, []), aut.get(tid), cur_year,
+                            first.get(tid) == last_imp))
+    ts = now_iso()
+    q_ids = list(todo) if teacher_ids is not None else None
+    existing = {a["fingerprint"]: a for a in (
+        db.q("SELECT * FROM anomaly") if q_ids is None else
+        [a for i in range(0, len(q_ids), 500) for a in db.q(
+            f"SELECT * FROM anomaly WHERE teacher_id IN ({','.join('?' * len(q_ids[i:i + 500]))})", q_ids[i:i + 500])])}
+    with db.tx() as c:
+        for fp, (typ, field, msg, sev) in found.items():
+            tid = int(fp.split("|", 1)[0])
+            a = existing.get(fp)
+            if a is None:
+                c.execute("INSERT INTO anomaly(teacher_id, type, severity, severity_rank, field, message, fingerprint, "
+                          "state, created_at, updated_at) VALUES (?,?,?,?,?,?,?, 'ouverte', ?, ?)",
+                          (tid, typ, sev, SEV[sev], field, msg, fp, ts, ts))
+            else:
+                state = "ouverte" if a["state"] == "résolue automatiquement" else a["state"]
+                if a["message"] != msg or a["state"] != state or a["severity"] != sev:
+                    c.execute("UPDATE anomaly SET message=?, severity=?, severity_rank=?, state=?, updated_at=?, "
+                              "resolved_at=NULL WHERE id=?", (msg, sev, SEV[sev], state, ts, a["id"]))
+        for fp, a in existing.items():
+            in_scope = a["teacher_id"] in todo or teacher_ids is None
+            if fp not in found and in_scope and a["state"] == "ouverte":
+                c.execute("UPDATE anomaly SET state='résolue automatiquement', resolved_at=?, updated_at=? WHERE id=?",
+                          (ts, ts, a["id"]))
+    return len(found)
+
+
+def set_state(db, aid, state, reason, user_id=1):
+    if state not in ("traitée", "ignorée", "ouverte"):
+        raise ValueError("État inconnu.")
+    if state in ("traitée", "ignorée") and not (reason or "").strip():
+        raise ValueError("Le motif est obligatoire pour marquer une anomalie « " + state + " ».")
+    with db.tx() as c:
+        c.execute("UPDATE anomaly SET state=?, reason=?, updated_at=? WHERE id=?",
+                  (state, (reason or "").strip() or None, now_iso(), aid))
+
+
+def summary(db, teacher_ids=None):
+    rows = db.q("SELECT a.type, a.state, a.teacher_id FROM anomaly a JOIN teacher t ON t.id=a.teacher_id "
+                "WHERE t.status='actif'")
+    if teacher_ids is not None:
+        rows = [r for r in rows if r["teacher_id"] in teacher_ids]
+    out = {t: {"label": lab, "severity": sev, "ouverte": 0, "traitée": 0, "ignorée": 0, "résolue automatiquement": 0}
+           for t, (lab, sev) in TYPES.items()}
+    for r in rows:
+        if r["type"] in out:
+            out[r["type"]][r["state"]] += 1
+    return out
+
+
+def queue(db, typ=None, state="ouverte", teacher_ids=None):
+    sql = ("SELECT a.*, t.nom, t.prenom, t.departement, t.pole FROM anomaly a JOIN teacher t ON t.id=a.teacher_id "
+           "WHERE t.status='actif'")
+    params = []
+    if typ:
+        sql += " AND a.type=?"
+        params.append(typ)
+    if state and state != "toutes":
+        sql += " AND a.state=?"
+        params.append(state)
+    rows = db.q(sql + " ORDER BY a.severity_rank DESC, t.nom, t.prenom", params)
+    if teacher_ids is not None:
+        rows = [r for r in rows if r["teacher_id"] in teacher_ids]
+    for r in rows:
+        r["type_label"] = TYPES.get(r["type"], (r["type"],))[0]
+    return rows

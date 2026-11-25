@@ -172,9 +172,35 @@ Jaune `FFF2CC` score < 80 % · Bleu `DDEBF7` validé puis modifié · Texte roug
   ou **pour une autre année seulement** (orange) · **Aucune autorisation** (rouge).
 - Encadrants de stage : même contrôle, sans exigence de volume horaire.
 
+## A14. Contrôle croisé SI ↔ pièces (application v2.2, phase 2) [tests/app/test_fiche.py]
+Tout champ présent des deux côtés est comparé, avec les valeurs affichées (corrections comprises) ; un écart crée une
+anomalie « Écart SI ↔ pièces » :
+- **N° CIN** (seulement si la CIN lue est certaine) et **RIB** (24 chiffres des deux côtés) : bloquant ;
+- **Date de naissance** (MRZ de la CIN, validée par son chiffre de contrôle) : bloquant ; **sexe** (MRZ) : à vérifier ;
+- **Banque** (par groupe bancaire) et **Privé/public** (attendu « Public » si N° de Somme ou établissement public
+  « O », « Privé » si N° CNSS) : à vérifier ;
+- **Établissement** et **spécialité** (comparaison souple) : information.
+- RIB du SI en notation scientifique (« 1,45E+23 ») : signalé (chiffres perdus par Excel).
+
+## A15. Corrections manuelles, validation et anomalies (application v2.2) [tests/app/test_fiche.py]
+- Valeur affichée = correction active, sinon valeur OCR ; une relance ne l'écrase jamais ; si l'OCR trouve ensuite
+  autre chose : anomalie « Les pièces indiquent X (corrigé manuellement en Y) ».
+- RIB saisi : 24 chiffres, **refusé si la clé modulo 97 est fausse** ; banque déduite du code banque ; score 100 %
+  « saisie manuelle vérifiée ». Date jj/mm/aaaa (2000 → aujourd'hui) ; heures : total = heures/semaine × semaines ;
+  année AAAA-AAAA ; grade : verdict choisi parmi les **libellés exacts** de la table (le grade SI n'est jamais modifié).
+- Validation : fige les valeurs ; toute modification ultérieure → « Validé puis modifié » (bleu `DDEBF7`), équivalent
+  de la règle A11 de l'Excel.
+- Anomalies : bloquant (aucun fichier, grade non conforme, contrat non signé / non légalisé, RIB 0 %) ; à vérifier
+  (grade non justifié, contrat à vérifier, RIB 70 %, banque, pièces manquantes, écarts SI, correction contredite,
+  nouveau non traité) ; information (autorisation de l'année, A13). « Traitée » / « ignorée » : motif obligatoire,
+  état conservé aux recalculs ; une anomalie disparue passe « résolue automatiquement ».
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,
 colonnes par titre, Département d'attache · 1.6 établissement émetteur, banque · 1.7 qualificatif arabe final
 (« المبرز »), libellés exacts de la table · 1.8 texte des cachets jamais pris pour un libellé de signature,
 correction MRZ non ambiguë, sauvegardes à nom unique.
+2.2 (application, 26/11/2026, accord Q6) : coordonnées des cases de signature et de légalisation conservées pour la
+visionneuse (`reader.signature_zones` : `box`, `legal_box`, `label_box` ; `img_size` par page) — **aucune règle ni aucun
+verdict modifié**, les 66 tests inchangés et verts.

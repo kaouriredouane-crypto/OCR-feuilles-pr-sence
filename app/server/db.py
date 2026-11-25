@@ -55,9 +55,11 @@ class Database:
         self._local = threading.local()
         self._wlock = threading.RLock()
         self._all = []
+        self.changes = 0
         with self.tx() as c:
             c.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")
         self.migrate()
+        self.changes = 0
 
     def _connect(self):
         c = sqlcipher.connect(self.path, check_same_thread=False, isolation_level=None, timeout=30)
@@ -101,6 +103,7 @@ class Database:
             try:
                 yield c
                 c.execute("COMMIT")
+                self.changes += 1          # compteur de modifications (sauvegarde automatique si > 0 depuis la dernière)
             except BaseException:
                 c.execute("ROLLBACK")
                 raise

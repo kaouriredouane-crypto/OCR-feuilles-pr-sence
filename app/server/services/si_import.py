@@ -357,7 +357,7 @@ def _label(key):
 
 
 def _resolve(db, headers, rows, row_numbers, mapping):
-    teachers = db.q("SELECT * FROM teacher")
+    teachers = db.q("SELECT * FROM teacher WHERE status<>'fusionné'")
     by_mat, by_cin, by_pass, by_name = {}, {}, {}, {}
     for t in teachers:
         if t["matricule"]:

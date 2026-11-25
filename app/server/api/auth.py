@@ -147,6 +147,8 @@ def _stop(st):
         time.sleep(0.5)
         if st.ocr:
             st.ocr.stop()
+        if st.backups:
+            st.backups.stop()
         st.shutdown()
         if st.server is not None:
             st.server.should_exit = True

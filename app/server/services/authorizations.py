@@ -144,12 +144,20 @@ def backfill(state):
             docs = bundles.teacher_documents(db, r["teacher_id"])
             pages = {d["id"]: cached_pages(state, d["cache_key"]) for d in docs}
             pages = {k: v for k, v in pages.items() if v is not None}
-            store(db, r["teacher_id"], r["id"], extract_history(docs, pages, loads(r["detail_json"], [])))
+            detail = loads(r["detail_json"], [])
+            store(db, r["teacher_id"], r["id"], extract_history(docs, pages, detail))
+            from . import anomalies
+            anomalies.store_extra(db, r["id"], anomalies.mrz_info(docs, pages, detail))
             n += 1
         except Exception:
             log.exception("historique des autorisations (enseignant %s)", r["teacher_id"])
     if n:
         log.info("historique des autorisations reconstitué pour %s dossier(s)", n)
+    try:                                   # anomalies de tous les dossiers (nouveaux contrôles de la phase 2)
+        from . import anomalies
+        anomalies.compute(db)
+    except Exception:
+        log.exception("calcul des anomalies")
     return n
 
 

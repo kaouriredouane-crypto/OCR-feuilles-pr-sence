@@ -88,8 +88,9 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.on("console", lambda m: problems.append(f"console {m.type}: {m.text}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"erreur JS : {e}"))
         page.on("response", lambda r: problems.append(f"HTTP {r.status} {r.url}") if r.status >= 500 else None)
-        page.on("requestfailed", lambda r: problems.append(f"requête échouée {r.url}")
-                if "/api/events" not in r.url else None)
+        # une image remplacée avant la fin de son chargement est abandonnée par le navigateur (ERR_ABORTED) : normal
+        page.on("requestfailed", lambda r: problems.append(f"requête échouée {r.url} ({r.failure})")
+                if "/api/events" not in r.url and "ERR_ABORTED" not in (r.failure or "") else None)
 
         # 1. première connexion
         page.goto(url)
@@ -153,10 +154,36 @@ def main(url, work, zip_for_server=None, legacy=False):
         assert n_rows == 7, f"{n_rows} lignes (7 vacataires attendus, permanent masqué)"
         shot(page, "09_grille_enseignants")
         page.locator(".tabulator-row", has_text="Nadia").first.click()
-        expect(page.locator(".drawer")).to_be_visible()
-        expect(page.locator(".drawer")).to_contain_text("Oui – signé et légalisé")
-        shot(page, "10_detail_enseignant")
-        page.click(".drawer header button")
+        # fiche enseignant (phase 2) : valeurs, visionneuse, source surlignée du contrat
+        expect(page.locator("h1", has_text="FICTIF Nadia")).to_be_visible()
+        row = page.locator("table.valeurs tr", has_text="Contrat")
+        expect(row).to_contain_text("Oui – signé et légalisé")
+        row.locator("button[title='Voir la pièce source']").click()
+        expect(page.locator(".hl-sig")).to_be_visible(timeout=120_000)
+        expect(page.locator(".hl-legal")).to_be_visible()
+        page.wait_for_function("() => { const i = document.querySelector('.viewer img'); "
+                               "return i && i.complete && i.naturalWidth > 0; }")
+        page.wait_for_timeout(800)                                  # défilement vers la zone surlignée
+        shot(page, "10_fiche_visionneuse_signature")
+        # correction refusée (clé RIB fausse) puis correction acceptée, puis validation
+        rib = page.locator("table.valeurs tr", has_text="RIB").first
+        rib.locator("button[title='Corriger']").click()
+        rib.locator("input").first.fill("011780000012345678901299")
+        rib.locator("button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.error", has_text="Clé RIB invalide")).to_be_visible()
+        rib.locator("button", has_text="Annuler").click()
+        sect = page.locator("table.valeurs tr", has_text="Privé/public")
+        sect.locator("button[title='Corriger']").click()
+        sect.locator("select").select_option("Privé")
+        sect.locator("button", has_text="Enregistrer").click()
+        expect(page.locator("table.valeurs tr", has_text="Privé/public")).to_contain_text("corrigé le")
+        page.click("text=✓ Valider le dossier")
+        page.locator(".modal textarea").fill("Dossier fictif contrôlé")
+        page.locator(".modal button", has_text="Valider").click()
+        expect(page.locator(".notice", has_text="Validé le")).to_be_visible()
+        shot(page, "11_fiche_correction_validation")
+        page.click("a[data-tab=enseignants]")
+        expect(page.locator(".tabulator-row", has_text="Nadia").first).to_contain_text("Validé")
 
         # 6. export « Format modèle OCR »
         page.click("a[data-tab=exports]")
@@ -165,7 +192,7 @@ def main(url, work, zip_for_server=None, legacy=False):
             page.click("text=Télécharger le fichier Excel")
         out = os.path.join(work, "export_format_modele_OCR.xlsx")
         dl.value.save_as(out)
-        shot(page, "11_export")
+        shot(page, "12_export")
         from openpyxl import load_workbook
         ws = load_workbook(out).worksheets[0]
         hdr = [c.value for c in ws[2]]
@@ -179,7 +206,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.set_input_files("#act-file", liste)
         page.click("text=Lire la liste")
         expect(page.locator("h2", has_text="Liste d'activité – réglages")).to_be_visible()
-        shot(page, "12_liste_activite_reglages")
+        shot(page, "13_liste_activite_reglages")
         page.click("text=Continuer : voir le récapitulatif")
         expect(page.locator("h2", has_text="Récapitulatif – mode « compléter »")).to_be_visible()
         page.click("text=Valider la liste")
@@ -188,22 +215,45 @@ def main(url, work, zip_for_server=None, legacy=False):
         aut = page.locator("div.card", has=page.locator("h2", has_text="Autorisations"))
         expect(aut.locator("td", has_text="Autorisation 2026-2027 présente")).to_be_visible()
         expect(aut.locator("td", has_text="année antérieure seulement (2025-2026)")).to_be_visible()
-        shot(page, "13_periodes_et_autorisations")
+        shot(page, "14_periodes_et_autorisations")
         page.locator(".kpi.clic").nth(1).click()                     # « actifs » du S1 → liste filtrée
         expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
         assert page.locator(".tabulator-row").count() == 4, page.locator(".tabulator-row").count()
         page.locator(".tabulator-row", has_text="Youssef").first.click()
-        expect(page.locator(".drawer")).to_contain_text("Autorisation 2026-2027 présente")
-        expect(page.locator(".drawer")).to_contain_text("2026-2027 S1")
-        shot(page, "14_detail_autorisation_periode")
-        page.click(".drawer header button")
+        expect(page.locator("h1", has_text="FICTIF Youssef")).to_be_visible()
+        expect(page.locator(".fiche-left")).to_contain_text("Autorisation 2026-2027 présente")
+        expect(page.locator(".fiche-left")).to_contain_text("2026-2027 S1")
+        shot(page, "15_fiche_autorisation_periode")
+
+        # À traiter : files d'anomalies, ignorer avec motif obligatoire
+        page.click("a[data-tab=a-traiter]")
+        expect(page.locator("h2", has_text="Files d'anomalies")).to_be_visible()
+        page.locator(".kpi.clic", has_text="Pièces manquantes").click()
+        first = page.locator("table.simple tbody tr").first
+        expect(first).to_be_visible()
+        first.locator("button", has_text="Ignorer…").click()
+        page.locator(".modal button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.error", has_text="motif est obligatoire")).to_be_visible()
+        first.locator("button", has_text="Ignorer…").click()
+        page.locator(".modal textarea").fill("Pièces demandées au vacataire (fictif)")
+        page.locator(".modal button", has_text="Enregistrer").click()
+        expect(page.locator(".kpi.clic", has_text="Pièces manquantes")).to_contain_text("ignorée")
+        shot(page, "16_a_traiter")
+
+        # sauvegardes
+        page.click("a[data-tab=parametres]")
+        page.click("text=Sauvegarder maintenant")
+        expect(page.locator(".toast.ok", has_text="Sauvegarde faite")).to_be_visible()
+        shot(page, "17_sauvegardes")
 
         # 8. journal d'audit
         page.click("a[data-tab=journal]")
         expect(page.locator("td", has_text="import SI validé")).to_be_visible()
-        shot(page, "15_journal_audit")
+        expect(page.locator("td", has_text="correction manuelle")).to_be_visible()
+        shot(page, "18_journal_audit")
         browser.close()
-    real = [p for p in problems if "favicon" not in p]
+    # les refus volontaires (400 : RIB à clé fausse, motif manquant) sont affichés à l'utilisateur : attendus
+    real = [p for p in problems if "favicon" not in p and "status of 400" not in p]
     print("captures :", len(shots))
     if real:
         print("PROBLÈMES :\n" + "\n".join(real))

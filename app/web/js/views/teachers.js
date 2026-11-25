@@ -40,9 +40,10 @@ export async function render(main) {
   put(main, h("h1", "Enseignants"),
     h("div.toolbar", search, h("button", { onclick: () => chooseColumns(cols) }, "Colonnes…"),
       h("button", { onclick: exportSelection }, "Exporter la sélection (format modèle OCR)"),
-      h("button", { onclick: reprocessSelection }, "Relancer l'OCR de la sélection"), count),
+      h("button", { onclick: reprocessSelection }, "Relancer l'OCR de la sélection"),
+      h("button", { onclick: validateSelection }, "Valider la sélection"), count),
     h("p.small.muted", "Légende : ✓ vert = conforme / certain · ⚠ orange = à vérifier · ✗ rouge = non conforme ou absent · ",
-      "ligne jaune = score < 80 %. Cliquez sur une ligne pour le détail ; Ctrl/Maj + clic pour une sélection multiple."),
+      "ligne jaune = score < 80 % · ligne bleue = validé puis modifié. Cliquez sur une ligne pour ouvrir la fiche ; Ctrl/Maj + clic pour une sélection multiple."),
     gridEl);
   const data = await api("/teachers?" + filterQuery(getFilters()));
   const height = Math.max(320, window.innerHeight - gridEl.getBoundingClientRect().top - 70);
@@ -55,13 +56,14 @@ export async function render(main) {
       sorter: ["score", "rib_score", "n_files"].includes(c.field) ? "number" : "string", tooltip: true,
       headerFilterFunc: c.field === "badges" ? undefined : "like",
     })),
-    rowFormatter: (row) => { row.getElement().classList.toggle("row-jaune", row.getData()._row === "jaune"); },
+    rowFormatter: (row) => { const r = row.getData()._row; row.getElement().classList.toggle("row-jaune", r === "jaune"); row.getElement().classList.toggle("row-bleu", r === "bleu"); },
     initialSort: [{ column: "nom", dir: "asc" }],
   });
   const upd = () => { count.textContent = `${table.getDataCount("active")} enseignant(s) affiché(s) sur ${data.length}`; };
   table.on("dataFiltered", upd); table.on("tableBuilt", upd);
-  table.on("rowDblClick", (_e, row) => openDetail(row.getData().id));
-  table.on("rowClick", (e, row) => { if (!e.ctrlKey && !e.shiftKey && !e.metaKey) openDetail(row.getData().id); });
+  const saveOrder = () => { try { sessionStorage.setItem("cd-ordre-grille", JSON.stringify(table.getData("active").map((d) => d.id))); } catch { /* ignoré */ } };
+  table.on("dataFiltered", saveOrder); table.on("dataSorted", saveOrder); table.on("tableBuilt", () => setTimeout(saveOrder, 0));
+  table.on("rowClick", (e, row) => { if (!e.ctrlKey && !e.shiftKey && !e.metaKey) { saveOrder(); location.hash = `#/fiche?id=${row.getData().id}`; } });
   let t;
   search.addEventListener("input", () => {
     clearTimeout(t);
@@ -102,48 +104,19 @@ async function exportSelection() {
   } catch (e) { showError(e); }
 }
 
+async function validateSelection() {
+  const ids = selectedIds();
+  if (!ids) return toast("Sélectionnez d'abord des lignes (Ctrl + clic).", "error");
+  const c = h("input", { placeholder: "Commentaire (facultatif)", style: "width:100%" });
+  if (!await modal(`Valider ${ids.length} dossier(s)`, h("div", h("p", "Les valeurs actuelles seront figées pour ces dossiers."), c),
+    [{ label: "Annuler", value: false }, { label: "Valider", value: true, primary: true }])) return;
+  try { await api("/teachers/actions", { method: "POST", body: { action: "valider", ids, comment: c.value } }); toast(`${ids.length} dossier(s) validé(s).`, "ok"); location.reload(); }
+  catch (e) { showError(e); }
+}
+
 async function reprocessSelection() {
   const ids = selectedIds();
   if (!ids) return toast("Sélectionnez d'abord des lignes (Ctrl + clic).", "error");
   try { await api("/jobs", { method: "POST", body: { scope: "sélection", teacher_ids: ids } }); toast(`${ids.length} dossier(s) envoyés au traitement.`, "ok"); }
   catch (e) { showError(e); }
-}
-
-// ---- détail (la fiche complète avec visionneuse arrive en phase 2)
-async function openDetail(id) {
-  let d;
-  try { d = await api(`/teachers/${id}`); } catch (e) { return showError(e); }
-  document.querySelector(".drawer")?.remove();
-  const t = d.teacher;
-  const kv = (obj, labels, status) => h("dl.kv", Object.entries(obj).flatMap(([k, v]) => {
-    const st = status ? status[k] : null;
-    return [h("dt", labels ? (labels[k] || k) : k), h("dd" + (st ? ".st-" + st : ""), st && STATUS_ICON[st] ? STATUS_ICON[st] + " " : "",
-      v === "" || v === null ? "—" : String(v) + (["score", "rib_score"].includes(k) ? " %" : ""))];
-  }));
-  const close = () => drawer.remove();
-  const drawer = h("aside.drawer", { role: "dialog", "aria-label": `Détail ${t.nom} ${t.prenom}` },
-    h("header", h("h2", `${t.nom} ${t.prenom}`), h("button", { onclick: close }, "Fermer")),
-    h("div.body",
-      h("p", t.departement || "", t.status === "sorti" ? " – sorti" : "", d.computed_at ? h("span.muted", ` · traité le ${dateFR(d.computed_at)}`) : h("span.muted", " · pas encore traité")),
-      h("h3", "Observations du moteur"),
-      d.notes.length ? h("ul", d.notes.map((n) => h("li", n))) : h("p.muted", "Aucune."),
-      h("h3", "Valeurs lues dans les pièces"), kv(d.values, d.labels, d.status),
-      h("h3", `Autorisation ${d.autorisations.annee_courante}`),
-      d.autorisations.verdict ? h("p" + (d.autorisations.etat ? ".st-" + d.autorisations.etat : ""), { style: "padding:.3rem .5rem" },
-        (STATUS_ICON[d.autorisations.etat] || "") + " " + d.autorisations.verdict) : h("p.muted", "Dossier pas encore traité."),
-      d.autorisations.historique.length ? h("table.simple.small", h("thead", h("tr", ["Année", "Date", "Heures", "Pièce"].map((x) => h("th", x)))),
-        h("tbody", d.autorisations.historique.map((a) => h("tr", h("td", (a.annee || "illisible") + (a.annee_source === "à vérifier" ? " (déduite, à vérifier)" : "")),
-          h("td", a.date ? dateFR(a.date) : ""), h("td", a.encadrement ? "encadrement" : (a.total_h ? `${a.total_h} h` : "")), h("td", `${a.file} p.${a.page}`))))) : null,
-      h("h3", "Périodes d'activité (listes)"),
-      d.activite.length ? h("ul.small", d.activite.map((a) => h("li", `${a.annee} ${a.semestre || "(année)"}`, a.pole ? ` – ${a.pole}` : "",
-        a.active ? "" : " (retiré par une liste plus récente)"))) : h("p.muted", "Aucune liste ne le mentionne."),
-      h("h3", `Fichiers rattachés (${d.documents.length})`),
-      d.documents.length ? h("ul.small", d.documents.map((f) => h("li", f.rel_path))) : h("p.muted", "Aucun."),
-      d.possible.length ? h("div.notice.warn.small", "Fichiers possibles (nom sans prénom) : " + d.possible.join(", ")) : null,
-      h("h3", "Données SI"), kv(d.si),
-      d.changes.length ? [h("h3", "Historique SI"), h("ul.small", d.changes.map((c) => h("li", `${dateFR(c.committed_at)} – ${c.kind}`,
-        c.field ? ` : ${c.field} (${c.old_value || "vide"} → ${c.new_value || "vide"})` : "")))] : null));
-  drawer.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-  document.body.append(drawer);
-  drawer.querySelector("button").focus();
 }

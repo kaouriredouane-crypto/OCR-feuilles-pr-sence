@@ -47,6 +47,8 @@ def put_settings(body: PeriodSettings):
         if not y:
             raise ValueError("Année universitaire invalide : écrivez-la sous la forme 2026-2027.")
         db.set_setting("annee_courante", y)
+        from ..services import anomalies
+        anomalies.compute(db)                # contrôle des autorisations sur la nouvelle année
     if body.defaut is not None or body.departements is not None:
         b = P.bounds(db)
         if body.defaut is not None:

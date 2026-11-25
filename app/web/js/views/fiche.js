@@ -1,0 +1,277 @@
+// Fiche enseignant : valeurs (corrections historisées), validation, anomalies, autorisations, historique,
+// et visionneuse des pièces avec zones surlignées. Raccourcis : J / K (suivant / précédent), Ctrl+Entrée (valider).
+import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, STATUS_ICON, badge } from "../core.js";
+
+let F, tid, viewer, keyHandler;
+const ORDER_KEY = "cd-ordre-grille";
+
+export function leave() { if (keyHandler) document.removeEventListener("keydown", keyHandler); keyHandler = null; }
+
+function order() { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || "[]"); } catch { return []; } }
+function go(delta) {
+  const o = order(); const i = o.indexOf(tid);
+  if (i < 0 || !o[i + delta]) return toast(delta > 0 ? "Dernier dossier de la liste." : "Premier dossier de la liste.");
+  location.hash = `#/fiche?id=${o[i + delta]}`;
+}
+
+export async function render(main) {
+  tid = Number(new URLSearchParams(location.hash.split("?")[1] || "").get("id"));
+  if (!tid) {
+    put(main, h("h1", "Fiche enseignant"), h("div.card", h("p", "Ouvrez une fiche depuis l'onglet ",
+      h("a", { href: "#/enseignants" }, "Enseignants"), " (clic sur une ligne) ou depuis « À traiter »."))); return;
+  }
+  const left = h("div.fiche-left"), right = h("div.fiche-right");
+  put(main, h("div.fiche", left, right));
+  viewer = makeViewer(right);
+  await load(left);
+  leave();
+  keyHandler = (e) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+      if (e.key === "Escape") document.activeElement.blur();
+      return;
+    }
+    if (e.key === "j" || e.key === "J") go(1);
+    else if (e.key === "k" || e.key === "K") go(-1);
+    else if (e.key === "Enter" && e.ctrlKey) validate();
+  };
+  document.addEventListener("keydown", keyHandler);
+  const first = F.documents.find((d) => d.pages.length);
+  if (first) viewer.open(first.id, first.pages[0].page_no);
+}
+
+async function load(left) {
+  try { F = await api(`/teachers/${tid}/fiche`); } catch (e) { return showError(e); }
+  renderLeft(left);
+  viewer.setDocs(F.documents, F.doc_labels);
+}
+
+function renderLeft(left) {
+  const t = F.teacher;
+  const o = order(); const i = o.indexOf(tid);
+  fill(left,
+    h("div.card",
+      h("div.row", h("h1", { style: "margin:0;flex:1" }, `${t.nom} ${t.prenom}`),
+        h("button", { onclick: () => go(-1), title: "Dossier précédent (K)", disabled: i <= 0 }, "◀"),
+        h("span.muted.small", i >= 0 ? `${i + 1} / ${o.length}` : ""),
+        h("button", { onclick: () => go(1), title: "Dossier suivant (J)", disabled: i < 0 || i >= o.length - 1 }, "▶")),
+      h("p", [t.departement, t.pole, t.grade_si && `Grade SI : ${t.grade_si}`, t.statut_si].filter(Boolean).join(" · ")),
+      h("div", (F.validation ? [F.validation.changes.length ? "Validé puis modifié" : "Validé"] : []).concat(F.corrected.length ? ["Corrigé"] : []).map(badge)),
+      h("p.small.muted", F.computed_at ? `Pièces analysées le ${dateTimeFR(F.computed_at)} · score de fiabilité ${F.score ?? "—"} %` : "Pas encore traité par l'OCR."),
+      validationBox()),
+    h("div.card", h("h2", "Valeurs"), h("p.small.muted", "🔍 affiche la pièce source avec la zone surlignée · ✎ corrige la valeur (historisé ; une relance OCR ne l'écrase jamais)."),
+      valuesTable()),
+    F.anomalies.length ? h("div.card", h("h2", `À traiter (${F.anomalies.length})`), anomaliesList()) : null,
+    h("div.card", h("h2", "Observations du moteur"), F.notes.length ? h("ul", F.notes.map((n) => h("li", n))) : h("p.muted", "Aucune.")),
+    h("div.card", h("h2", `Autorisation ${F.autorisations.annee_courante}`),
+      F.autorisations.verdict ? h("p" + (F.autorisations.etat ? ".st-" + F.autorisations.etat : ""), { style: "padding:.3rem .5rem" },
+        `${STATUS_ICON[F.autorisations.etat] || ""} ${F.autorisations.verdict}`) : h("p.muted", "Pas encore traité."),
+      F.autorisations.historique.length ? h("table.simple.small", h("thead", h("tr", ["Année", "Date", "Heures", "Pièce"].map((x) => h("th", x)))),
+        h("tbody", F.autorisations.historique.map((a) => h("tr", h("td", (a.annee || "illisible") + (a.annee_source === "à vérifier" ? " (déduite)" : "")),
+          h("td", a.date ? dateFR(a.date) : ""), h("td", a.encadrement ? "encadrement" : a.total_h ? `${a.total_h} h` : ""),
+          h("td", h("a", { href: "#", onclick: (e) => { e.preventDefault(); openFile(a.file, a.page, "aut_verdict", a.annee); } }, `${a.file} p.${a.page}`)))))) : null,
+      h("h3", "Périodes d'activité"), F.activite.length ? h("ul.small", F.activite.map((a) => h("li", `${a.annee} ${a.semestre || "(année)"}${a.pole ? " – " + a.pole : ""}${a.active ? "" : " (retiré)"}`)))
+        : h("p.muted.small", "Aucune liste ne le mentionne.")),
+    h("details.card", h("summary", h("b", "Données SI")), h("dl.kv", Object.entries(F.si).flatMap(([k, v]) => [h("dt", k), h("dd", v || "—")]))),
+    h("details.card", h("summary", h("b", `Historique (${F.history.length})`)), h("ul.small", F.history.map((e) => h("li", `${dateTimeFR(e.at)} – [${e.type}] ${e.text}`)))),
+    F.possible.length ? h("div.notice.warn.small", "Fichiers possibles (nom sans prénom), non utilisés : " + F.possible.join(", ")) : null);
+}
+
+function validationBox() {
+  if (F.validation) {
+    return h("div.notice" + (F.validation.changes.length ? ".bleu" : ""),
+      h("b", `Validé le ${dateFR(F.validation.at)}`), F.validation.comment ? ` – ${F.validation.comment}` : "",
+      F.validation.changes.length ? h("div.small", "Modifié depuis la validation : " + F.validation.changes.map((c) => `${c.field} (${c.before || "vide"} → ${c.now || "vide"})`).join(" ; ")) : null,
+      h("div.row", { style: "margin-top:.4rem" }, h("button", { onclick: validate }, F.validation.changes.length ? "Valider de nouveau" : "Mettre à jour la validation"),
+        h("button.danger", { onclick: async () => { if (await confirmBox("Retirer la validation", "Le dossier ne sera plus marqué validé.", "Retirer", true)) { F = await api(`/teachers/${tid}/validation`, { method: "DELETE" }); renderLeft(document.querySelector(".fiche-left")); } } }, "Retirer la validation")));
+  }
+  return h("div.row", { style: "margin-top:.4rem" }, h("button.primary", { onclick: validate, title: "Ctrl + Entrée" }, "✓ Valider le dossier"));
+}
+
+async function validate() {
+  const c = h("textarea", { rows: 3, style: "width:100%", placeholder: "Commentaire (facultatif)" });
+  const ok = await modal("Valider le dossier", h("div", h("p", "La validation fige les valeurs actuelles. Si une valeur change ensuite, le dossier passera « validé puis modifié » (bleu)."), c),
+    [{ label: "Annuler", value: false }, { label: "Valider", value: true, primary: true }]);
+  if (!ok) return;
+  try { F = await api(`/teachers/${tid}/validation`, { method: "POST", body: { comment: c.value } }); toast("Dossier validé.", "ok"); renderLeft(document.querySelector(".fiche-left")); }
+  catch (e) { showError(e); }
+}
+
+const ORDER = ["grade_check", "contrat", "aut_verdict", "cin", "rib", "rib_score", "banque", "etab", "specialite", "diplomes", "secteur",
+  "piece_i", "diplome_ok", "cv", "attest_m", "date", "total_h", "h_sem", "semaines", "annee", "score"];
+
+function valuesTable() {
+  const tbody = h("tbody");
+  for (const k of ORDER) {
+    const isAut = k === "aut_verdict";
+    const v = isAut ? (F.autorisations.verdict || "") : (F.values[k] ?? "");
+    const st = isAut ? F.autorisations.etat : F.status[k];
+    const corr = F.overrides[k];
+    const label = isAut ? `Autorisation ${F.autorisations.annee_courante}` : (F.labels[k] || k);
+    const tr = h("tr", h("td", label),
+      h("td" + (st ? ".st-" + st : ""), st && STATUS_ICON[st] ? STATUS_ICON[st] + " " : "", String(v === "" ? "—" : v) + (["score", "rib_score"].includes(k) && v !== "" ? " %" : ""),
+        corr ? h("div.small.muted", `✎ corrigé le ${dateFR(corr.at)}${corr.verified ? " – saisie manuelle vérifiée" : ""}${corr.comment ? " – " + corr.comment : ""} (OCR : ${corr.ocr || "vide"})`) : null),
+      h("td.nowrap",
+        h("button.icon", { title: "Voir la pièce source", onclick: () => showSource(k, v) }, "🔍"),
+        F.editable.includes(k) ? h("button.icon", { title: "Corriger", onclick: () => edit(tr, k, v) }, "✎") : null,
+        corr ? h("button.icon", { title: "Annuler la correction (retour à la valeur OCR)", onclick: () => revert(k) }, "↺") : null));
+    tbody.append(tr);
+  }
+  return h("table.simple.valeurs", tbody);
+}
+
+function edit(tr, k, v) {
+  const choices = F.choices[k];
+  const inp = choices ? h("select", choices.map((c) => h("option", { value: c, selected: c === v }, c)))
+    : h("input", { value: v, style: "width:100%", placeholder: { date: "jj/mm/aaaa", rib: "24 chiffres", annee: "2026-2027" }[k] || "" });
+  const com = h("input", { placeholder: "Commentaire (facultatif)", style: "width:100%" });
+  const save = async () => {
+    try {
+      F = await api(`/teachers/${tid}/overrides`, { method: "POST", body: { field: k, value: inp.value, comment: com.value } });
+      toast("Correction enregistrée.", "ok"); renderLeft(document.querySelector(".fiche-left"));
+    } catch (e) { showError(e); inp.focus(); }
+  };
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); if (e.key === "Escape") renderLeft(document.querySelector(".fiche-left")); });
+  const help = { rib: "Le RIB est vérifié (clé modulo 97) ; la banque est déduite du code banque.", total_h: "Total = heures/semaine × semaines.",
+    grade_check: "Proposition au libellé exact de la table des grades. Le grade du SI n'est jamais modifié." }[k];
+  fill(tr.children[1], inp, com, help ? h("div.small.muted", help) : null,
+    h("div.row", { style: "margin-top:.3rem" }, h("button.primary", { onclick: save }, "Enregistrer"), h("button", { onclick: () => renderLeft(document.querySelector(".fiche-left")) }, "Annuler")));
+  inp.focus();
+}
+
+async function revert(k) {
+  if (!await confirmBox("Annuler la correction", "La valeur lue par l'OCR sera de nouveau affichée (la correction reste dans l'historique).", "Annuler la correction")) return;
+  try { F = await api(`/teachers/${tid}/overrides/${k}`, { method: "DELETE" }); renderLeft(document.querySelector(".fiche-left")); } catch (e) { showError(e); }
+}
+
+function anomaliesList() {
+  return h("ul.anomalies", F.anomalies.map((a) => h("li.sev-" + (a.severity === "bloquant" ? "ko" : a.severity === "à vérifier" ? "av" : "info"),
+    h("b", a.type_label), ` – ${a.message}`, h("span.muted.small", ` (${a.state}${a.reason ? " : " + a.reason : ""})`),
+    a.state === "ouverte" ? h("span", " ", h("button.small", { onclick: () => setAnomaly(a, "traitée") }, "Traitée"), h("button.small", { onclick: () => setAnomaly(a, "ignorée") }, "Ignorer"))
+      : h("button.small", { onclick: () => setAnomaly(a, "ouverte") }, "Rouvrir"))));
+}
+
+export async function setAnomaly(a, state, after) {
+  let reason = "";
+  if (state !== "ouverte") {
+    const inp = h("textarea", { rows: 2, style: "width:100%", placeholder: "Motif (obligatoire)" });
+    const ok = await modal(state === "traitée" ? "Marquer comme traitée" : "Ignorer cette anomalie", h("div", h("p", `${a.type_label} – ${a.message}`), inp),
+      [{ label: "Annuler", value: false }, { label: "Enregistrer", value: true, primary: true }]);
+    if (!ok) return;
+    reason = inp.value;
+  }
+  try {
+    await api(`/anomalies/${a.id}`, { method: "PATCH", body: { state, reason } });
+    if (after) return after();
+    F = await api(`/teachers/${tid}/fiche`); renderLeft(document.querySelector(".fiche-left"));
+  } catch (e) { showError(e); }
+}
+
+async function showSource(k, v) {
+  const field = k === "rib_score" ? "rib" : k;
+  try {
+    const src = await api(`/teachers/${tid}/sources?field=${encodeURIComponent(field)}`);
+    if (!src.length) return toast("Aucune pièce de ce type n'a été reconnue pour ce dossier.", "error");
+    viewer.open(src[0].document_id, src[0].page, field, v, src);
+  } catch (e) { showError(e); }
+}
+
+function openFile(rel, page, field, value) {
+  const d = F.documents.find((x) => x.rel_path === rel);
+  if (d) viewer.open(d.id, page, field, value);
+}
+
+// ------------------------------------------------------------------ visionneuse
+function makeViewer(box) {
+  let docs = [], labels = {}, cur = null, zoom = 1, rot = 0, sources = [], hl = null;
+  const W = 1400;
+  const docSel = h("select", { "aria-label": "Pièce" });
+  const pagesBar = h("div.pages-bar");
+  const img = h("img", { alt: "Page de la pièce" });
+  const overlay = h("div.overlay");
+  const stage = h("div.stage", img, overlay);
+  const scroller = h("div.viewer-scroll", stage);
+  const info = h("div.small.muted");
+  const srcNav = h("span");
+  const setZoom = (z) => { zoom = Math.max(0.2, Math.min(3, z)); layout(); };
+  put(box, h("div.card.viewer",
+    h("div.row", h("b", "Pièces"), docSel, srcNav),
+    pagesBar,
+    h("div.row.toolbar", h("button", { onclick: () => setZoom(zoom / 1.25), title: "Zoom arrière" }, "−"),
+      h("button", { onclick: () => setZoom(1), title: "Ajuster" }, "Ajuster"), h("button", { onclick: () => setZoom(zoom * 1.25), title: "Zoom avant" }, "+"),
+      h("button", { onclick: () => { rot = (rot + 270) % 360; layout(); }, title: "Tourner à gauche" }, "⟲"),
+      h("button", { onclick: () => { rot = (rot + 90) % 360; layout(); }, title: "Tourner à droite" }, "⟳"), info),
+    scroller));
+  docSel.addEventListener("change", () => { const d = docs.find((x) => x.id === Number(docSel.value)); if (d) open(d.id, (d.pages[0] || { page_no: 1 }).page_no); });
+  function layout() {
+    const base = scroller.clientWidth - 16;
+    const w = Math.round(base * zoom);
+    img.style.width = w + "px";
+    stage.style.transform = rot ? `rotate(${rot}deg)` : "";
+    stage.style.transformOrigin = "center top";
+    drawBoxes();
+  }
+  function drawBoxes() {
+    fill(overlay);
+    if (!hl || !hl.width) return;
+    const f = img.clientWidth / hl.width;
+    for (const b of hl.boxes) {
+      overlay.append(h("div.hl.hl-" + b.kind, { style: `left:${b.x * f}px;top:${b.y * f}px;width:${b.w * f}px;height:${b.h * f}px`, title: b.label },
+        h("span", b.label)));
+    }
+  }
+  img.addEventListener("load", () => {
+    img.style.opacity = "1";
+    info.textContent = info.textContent.replace(" – chargement de la page…", "");
+    layout();
+    const first = overlay.firstChild;
+    if (first) first.scrollIntoView({ block: "center", behavior: "smooth" });
+  });
+  window.addEventListener("resize", layout);
+  async function open(did, page, field, value, srcs) {
+    if (srcs) sources = srcs;
+    else if (!field) sources = [];
+    cur = { did, page };
+    const d = docs.find((x) => x.id === did);
+    docSel.value = did;
+    renderPages(d, page);
+    rot = 0; hl = null; fill(overlay);
+    fill(srcNav, sources.length > 1 ? [h("span.small.muted", ` source ${sources.findIndex((s) => s.document_id === did && s.page === page) + 1}/${sources.length} `),
+      h("button.small", { onclick: () => stepSource(1, field, value) }, "Source suivante")] : null);
+    info.textContent = d ? `${d.rel_path} – page ${page}` : "";
+    if (d && d.ext === ".docx" && page === 1) {
+      img.removeAttribute("src");
+      const t = await api(`/documents/${did}/pages/1/text`);
+      fill(overlay, h("pre.doc-text", t.text)); return;
+    }
+    img.style.opacity = "0.25";
+    info.textContent += " – chargement de la page…";
+    img.src = `/api/documents/${did}/pages/${page}/image?w=${W}`;
+    if (field) {
+      info.textContent += " – recherche de la zone…";
+      try {
+        hl = await api(`/documents/${did}/pages/${page}/highlights?field=${encodeURIComponent(field)}&value=${encodeURIComponent(value || "")}&w=${W}`);
+        info.textContent = `${d ? d.rel_path : ""} – page ${page}` + (hl.boxes.length ? ` – ${hl.boxes.length} zone(s) surlignée(s)` : " – zone non retrouvée sur cette page");
+        drawBoxes();
+        const first = overlay.firstChild;
+        if (first) first.scrollIntoView({ block: "center", behavior: "smooth" });
+      } catch (e) { showError(e); }
+    }
+  }
+  function stepSource(delta, field, value) {
+    const i = sources.findIndex((s) => s.document_id === cur.did && s.page === cur.page);
+    const n = sources[(i + delta + sources.length) % sources.length];
+    open(n.document_id, n.page, field, value);
+  }
+  function renderPages(d, page) {
+    fill(pagesBar, d ? d.pages.map((p) => h("button.page-btn" + (p.page_no === page ? ".active" : ""), { onclick: () => open(d.id, p.page_no) },
+      `p.${p.page_no} ${labels[p.typ] || p.typ || ""}`)) : null);
+  }
+  return {
+    open,
+    setDocs(ds, lab) {
+      docs = ds; labels = lab || {};
+      fill(docSel, ds.length ? ds.map((d) => h("option", { value: d.id }, d.rel_path)) : h("option", "Aucune pièce rattachée"));
+      if (cur) docSel.value = cur.did;
+    },
+  };
+}

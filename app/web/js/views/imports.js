@@ -292,3 +292,44 @@ function suggest(e) {
     fill(dl, ...list.map((t) => h("option", { value: `${t.nom} ${t.prenom}${t.departement ? " – " + t.departement : ""}${t.status === "sorti" ? " (sorti)" : ""}`, "data-id": t.id })));
   }, 250);
 }
+
+// ------------------------------------------------------------------ reprise du fichier v1.8
+async function renderMigration(card) {
+  const draft = await api("/migration");
+  if (draft && draft.filename) return renderMigrationPreview(card, draft);
+  const file = h("input", { type: "file", accept: ".xlsx", id: "mig-file" });
+  fill(card, h("h2", "Reprise de votre fichier de l'ancienne version (v1.8)"),
+    h("p", "Choisissez le fichier Excel rempli par l'ancienne version. Les valeurs qui diffèrent de celles de l'application vous sont ",
+      h("b", "proposées comme corrections à confirmer"), " ; les notes de la colonne NOTE / VALIDATION deviennent des validations. Le fichier n'est pas modifié."),
+    h("label.field", { for: "mig-file" }, "Fichier v1.8", file),
+    h("button", { onclick: async () => {
+      if (!file.files[0]) return toast("Choisissez d'abord le fichier.", "error");
+      const fd = new FormData(); fd.append("file", file.files[0]);
+      try { renderMigrationPreview(card, await api("/migration", { method: "POST", form: fd })); } catch (e) { showError(e); }
+    } }, "Analyser le fichier"));
+}
+
+function renderMigrationPreview(card, d) {
+  const boxes = d.proposals.map((p) => h("input", { type: "checkbox", checked: true, "data-i": p.index }));
+  const withVal = h("input", { type: "checkbox", checked: true });
+  fill(card, h("h2", "Reprise du fichier v1.8 – à confirmer"),
+    h("div.kpis", kpi(d.rows, "lignes"), kpi(d.n_proposals, "valeurs différentes"), kpi(d.n_validations, "validations (NOTE)"), kpi(d.n_unknown, "enseignants non reconnus")),
+    d.n_unknown ? h("details", h("summary", "Non reconnus"), h("p.small", d.unknown.join(", "))) : null,
+    d.proposals.length ? h("div.scroll", h("table.simple", h("thead", h("tr", h("th", h("input", { type: "checkbox", checked: true, onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) })),
+      h("th", "Enseignant"), h("th", "Champ"), h("th", "Application"), h("th", "Fichier v1.8"))),
+      h("tbody", d.proposals.map((p, i) => h("tr", h("td", boxes[i]), h("td", p.nom), h("td", p.label), h("td.small", p.current || "—"), h("td.small", h("b", p.excel))))))) : h("p.muted", "Aucune valeur différente."),
+    h("label", { style: "display:block;margin-top:.5rem" }, withVal, ` Reprendre les ${d.n_validations} validation(s)`),
+    h("p.small.muted", "Chaque valeur reprise passe les mêmes contrôles qu'une saisie (ex. clé du RIB) : celles qui échouent sont listées et non reprises."),
+    h("div.row", { style: "margin-top:.6rem" },
+      h("button", { onclick: async () => { await api("/migration", { method: "DELETE" }); renderMigration(card); } }, "Abandonner"),
+      h("button.primary", { onclick: async () => {
+        const idx = boxes.filter((b) => b.checked).map((b) => Number(b.dataset.i));
+        try {
+          const r = await api("/migration/apply", { method: "POST", body: { indexes: idx, with_validations: withVal.checked } });
+          fill(card, h("h2", "Reprise terminée"), h("p", `${r.corrections} correction(s) reprise(s), ${r.validations} validation(s).`),
+            r.refusees.length ? h("div.notice.warn", h("p", `${r.refusees.length} valeur(s) non reprise(s) :`),
+              h("ul.small", r.refusees.slice(0, 50).map((x) => h("li", `${x.nom} – ${x.champ} « ${x.valeur} » : ${x.raison}`)))) : null,
+            h("button", { onclick: () => renderMigration(card) }, "Fermer"));
+        } catch (e) { showError(e); }
+      } }, "Appliquer la sélection")));
+}

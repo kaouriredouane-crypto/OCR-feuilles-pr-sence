@@ -22,6 +22,7 @@ class AppState:
         self.on_unlock = []           # rappels au premier déverrouillage (reprise de la file OCR…)
         self.server = None
         self.ocr = None               # OcrRunner, démarré au premier déverrouillage
+        self.backups = None           # BackupRunner (sauvegardes automatiques)
 
     # ------------------------------------------------------------ déverrouillage
     @property

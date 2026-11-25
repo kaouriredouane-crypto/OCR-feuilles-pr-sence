@@ -49,6 +49,9 @@ def _start_ocr(state):
     workers = state.db.get_setting("ocr_workers")
     state.ocr = OcrRunner(state, td, workers=workers)
     state.ocr.start()
+    from .services.backups import BackupRunner  # sauvegardes automatiques (30 min, si changement)
+    state.backups = BackupRunner(state)
+    state.backups.start()
 
 
 def serve(port=None, open_browser=False):
@@ -84,6 +87,8 @@ def serve(port=None, open_browser=False):
     finally:
         if st.ocr:
             st.ocr.stop()
+        if getattr(st, "backups", None):
+            st.backups.stop()
         st.shutdown()
         try:
             os.remove(server_file())

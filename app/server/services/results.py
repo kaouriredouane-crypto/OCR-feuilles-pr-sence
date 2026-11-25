@@ -71,6 +71,7 @@ def grid_rows(db, filters=None):
     f = filters or {}
     where, params = [], []
     status = f.get("status", "actif")
+    where.append("t.status<>'fusionné'")
     if status in ("actif", "sorti"):
         where.append("t.status=?")
         params.append(status)
@@ -149,8 +150,11 @@ def grid_rows(db, filters=None):
             badges.append("Modifié SI")
         if t["status"] == "sorti":
             badges.append("Sorti")
+        val_changed = False
         if t["id"] in validated:
-            badges.append("Validé")
+            snap = loads(validated[t["id"]]["snapshot_json"], {})
+            val_changed = any(str(snap.get(k, "")) != str(fmt(vals.get(k)) or "") for k in snap)
+            badges.append("Validé puis modifié" if val_changed else "Validé")
         if corrected:
             badges.append("Corrigé")
         if t["id"] in act_cur:
@@ -170,7 +174,8 @@ def grid_rows(db, filters=None):
             st["aut_verdict"] = etat
         row["periodes"] = ", ".join(act_hist.get(t["id"], []))
         row["_st"] = st
-        row["_row"] = "jaune" if r and (vals.get("score") or 0) < C.SCORE_THRESHOLD else ""
+        row["_row"] = "bleu" if val_changed else ("jaune" if r and (vals.get("score") or 0) < C.SCORE_THRESHOLD else "")
+        row["valide_le"] = validated[t["id"]]["validated_at"] if t["id"] in validated else None
         if f.get("with_si", True):
             row["si"] = display_si(records.get(t["id"], {}), mapping)
         out.append(row)
@@ -187,7 +192,8 @@ def grid_columns(db):
     cols += [{"field": "aut_verdict", "title": f"Autorisation {current_year(db)}"},
              {"field": "aut_annees", "title": "Années d'autorisation (pièces)"},
              {"field": "periodes", "title": "Périodes d'activité (listes)"},
-             {"field": "traite_le", "title": "Traité le"}, {"field": "n_files", "title": "Fichiers"}]
+             {"field": "traite_le", "title": "Traité le"}, {"field": "valide_le", "title": "Validé le"},
+             {"field": "n_files", "title": "Fichiers"}]
     m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
     mapping = loads(m["mapping_json"], {}) if m else {}
     imp = db.one("SELECT headers_json FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
