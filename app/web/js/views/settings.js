@@ -103,7 +103,7 @@ async function renderReferentials(body) {
       "Chaque enregistrement crée une nouvelle version ; vous pouvez toujours revenir à une version précédente ou aux valeurs d'origine."),
     h("label.field", "Référentiel", sel)), box);
   const draw = async () => {
-    try { const d = await api(`/referentials/${refKind}`); EDITORS[refKind](box, d, draw); }
+    try { const d = await api(`/referentials/${refKind}`); EDITORS[refKind](box, d, () => renderReferentials(body)); }
     catch (e) { showError(e); }
   };
   await draw();

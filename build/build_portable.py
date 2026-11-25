@@ -68,6 +68,11 @@ def copy_app():
     for f in ("Table_grades_FR_AR.xlsx", "Template_OCR.xlsx"):
         shutil.copy(os.path.join(ROOT, "referentiels", f), ref)
     shutil.copy(os.path.join(ROOT, "build", "LISEZ-MOI.txt"), PKG)
+    for doc in ("Guide_utilisation.pdf", "NOTES_DE_VERSION.md"):              # livrables (MASTER_PROMPT § 14)
+        src = os.path.join(ROOT, "docs", doc)
+        if not os.path.exists(src):
+            raise SystemExit(f"{doc} manquant : fabriquez-le avant le paquet (docs/).")
+        shutil.copy(src, PKG)
 
 
 def make_examples():

@@ -77,7 +77,11 @@ def main(url, work, zip_for_server=None, legacy=False):
 
     def shot(page, name):
         p = os.path.join(work, "captures", name + ".png")
+        # notifications masquées sur les captures (sauf quand elles sont le sujet), pour le guide d'utilisation
+        keep = name in ("11_fiche_correction_validation",)
+        page.evaluate("k => { const t = document.getElementById('toasts'); if (t && !k) t.style.visibility = 'hidden'; }", keep)
         page.screenshot(path=p)
+        page.evaluate("() => { const t = document.getElementById('toasts'); if (t) t.style.visibility = ''; }")
         shots.append(p)
 
     with sync_playwright() as pw:
@@ -375,14 +379,49 @@ def main(url, work, zip_for_server=None, legacy=False):
 
         # sauvegardes
         page.click("a[data-tab=parametres]")
+        page.click("button[data-sub=sauvegardes]")
         page.click("text=Sauvegarder maintenant")
         expect(page.locator(".toast.ok", has_text="Sauvegarde faite")).to_be_visible()
         shot(page, "17_sauvegardes")
+
+        # paramètres (phase 4) : référentiel des grades (ajout, version, retour à l'origine), apparence
+        page.click("a[data-tab=parametres]")
+        page.click("button[data-sub=general]")
+        expect(page.locator("h2", has_text="Port local")).to_be_visible()
+        shot(page, "27_parametres_general")
+        page.click("button[data-sub=referentiels]")
+        expect(page.locator("h2", has_text="Table des grades")).to_be_visible()
+        page.click("#grade-add")
+        page.locator(".ref-table tbody tr").last.locator("input").first.fill("Grade fictif de démonstration")
+        page.fill("#ref-comment", "Essai du guide (fictif)")
+        page.click("#ref-save")
+        expect(page.locator(".toast.ok", has_text="Nouvelle version enregistrée")).to_be_visible()
+        page.locator(".ref-tools input[type=search]").fill("fictif de dém")
+        expect(page.locator("td.rule.none")).to_be_visible()
+        shot(page, "28_referentiel_grades")
+        page.locator("tr", has_text="Valeurs d'origine").locator("button", has_text="Revenir à cette version").click()
+        page.locator(".modal button", has_text="Revenir").click()
+        expect(page.locator(".toast.ok", has_text="Version rétablie")).to_be_visible()
+        page.select_option("#ref-kind", "keywords")
+        expect(page.locator("h2", has_text="Tester le classement")).to_be_visible()
+        page.locator("textarea").fill("RELEVE D'IDENTITE BANCAIRE - code banque - cle RIB")
+        page.locator("button", has_text="Tester").click()
+        expect(page.locator("p", has_text="Type retenu")).to_contain_text("RIB")
+        shot(page, "29_referentiel_mots_cles")
+        page.click("button[data-sub=apparence]")
+        page.locator("input[value=sombre]").check()
+        page.click("#ap-save")
+        expect(page.locator("html[data-theme=sombre]")).to_have_count(1)
+        shot(page, "30_apparence_theme_sombre")
+        page.locator("input[value=clair]").check()
+        page.click("#ap-save")
+        expect(page.locator("html[data-theme=sombre]")).to_have_count(0)
 
         # 8. journal d'audit
         page.click("a[data-tab=journal]")
         expect(page.locator("td", has_text="import SI validé")).to_be_visible()
         expect(page.locator("td", has_text="correction manuelle")).to_be_visible()
+        expect(page.locator("td", has_text="référentiel modifié").first).to_be_visible()
         shot(page, "18_journal_audit")
         browser.close()
     # les refus volontaires (400 : RIB à clé fausse, motif manquant) sont affichés à l'utilisateur : attendus

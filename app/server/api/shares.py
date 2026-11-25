@@ -18,7 +18,7 @@ def _urls(db, st, token=None):
     host = st.share.host if st.share else "0.0.0.0"
     ips = ["127.0.0.1"] if host == "127.0.0.1" else SH.lan_addresses()
     if not ips and host != "127.0.0.1":
-        import socket                       # aucune adresse IPv4 détectée : nom du PC (résolu sur le réseau local)
+        import socket  # aucune adresse IPv4 détectée : nom du PC (résolu sur le réseau local)
         ips = [socket.gethostname()]
     return [f"http://{ip}:{port}/s/{token}/" if token else f"http://{ip}:{port}/" for ip in ips]
 

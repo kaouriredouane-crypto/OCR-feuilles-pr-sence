@@ -1,0 +1,225 @@
+<h1 class="cover">Contrôle des dossiers vacataires</h1>
+<p class="subtitle">Guide d'utilisation — version __VERSION__</p>
+<p class="center muted">Application locale de contrôle des dossiers des professeurs vacataires<br/>Toutes les captures de ce guide montrent des données <b>fictives</b>.</p>
+<div class="box"><p><b>En bref.</b> L'application fonctionne entièrement sur votre PC : aucune donnée ne part sur Internet.
+Vos données sont chiffrées avec votre mot de passe. Elle lit les pièces des dossiers (contrats, CIN, RIB, diplômes…) avec
+un moteur de reconnaissance de texte (OCR), les compare à l'extrait du système d'information (SI) et vous signale ce qui
+manque ou ne concorde pas.</p></div>
+
+<h2>Sommaire</h2>
+<ol class="toc">
+<li>Installer et lancer l'application</li><li>Première connexion et code de secours</li><li>L'écran principal</li>
+<li>Importer l'extrait SI</li><li>Importer les pièces (ZIP ou dossier)</li><li>Lancer le traitement OCR</li>
+<li>La liste des enseignants</li><li>La fiche enseignant : vérifier, corriger, valider</li><li>À traiter</li>
+<li>Périodes et autorisations</li><li>Tableau de bord</li><li>Exports</li><li>Partages</li><li>Paramètres</li>
+<li>Sauvegardes et restauration</li><li>Journal d'audit</li><li>Reprendre le travail fait avec l'ancienne version (v1.8)</li>
+<li>Que faire en cas de problème</li></ol>
+
+<h2 class="newpage">1. Installer et lancer l'application</h2>
+<ol>
+<li>Copiez le fichier <b>ControleDossiers.zip</b> sur votre PC, faites un clic droit dessus puis <b>« Extraire tout… »</b>.
+Choisissez un dossier, par exemple <i>Documents\ControleDossiers</i>. Ne lancez jamais le programme depuis l'intérieur du ZIP.</li>
+<li>Ouvrez le dossier extrait et double-cliquez sur <b>ControleDossiers.exe</b>.</li>
+<li>Au tout premier lancement, Windows peut afficher <i>« Windows a protégé votre ordinateur »</i> (le programme n'est pas
+signé numériquement) : cliquez sur <b>« Informations complémentaires »</b> puis <b>« Exécuter quand même »</b>.</li>
+<li>Votre navigateur (Chrome, Edge ou Firefox) s'ouvre sur l'application. Un nouveau double-clic sur ControleDossiers.exe
+rouvre simplement le navigateur si l'application tourne déjà.</li>
+</ol>
+<p><b>Raccourci sur le bureau :</b> clic droit sur ControleDossiers.exe › « Afficher d'autres options » › « Envoyer vers » ›
+« Bureau (créer un raccourci) ».</p>
+<p><b>Mettre à jour :</b> extrayez la nouvelle version dans un nouveau dossier et lancez son ControleDossiers.exe ; il remplace
+automatiquement l'ancienne version ouverte. Vos données ne sont pas dans le dossier du programme mais dans
+<i>%LOCALAPPDATA%\ControleDossiers</i> : elles sont conservées et mises à niveau automatiquement. Vous pouvez ensuite supprimer
+l'ancien dossier du programme.</p>
+<p><b>Arrêter :</b> bouton <b>« Quitter l'application »</b> en haut à droite. Un traitement en cours reprendra là où il s'est
+arrêté au prochain lancement.</p>
+
+<h2 class="newpage">2. Première connexion et code de secours</h2>
+<p>À la première ouverture, choisissez un <b>mot de passe</b> (une phrase est idéale, par exemple « mon café du matin à 8h »).
+Il chiffre toutes vos données.</p>
+<img src="CAPTURE:01_creation_compte"/>
+<p>L'application affiche ensuite un <b>code de secours</b>, <b>une seule fois</b>. Imprimez-le ou recopiez-le et rangez-le hors du
+PC : il permet de choisir un nouveau mot de passe si vous l'oubliez (lien « Mot de passe oublié ? » sur l'écran de connexion).</p>
+<img src="CAPTURE:02_code_de_secours"/>
+<div class="warn"><p><b>Important :</b> si vous perdez à la fois le mot de passe ET le code de secours, les données sont
+irrécupérables (les pièces pourront être relues, mais vos corrections et validations seront perdues). Vous pouvez créer un
+nouveau code de secours à tout moment dans Paramètres › Général.</p></div>
+<p>Par sécurité, la session se ferme après 30 minutes d'inactivité ; les traitements en cours continuent. Après 5 mots de passe
+faux, la connexion est bloquée quelques minutes.</p>
+
+<h2 class="newpage">3. L'écran principal</h2>
+<p>À gauche, les <b>onglets</b> ; en haut, le <b>filtre global</b> (département d'attache, pôle, période, statut SI, population,
+« Nouveaux depuis le… »). Ce filtre s'applique à tous les onglets : tableau de bord, liste, exports, partages…</p>
+<img src="CAPTURE:19_tableau_de_bord"/>
+<p><b>Couleurs</b> (les mêmes que dans votre fichier Excel) : <span class="ok">&#160;vert&#160;</span> conforme ou certain,
+<span class="av">&#160;orange&#160;</span> à vérifier, <span class="ko">&#160;rouge&#160;</span> non conforme ou non valide,
+<span class="jaune">&#160;ligne jaune&#160;</span> score de fiabilité inférieur au seuil (80 % par défaut),
+<span class="bleu">&#160;ligne bleue&#160;</span> dossier validé puis modifié. La couleur est toujours accompagnée d'un symbole
+(✓ ⚠ ✗) ou d'un texte.</p>
+
+<h2 class="newpage">4. Importer l'extrait SI</h2>
+<p>Onglet <b>Imports</b> › « Extrait SI » : choisissez le fichier Excel (.xlsx) ou CSV exporté du SI, puis <b>« Lire le fichier »</b>.</p>
+<ol><li><b>Correspondance des colonnes</b> : l'application reconnaît les colonnes par leur titre (Nom, Prénom, Grade, N° CNIE,
+RIB…). Vérifiez et corrigez si besoin ; ce choix est mémorisé pour les imports suivants.</li></ol>
+<img src="CAPTURE:04_correspondance_colonnes"/>
+<ol start="2"><li><b>Récapitulatif</b> : nouveaux, modifiés (champ par champ), sortis du SI, doublons possibles. Rien n'est enregistré
+avant <b>« Valider l'import »</b>. Un import peut être annulé tant qu'aucun traitement n'a été lancé.</li></ol>
+<img src="CAPTURE:05_recapitulatif_import"/>
+<p><b>Qualité de l'extrait SI :</b> les fiches suspectes (identité « . . », lignes de test, fiches vides) sont proposées à
+l'exclusion. « Exclure définitivement » les retire de toute l'application et les ignore à chaque import suivant
+(réintégration possible) ; « C'est un vrai vacataire » ne les propose plus.</p>
+<img src="CAPTURE:06b_qualite_extrait_si"/>
+<p>Le grade et le département d'attache du SI ne sont jamais modifiés par l'application. Les enseignants sortis du SI sont
+archivés, jamais supprimés.</p>
+
+<h2 class="newpage">5. Importer les pièces (ZIP ou dossier)</h2>
+<p>Onglet <b>Imports</b> › « Pièces » : <b>« Choisir un fichier ZIP… »</b> ou <b>« Choisir un dossier… »</b>. Les fichiers sont
+rattachés automatiquement aux enseignants d'après les noms des dossiers et des fichiers. Les pièces sont copiées chiffrées :
+vous pouvez ensuite déplacer ou supprimer le ZIP d'origine.</p>
+<img src="CAPTURE:06_fichiers_rattaches"/>
+<p>Les fichiers que l'application n'a pas su attribuer apparaissent dans « Fichiers non attribués » : choisissez
+l'enseignant à la main. Si vous importez les pièces avant l'extrait SI, elles seront rattachées automatiquement à
+l'import de l'extrait.</p>
+
+<h2 class="newpage">6. Lancer le traitement OCR</h2>
+<p>Onglet <b>Traitement OCR</b> : l'application propose les dossiers à traiter (nouveaux, modifiés, incomplets) ; vous pouvez
+aussi choisir « tous » ou « actifs de la période ». Cliquez sur <b>« Traiter les … dossiers »</b>.</p>
+<img src="CAPTURE:07_traitement_en_cours"/>
+<ul><li>Le traitement continue en arrière-plan, même si vous changez d'onglet ou fermez le navigateur.</li>
+<li><b>Pause / Reprendre / Annuler</b> à tout moment. La durée restante est estimée d'après la vitesse réelle.</li>
+<li><b>Coupure de courant ou redémarrage :</b> rien n'est perdu. Au prochain lancement, le traitement reprend là où il
+s'était arrêté ; les pages déjà lues ne sont jamais relues.</li>
+<li>Avant d'éteindre le PC pendant un traitement : cliquez sur « Pause » puis « Quitter l'application ».</li></ul>
+<img src="CAPTURE:08_traitement_termine"/>
+
+<h2 class="newpage">7. La liste des enseignants</h2>
+<p>Onglet <b>Enseignants</b> : une ligne par enseignant, avec les verdicts du contrôle. Tri en cliquant sur un titre, filtre
+sous chaque titre, recherche plein texte, choix des colonnes (« Colonnes… » : y compris toutes les colonnes de l'extrait SI).
+Cliquez sur une ligne pour ouvrir la fiche ; Ctrl + clic pour sélectionner plusieurs lignes (export, relance de l'OCR,
+validation groupée).</p>
+<img src="CAPTURE:09_grille_enseignants"/>
+<p>Badges : <b>Nouveau</b>, <b>Modifié SI</b>, <b>Sorti</b>, <b>Validé</b>, <b>Validé puis modifié</b>, <b>Corrigé</b>,
+<b>Actif période en cours</b>.</p>
+
+<h2 class="newpage">8. La fiche enseignant : vérifier, corriger, valider</h2>
+<p>La fiche réunit l'identité, les données SI, les verdicts, les observations, les autorisations, les périodes et la
+<b>visionneuse des pièces</b>. Le bouton 🔍 à côté d'une valeur ouvre la page d'où elle vient, avec la zone surlignée
+(case de signature du vacataire en orange, légalisation en bleu, ligne du RIB, zone de la CIN…).</p>
+<img src="CAPTURE:10_fiche_visionneuse_signature"/>
+<p><b>Corriger</b> (✎) : la valeur corrigée remplace la valeur lue et n'est jamais écrasée par une relance de l'OCR ; une
+contradiction avec une nouvelle lecture est signalée. Un RIB est vérifié (clé) avant d'être accepté. <b>Annuler</b> rétablit
+la valeur lue. <b>« Valider le dossier »</b> fige les valeurs ; toute modification ultérieure passe la ligne en bleu.</p>
+<img src="CAPTURE:11_fiche_correction_validation"/>
+<p>Raccourcis : <b>J</b> / <b>K</b> dossier suivant / précédent, <b>Ctrl + Entrée</b> valider.</p>
+
+<h2 class="newpage">9. À traiter</h2>
+<p>Les anomalies sont regroupées par type et gravité : grades non conformes, contrats non signés ou non légalisés, RIB
+absents ou incertains, pièces manquantes, écarts entre le SI et les pièces (CIN, RIB, banque, date de naissance, sexe…),
+fiches SI suspectes, autorisation de l'année manquante… Ouvrez la fiche, puis marquez l'anomalie « Traitée » ou
+« Ignorer » (motif obligatoire, conservé dans le journal).</p>
+<img src="CAPTURE:16_a_traiter"/>
+
+<h2 class="newpage">10. Périodes et autorisations</h2>
+<p>Importez les listes d'activité (vacataires actifs par semestre ou par année) en mode « compléter » ou « remplacer ».
+L'année universitaire en cours et les dates des semestres sont réglables (par département si besoin). Le contrôle des
+autorisations vérifie qu'une autorisation de l'année en cours figure dans les pièces (historique des années conservé).</p>
+<img src="CAPTURE:14_periodes_et_autorisations"/>
+
+<h2 class="newpage">11. Tableau de bord</h2>
+<p>L'écran d'accueil résume la situation : enseignants, nouveaux, sortis, dossiers complets, contrats, grades, RIB, écarts,
+autorisations. <b>Chaque indicateur est cliquable</b> : il ouvre la liste exacte des enseignants comptés. Les graphiques
+montrent les pièces manquantes les plus fréquentes, l'avancement de la validation, la répartition public / privé, le score
+moyen par département et l'évolution import après import.</p>
+<img src="CAPTURE:19b_tableau_de_bord_complet" class="tall"/>
+<p>La carte <b>Priorités</b> liste les dossiers à traiter en premier selon les critères que vous choisissez (« Critères… »).
+<b>« Exporter en PDF »</b> produit un document à diffuser (indicateurs, graphiques, priorités).</p>
+
+<h2 class="newpage">12. Exports</h2>
+<p><b>Export personnalisé :</b> cochez les champs (identité, colonnes du SI, contrôle des pièces, statuts, périodes,
+autorisations), rangez-les avec ↑ ↓, choisissez le format (Excel en couleurs, CSV, PDF) et, si besoin, un indicateur du
+tableau de bord. La case <b>« Masquer la CIN, le RIB… »</b> est cochée par défaut : laissez-la cochée pour tout fichier envoyé
+à un tiers. Enregistrez vos réglages comme <b>modèle</b> (« Paie », « COMEX », « Dossiers incomplets » sont fournis).</p>
+<img src="CAPTURE:21_export_personnalise"/>
+<p><b>Format modèle OCR :</b> le fichier Excel au format exact de votre fichier de travail habituel (mêmes colonnes, couleurs et
+légende), avec vos corrections ; colonnes de l'extrait SI au choix.</p>
+
+<h2 class="newpage">13. Partages</h2>
+<p><b>Lien sur le réseau local.</b> Activez <b>« Partage actif »</b>, puis créez un lien : destinataire, rubriques (tableau de bord,
+liste, fiches), date d'expiration ; le périmètre est le filtre global du moment. CIN et RIB sont masqués sauf case cochée ;
+les pièces ne sont visibles que sur option. Le lien n'est affiché <b>qu'une fois</b> : copiez-le et envoyez-le. Le destinataire
+l'ouvre dans son navigateur, sur un PC du même réseau, en lecture seule.</p>
+<img src="CAPTURE:22_lien_de_partage"/>
+<div class="warn"><p><b>Pare-feu Windows :</b> à la première activation, Windows peut afficher « Le Pare-feu Windows a bloqué
+certaines fonctionnalités de cette application ». Cochez seulement <b>« Réseaux privés »</b>, puis <b>« Autoriser l'accès »</b>.
+Si vous avez refusé : Panneau de configuration › Pare-feu Windows › « Autoriser une application… ».</p></div>
+<img src="CAPTURE:23_partage_vu_par_un_collegue"/>
+<p>« Journal » montre chaque consultation (date, adresse IP, rubrique) ; <b>« Révoquer »</b> coupe le lien immédiatement.
+Les liens ne fonctionnent que tant que l'application est ouverte et déverrouillée sur votre PC. Désactivez le partage quand
+vous n'en avez plus besoin.</p>
+<p><b>Instantané protégé.</b> Un fichier HTML unique, chiffré par un mot de passe (10 caractères au moins), à joindre à un
+courriel. Le destinataire l'ouvre d'un double-clic, saisit le mot de passe (communiquez-le par téléphone ou SMS, pas dans le
+même courriel) et voit le tableau de bord et la liste, même sans réseau, jusqu'à la date limite. Un fichier envoyé ne peut
+pas être révoqué.</p>
+<img src="CAPTURE:26_instantane_dechiffre"/>
+
+<h2 class="newpage">14. Paramètres</h2>
+<p><b>Général :</b> mot de passe, nouveau code de secours, nombre de lectures OCR en parallèle, port local, critères de
+priorité, emplacement des données.</p>
+<img src="CAPTURE:27_parametres_general"/>
+<p><b>Référentiels :</b> table des grades FR/AR, codes banques, mots-clés de classement des pièces, indices dans les noms de
+fichiers, seuil du score de fiabilité. Les règles de contrôle ne changent pas, seulement leurs listes. Chaque
+enregistrement crée une <b>nouvelle version</b> (avec commentaire) ; « Revenir à cette version » rétablit une version
+antérieure ou les valeurs d'origine. Un grade sans règle connue donne « Non justifié (contrôle manuel) ». Après un
+changement, « Recalculer les dossiers déjà traités » met les verdicts à jour en réutilisant les lectures (rapide).</p>
+<img src="CAPTURE:28_referentiel_grades"/>
+<p>Pour les mots-clés, « Tester le classement » montre comment une page serait classée.</p>
+<img src="CAPTURE:29_referentiel_mots_cles"/>
+<p><b>Apparence :</b> thème clair (conseillé) ou sombre, couleur principale, nom affiché, logo (PNG ou JPEG).</p>
+<img src="CAPTURE:30_apparence_theme_sombre"/>
+
+<h2 class="newpage">15. Sauvegardes et restauration</h2>
+<ul><li>Sauvegardes <b>automatiques</b> toutes les 30 minutes si des données ont changé (on garde les 48 dernières, une par jour
+pendant 30 jours, une par semaine pendant 6 mois). Choisissez de préférence un dossier sur un disque externe ou réseau.</li>
+<li><b>« Exporter une sauvegarde complète »</b> : un fichier .cdsave chiffré, à ranger hors du PC (cochez « Inclure les
+pièces » pour pouvoir tout restaurer sur un autre PC).</li>
+<li><b>Restaurer</b> : l'état actuel est d'abord sauvegardé ; reconnectez-vous ensuite avec le mot de passe valable à la date
+de la sauvegarde (ou le code de secours).</li></ul>
+<img src="CAPTURE:17_sauvegardes"/>
+
+<h2 class="newpage">16. Journal d'audit</h2>
+<p>Toutes les actions sont enregistrées : connexions, imports, traitements, corrections, validations, exports, partages,
+consultations des partages, modifications de paramètres, sauvegardes et restaurations. Filtrez par action, texte ou dates
+et exportez en Excel. Les numéros de CIN et de RIB y sont masqués.</p>
+<img src="CAPTURE:18_journal_audit"/>
+
+<h2 class="newpage">17. Reprendre le travail fait avec l'ancienne version (v1.8)</h2>
+<p>Onglet <b>Imports</b> › « Reprise de votre fichier de l'ancienne version (v1.8) » : choisissez l'Excel produit par l'ancienne
+version. Les valeurs différentes sont proposées comme corrections à confirmer et la colonne NOTE / VALIDATION devient une
+validation. Décochez ce que vous ne voulez pas, puis « Appliquer la sélection ». Les lectures déjà faites par l'ancienne
+version sont aussi reprises (onglet Traitement OCR) pour ne pas relire les pièces.</p>
+<img src="CAPTURE:12b_reprise_v18"/>
+
+<h2 class="newpage">18. Que faire en cas de problème</h2>
+<table class="faq">
+<tr><th>Situation</th><th>Que faire</th></tr>
+<tr><td>J'ai oublié mon mot de passe</td><td>Écran de connexion › « Mot de passe oublié ? » › saisissez le code de secours et
+choisissez un nouveau mot de passe (un nouveau code de secours est créé : notez-le).</td></tr>
+<tr><td>La page ne s'ouvre pas après le double-clic</td><td>Attendez 15 secondes puis double-cliquez à nouveau. Vérifiez que le
+ZIP a bien été <b>extrait</b>. Si besoin, Gestionnaire des tâches › terminez « ControleDossiers.exe » et « python.exe »
+(dossier runtime), puis relancez.</td></tr>
+<tr><td>Je vois encore l'ancienne version</td><td>Fermez l'onglet du navigateur et relancez le ControleDossiers.exe de la nouvelle
+version ; la version s'affiche en bas à gauche.</td></tr>
+<tr><td>« Fermez le fichier Excel puis réessayez »</td><td>Le fichier est ouvert dans Excel : fermez-le, puis recommencez.</td></tr>
+<tr><td>Le traitement OCR est lent</td><td>Comptez quelques secondes par page. Paramètres › Général › « Lectures en parallèle » :
+augmentez jusqu'à la valeur conseillée. Les relances réutilisent les lectures déjà faites.</td></tr>
+<tr><td>Les collègues n'arrivent pas à ouvrir un lien de partage</td><td>Vérifiez que « Partage actif » est activé, que votre PC
+est allumé avec l'application ouverte, que vous êtes sur le même réseau, et que le pare-feu autorise l'application sur les
+« Réseaux privés » (§ 13).</td></tr>
+<tr><td>Un autre logiciel utilise le port 8741</td><td>L'application prend automatiquement le port libre suivant ; vous pouvez
+aussi choisir un port dans Paramètres › Général.</td></tr>
+<tr><td>Un message indique « Erreur inattendue (référence : …) »</td><td>Notez la référence et transmettez-la avec le fichier
+<i>%LOCALAPPDATA%\ControleDossiers\journaux\app.log</i> (il ne contient ni CIN ni RIB en clair).</td></tr>
+<tr><td>Je change de PC</td><td>Sur l'ancien PC : sauvegarde complète <b>avec les pièces</b>. Sur le nouveau : installez
+l'application, créez un compte provisoire puis Paramètres › Sauvegardes › Restaurer.</td></tr>
+</table>
+<p class="center muted">Données de ce guide : fictives. Application 100 % locale — aucune donnée ne quitte votre PC.</p>

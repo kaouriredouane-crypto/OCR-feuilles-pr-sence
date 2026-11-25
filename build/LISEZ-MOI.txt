@@ -19,4 +19,4 @@ Partage avec des collègues (onglet Partages) : à la première activation de «
 l'accès ». Tant que le partage est désactivé, rien n'est accessible depuis le réseau.
 
 Vos données (chiffrées) sont dans %LOCALAPPDATA%\ControleDossiers — jamais dans ce dossier.
-Aucune donnée ne quitte votre PC. Le guide d'utilisation complet sera livré en phase 4.
+Aucune donnée ne quitte votre PC. Guide complet : Guide_utilisation.pdf (dans ce dossier, ou lien en bas de l'application).

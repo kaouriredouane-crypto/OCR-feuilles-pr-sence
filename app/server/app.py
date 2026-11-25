@@ -144,6 +144,17 @@ def create_app():
     async def index():
         return HTMLResponse(index_html)
 
+    @app.get("/guide")
+    async def guide():
+        """Guide d'utilisation (PDF livré à côté de ControleDossiers.exe ; dans le dépôt : docs/)."""
+        from fastapi.responses import FileResponse
+        for p in (os.path.join(paths.ROOT_DIR, "Guide_utilisation.pdf"),
+                  os.path.join(paths.ROOT_DIR, "docs", "Guide_utilisation.pdf")):
+            if os.path.isfile(p):
+                return FileResponse(p, media_type="application/pdf", headers={"Content-Disposition": "inline"})
+        return HTMLResponse("<p>Le guide d'utilisation (Guide_utilisation.pdf) est introuvable à côté du programme.</p>",
+                            404)
+
     app.mount(prefix.rstrip("/"), StaticFiles(directory=paths.WEB_DIR), name="web-v")
     app.mount("/", StaticFiles(directory=paths.WEB_DIR), name="web")
     return app
