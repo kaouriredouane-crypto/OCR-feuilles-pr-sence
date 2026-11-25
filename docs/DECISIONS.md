@@ -460,3 +460,45 @@ qu'après validation de l'utilisateur.
 - L'interface et la page expliquent honnêtement : un fichier copié ne peut pas être révoqué, la date limite dépend de
   l'horloge de l'ordinateur qui l'ouvre.
 
+## Version 3.0.0 — phase 4 (paramètres et finitions)
+
+### D-075 — Référentiels modifiables sans toucher aux règles du moteur (CLAUDE.md règle 1)
+- Table des grades, codes banques, mots-clés, indices de nom de fichier, seuil du score : la version courante enregistrée
+  (table `referential_version`, déjà prévue au schéma) **remplace les listes** du moteur dans le processus principal
+  (`config.KEYWORDS`, `FILENAME_HINTS`, `BANK_CODES`, `SCORE_THRESHOLD`, table des grades passée à `analyse_teacher`).
+  Le code des règles est inchangé ; les 66 tests métier tournent sur les valeurs d'origine (remises entre les tests).
+- Chaque enregistrement = nouvelle version (commentaire, date, journal d'audit) ; « revenir » crée une version de plus
+  (rien n'est effacé). Valeurs d'origine = fichiers livrés (config.py, Table_grades_FR_AR.xlsx), jamais modifiés.
+- Les verdicts déjà calculés ne changent pas d'eux-mêmes : bouton « Recalculer les dossiers déjà traités » (nouvelle
+  portée de traitement `recalcul`, lectures en cache : rapide).
+- Mot-clé saisi en clair → motif normalisé (sans accents, minuscules, caractères spéciaux neutralisés) ; les motifs
+  existants restent visibles et modifiables (poids) ou supprimables.
+
+### D-076 — Paramètres en quatre rubriques : Général, Référentiels, Apparence, Sauvegardes
+- Port local enregistré dans `preferences.json` (non chiffré, sans donnée personnelle) car il est lu **avant** la
+  connexion ; pris au lancement suivant. Nouveau code de secours sur confirmation du mot de passe.
+
+### D-077 — Thème sombre facultatif (suite de l'analyse du 25/11/2026)
+- Thème clair par défaut (cahier des charges § 11) ; thème sombre en option : presque-noir chaud et crème ; les cellules
+  de statut gardent **exactement** les couleurs de l'Excel, avec un texte foncé (contraste AA). Couleur principale
+  refusée si le contraste du texte blanc est inférieur à 4,5:1. Logo PNG/JPEG uniquement (pas de SVG).
+
+### D-078 — Test de charge
+- Générateur fictif `tests/load/` : 4 000 enseignants, 60 000 pages, résultats, corrections, validations.
+  Mesures (Linux) : import SI 4 000 lignes 1 s, grille 0,2 s, tableau de bord 0,2 s, exports Excel 3 s / PDF 2 s,
+  « Format modèle OCR » 8 s, instantané 0,6 s ; navigateur : grille de 4 000 lignes affichée en 1,5 s. Aucune
+  optimisation n'a été nécessaire. Test permanent `test_charge.py` (seuils : tableau de bord et grille < 2 s).
+  Non mesuré : la durée de l'OCR de 60 000 pages réelles (dépend du PC ; voir l'estimation affichée pendant le traitement).
+
+### D-079 — Durcissement
+- Fichiers tableaux ≤ 60 Mo et ≤ 600 Mo décompressés ; pièce d'un ZIP ≤ 500 Mo ; compression > 200:1 refusée ; corps de
+  requête ≤ 64 Mo (hors envoi des pièces et restauration). Audit des 30 dépendances du runtime : aucune vulnérabilité
+  connue. Détails : `docs/SECURITE.md`.
+- Preuve d'absence d'appel réseau : test « parcours API » avec connexions et DNS interdits, et parcours complet sous Wine
+  dans un espace réseau vide (`unshare -n`).
+
+### D-080 — Guide d'utilisation
+- Rédigé en HTML (`build/guide/guide.html`), illustré des captures fictives du parcours de bout en bout et mis en page en
+  PDF avec PyMuPDF (`build/guide/build_guide.py`) : il se régénère à chaque version. Livré à côté de
+  ControleDossiers.exe et ouvrable depuis l'application (lien en bas de l'écran, route `/guide`).
+

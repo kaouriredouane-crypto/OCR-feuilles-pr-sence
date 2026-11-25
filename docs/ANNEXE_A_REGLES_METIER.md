@@ -220,6 +220,15 @@ exacte des enseignants comptés (même définition côté grille).
 - **Évolution import après import** : un point à chaque import SI validé et à chaque fin de lecture OCR (vacataires
   présents dans le SI, sans filtre) : enseignants, nouveaux, sortis, % de dossiers complets.
 
+## A18. Référentiels modifiables (application v3.0, phase 4) [tests/app/test_referentials.py]
+- L'utilisateur peut modifier, dans Paramètres › Référentiels, les **listes** utilisées par les règles : table des
+  grades FR/AR, codes banques, mots-clés de classement (motif, poids 1 à 10), indices de nom de fichier, seuil du score
+  (1 à 100 %). Les **règles** (A1 à A17) ne changent pas.
+- Une ligne de la table des grades sans règle reconnue donne « Non justifié (règle inconnue : contrôle manuel) » ; le
+  grade proposé reste toujours écrit au libellé exact de la table **en vigueur**.
+- Chaque modification est versionnée, journalisée et réversible ; les verdicts existants ne changent qu'après
+  « Recalculer les dossiers déjà traités ».
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,

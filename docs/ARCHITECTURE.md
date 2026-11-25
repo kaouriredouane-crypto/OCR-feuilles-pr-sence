@@ -434,3 +434,20 @@ fichier Excel produit **identique cellule par cellule** à celui produit sous Li
 
 Qualité : `ruff` sur le nouveau code (le moteur garde son style actuel : 54 remarques `ruff`, non corrigées car le
 moteur n'est pas modifié sans accord), typage progressif.
+
+---
+
+## Annexe — état réel à la version 3.0.0 (livraison finale)
+Écarts et ajouts par rapport à l'architecture validée en phase 0 (détails dans `docs/DECISIONS.md`) :
+
+| Ajout | Fichiers | Décision |
+|---|---|---|
+| Tableau de bord, indicateurs partagés avec la grille (`?kpi=`), instantanés d'évolution (table `dashboard_snapshot`, M5) | `services/dashboard.py`, `api/dashboard.py`, `web/js/views/dashboard.js` | D-068, D-069 |
+| PDF (tableau de bord, listes, guide) avec `fitz.Story` | `services/pdf.py`, `build/guide/` | D-071, D-080 |
+| Exports personnalisables et modèles (`export_template`) | `services/export_custom.py`, `web/js/views/exports.js` | D-072 |
+| Serveur de partage (2ᵉ Uvicorn, lecture seule) et instantané chiffré | `share_app.py`, `services/shares.py`, `web/share/` | D-073, D-074 |
+| Référentiels versionnés appliqués au moteur | `services/referentials.py`, `api/referentials.py` | D-075 |
+| Préférences lisibles avant connexion (port local) | `prefs.py` | D-076 |
+| Thème sombre facultatif, couleur, logo | `web/css/app.css`, `core.js:applyAppearance` | D-077 |
+| Garde-fous des fichiers reçus | `fileio.py` | D-079 |
+| Charge 4 000 / 60 000 fictifs | `tests/load/`, `tests/app/test_charge.py` | D-078 |
