@@ -22,7 +22,8 @@ class Decision(BaseModel):
 @router.post("/si-imports")
 async def upload(file: UploadFile = File(...), sheet: str | None = Form(None)):
     st = get_state()
-    data = await file.read()
+    from ..fileio import check_table_upload
+    data = check_table_upload(await file.read(), "fichier de l'extrait SI")
     iid = S.create_draft(st.db, file.filename or "extrait.xlsx", data, sheet)
     return S.draft_info(st.db, iid)
 

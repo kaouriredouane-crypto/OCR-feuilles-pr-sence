@@ -16,6 +16,7 @@ COOKIE = "cd_session"
 PUBLIC = {"/api/health", "/api/session", "/api/auth/setup", "/api/auth/login", "/api/auth/recover",
           "/api/system/stop"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+MAX_BODY = 64 * 1024 * 1024
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
 
 SECURITY_HEADERS = {
@@ -68,6 +69,13 @@ def create_app():
         if origin and origin != "null" and not _host_ok(origin):
             return err(403, "Origine non autorisée.")
         path = request.url.path
+        # corps de requête borné (hors envoi des pièces et restauration, écrits sur disque au fil de l'eau)
+        try:
+            size = int(request.headers.get("content-length") or 0)
+        except ValueError:
+            return err(400, "Requête invalide.")
+        if size > MAX_BODY and not path.startswith(("/api/bundles/", "/api/backups/restore-full")):
+            return err(413, "Fichier ou requête trop volumineux.")
         if path.startswith("/api/") and path not in PUBLIC:
             st = get_state()
             sess = st.session(request.cookies.get(COOKIE), touch=not path.startswith("/api/events"))

@@ -87,8 +87,10 @@ class MigrationApply(BaseModel):
 
 @router.post("/migration")
 async def migration_prepare(file: UploadFile = File(...)):
+    from ..fileio import check_table_upload
     from ..services import migration
-    return migration.prepare(get_state().db, file.filename or "fichier.xlsx", await file.read())
+    data = check_table_upload(await file.read(), "fichier Excel")
+    return migration.prepare(get_state().db, file.filename or "fichier.xlsx", data)
 
 
 @router.get("/migration")

@@ -85,6 +85,9 @@ def _run_import(state, bid, path, delete_after):
 
 def import_into(state, bid, path):
     db = state.db
+    if path.lower().endswith(".zip"):
+        from ..fileio import check_zip_file  # pièces surdimensionnées / archive piégée : refus
+        check_zip_file(path)
     src = engine.Source(path)
     files = src.files
     sha_file = hashlib.sha256()

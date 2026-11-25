@@ -66,7 +66,8 @@ def put_settings(body: PeriodSettings):
 @router.post("/activity-imports")
 async def act_upload(file: UploadFile = File(...)):
     st = get_state()
-    iid = A.create_draft(st.db, file.filename or "liste.xlsx", await file.read())
+    from ..fileio import check_table_upload
+    iid = A.create_draft(st.db, file.filename or "liste.xlsx", check_table_upload(await file.read(), "fichier de la liste"))
     return A.draft_info(st.db, iid)
 
 
