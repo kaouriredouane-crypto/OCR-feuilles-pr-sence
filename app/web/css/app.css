@@ -200,3 +200,46 @@ tr.clic { cursor: pointer; } tr.clic:hover td, tr.clic:focus td { background: va
 label.check { display: block; margin-top: .4rem; }
 @media (max-width: 900px) { .exp-grid { grid-template-columns: 1fr; } }
 .exp-chosen .num { min-width: 1.8em; text-align: right; }
+
+/* ---- thème sombre facultatif (Paramètres › Apparence, D-077) : presque-noir chaud et crème, statuts Excel inchangés
+   (cellules colorées en texte foncé : mêmes couleurs que l'Excel, contraste AA conservé) */
+:root[data-theme="sombre"] {
+  --bg: #0e100f; --surface: #191919; --border: #42433d; --text: #fffce1; --muted: #b5b3a0;
+  --primary-light: #22303c; --shadow: none; color-scheme: dark;
+}
+[data-theme="sombre"] body { background: var(--bg); color: var(--text); }
+[data-theme="sombre"] a { color: #9cc7f0; }
+[data-theme="sombre"] input, [data-theme="sombre"] select, [data-theme="sombre"] textarea {
+  background: #0e100f; color: var(--text); border-color: #5a5b53; }
+[data-theme="sombre"] button:hover { background: #26282a; }
+[data-theme="sombre"] button.primary:hover { background: var(--primary-dark); }
+[data-theme="sombre"] button.danger { border-color: #ff8a80; color: #ff8a80; }
+[data-theme="sombre"] table.simple th { background: #23251f; }
+[data-theme="sombre"] .notice { background: #1b2632; }
+[data-theme="sombre"] .notice.warn { background: #33280f; border-color: #e0a030; }
+[data-theme="sombre"] .notice.error { background: #3a1614; border-color: #ff8a80; }
+[data-theme="sombre"] .code-box { background: #0e100f; }
+[data-theme="sombre"] .progress { background: #2c2e29; }
+[data-theme="sombre"] .st-ok, [data-theme="sombre"] .st-ko, [data-theme="sombre"] .st-av, [data-theme="sombre"] .st-corrige,
+[data-theme="sombre"] .row-jaune, [data-theme="sombre"] .row-bleu, [data-theme="sombre"] .row-jaune .tabulator-cell,
+[data-theme="sombre"] .row-bleu .tabulator-cell, [data-theme="sombre"] .badge { color: #1d2733; }
+[data-theme="sombre"] .st-absent { color: #ff8a80; }
+[data-theme="sombre"] #grid, [data-theme="sombre"] .tabulator, [data-theme="sombre"] .tabulator .tabulator-tableholder,
+[data-theme="sombre"] .tabulator .tabulator-row, [data-theme="sombre"] .tabulator .tabulator-header,
+[data-theme="sombre"] .tabulator .tabulator-header .tabulator-col { background-color: var(--surface); color: var(--text);
+  border-color: var(--border); }
+[data-theme="sombre"] .tabulator .tabulator-row.tabulator-row-even { background-color: #1f201d; }
+[data-theme="sombre"] .tabulator .tabulator-row.tabulator-selected { background-color: #2b4766; }
+[data-theme="sombre"] .tabulator .tabulator-row .tabulator-cell { border-color: #2c2e29; }
+[data-theme="sombre"] .tabulator .tabulator-footer { background: #23251f; color: var(--text); }
+[data-theme="sombre"] .viewer, [data-theme="sombre"] .viewer .page { background: #0e100f; }
+/* ---- logo et sous-onglets des Paramètres */
+.topbar .logo { height: 30px; max-width: 160px; object-fit: contain; background: #fff; border-radius: 4px; padding: 2px; }
+.subtabs { display: flex; gap: .3rem; border-bottom: 1px solid var(--border); margin: 0 0 1rem; flex-wrap: wrap; }
+.subtabs button { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: transparent; }
+.subtabs button.active { background: var(--surface); border-color: var(--border); font-weight: 600; }
+.ref-table input { width: 100%; }
+.ref-table td.rule { font-size: .85em; color: var(--muted); }
+.ref-table td.rule.none { color: #b26a00; font-weight: 600; }
+.ref-tools { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
+.swatch { display: inline-block; width: 1.2em; height: 1.2em; border-radius: 3px; vertical-align: middle; border: 1px solid var(--border); }

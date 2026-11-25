@@ -223,6 +223,14 @@ class Keystore:
         self._save()
         return dek
 
+    def new_recovery(self, login, password):
+        """Nouveau code de secours (l'ancien cesse de fonctionner) ; le mot de passe confirme l'opération."""
+        dek = self.unlock(login, password)
+        code = new_recovery_code()
+        self._set_recovery(self._account(login), code, dek)
+        self._save()
+        return code
+
 
 def check_password_policy(pw):
     if not pw or len(pw) < MIN_PASSWORD:

@@ -1,5 +1,5 @@
 // Démarrage : création du compte / connexion, puis interface à onglets.
-import { S, api, h, clear, toast, showError, modal, getFilters, setFilters, confirmBox, fill } from "./core.js";
+import { S, api, h, clear, toast, showError, modal, getFilters, setFilters, confirmBox, fill, applyAppearance } from "./core.js";
 import * as imports from "./views/imports.js";
 import * as ocr from "./views/ocr.js";
 import * as teachers from "./views/teachers.js";
@@ -136,14 +136,15 @@ function renderShell() {
     h("a", { href: "#/" + t.id, "data-tab": t.id }, h("span.ico", { "aria-hidden": "true" }, t.ico), t.label,
       t.view.phase ? h("span.soon", `phase ${t.view.phase}`) : null)));
   const layout = h("div.layout",
-    h("header.topbar", h("span.brand", "Contrôle des dossiers vacataires"), h("span.spacer"),
+    h("header.topbar", h("img.logo.hidden#brand-logo", { alt: "Logo" }), h("span.brand", "Contrôle des dossiers vacataires", h("span#brand-title")), h("span.spacer"),
       h("button", { onclick: logout, title: "Fermer la session" }, "Se déconnecter"),
       h("button", { onclick: quitApp, title: "Arrêter l'application (les traitements en cours reprendront au prochain lancement)" },
         "Quitter l'application")),
     nav, h("div", filtersBar, main),
     h("footer.footer", h("span", `Version ${S.session.version}`), h("span", "100 % local – aucune donnée ne quitte ce PC"),
-      h("span", "Guide d'utilisation : livré en phase 4")));
+      h("a", { href: "/guide", target: "_blank", rel: "noopener" }, "Guide d'utilisation (PDF)")));
   fill(app, layout);
+  api("/appearance").then(applyAppearance).catch(() => { /* apparence par défaut */ });
   window.onhashchange = route;
   renderFilters();
   route();

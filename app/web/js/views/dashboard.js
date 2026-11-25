@@ -96,7 +96,7 @@ export async function render(main) {
   }
 }
 
-async function editCriteria(criteres) {
+export async function editCriteria(criteres) {
   const boxes = criteres.map((c) => h("label", h("input", { type: "checkbox", value: c.key, checked: c.on }), " ", c.label));
   const ok = await modal("Critères de priorité", h("div", h("p.small.muted", "Un dossier apparaît dans les priorités s'il remplit au moins un critère coché."),
     h("div.colchooser", boxes)), [{ label: "Annuler" }, { label: "Enregistrer", primary: true, value: true }]);

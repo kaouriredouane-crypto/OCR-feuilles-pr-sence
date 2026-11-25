@@ -152,3 +152,24 @@ export function putFile(path, blob, onProgress) {
     x.send(blob);
   });
 }
+
+// ---- apparence (Paramètres) : couleur principale, thème, logo, nom affiché
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f));
+  return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+export function applyAppearance(a) {
+  if (!a) return;
+  const root = document.documentElement;
+  const p = /^#[0-9a-f]{6}$/i.test(a.primary || "") ? a.primary : "#1f4e79";
+  root.style.setProperty("--primary", p);
+  root.style.setProperty("--primary-dark", shade(p, -0.25));
+  if (a.theme === "sombre") { root.dataset.theme = "sombre"; root.style.removeProperty("--primary-light"); }
+  else { delete root.dataset.theme; root.style.setProperty("--primary-light", shade(p, 0.9)); }
+  const logo = document.getElementById("brand-logo");
+  if (logo) { if (a.logo) { logo.src = a.logo; logo.classList.remove("hidden"); } else { logo.removeAttribute("src"); logo.classList.add("hidden"); } }
+  const t = document.getElementById("brand-title");
+  if (t) t.textContent = a.title ? ` · ${a.title}` : "";
+}
+

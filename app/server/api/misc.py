@@ -132,3 +132,98 @@ def save(body: SettingsIn):
         db.set_setting("ocr_workers", body.ocr_workers)
         log_audit(db, "paramètre modifié", "settings", "ocr_workers", {"valeur": body.ocr_workers})
     return settings()
+
+
+# ----------------------------------------------------------------------- apparence et port (phase 4)
+APPEARANCE_DEFAULT = {"primary": "#1f4e79", "theme": "clair", "logo": None, "title": ""}
+
+
+def _contrast_white(hexcolor):
+    """Contraste du blanc sur cette couleur (texte des boutons principaux) : AA exige 4,5."""
+    h = hexcolor.lstrip("#")
+    rgb = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    return 1.05 / (lum + 0.05)
+
+
+@router.get("/appearance")
+def appearance():
+    db = get_state().db
+    return {**APPEARANCE_DEFAULT, **(db.get_setting("appearance") or {})}
+
+
+class AppearanceIn(BaseModel):
+    primary: str | None = None
+    theme: str | None = None
+    title: str | None = None
+    logo: str | None = None          # data:image/png;base64,… ; "" = retirer
+
+
+@router.put("/appearance")
+def set_appearance(body: AppearanceIn):
+    import base64
+    import re
+    db = get_state().db
+    cur = {**APPEARANCE_DEFAULT, **(db.get_setting("appearance") or {})}
+    if body.primary is not None:
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", body.primary):
+            raise ValueError("Couleur invalide.")
+        if _contrast_white(body.primary) < 4.5:
+            raise ValueError("Couleur trop claire : le texte blanc des boutons ne serait pas lisible (contraste AA). "
+                             "Choisissez une teinte plus foncée.")
+        cur["primary"] = body.primary.lower()
+    if body.theme is not None:
+        if body.theme not in ("clair", "sombre"):
+            raise ValueError("Thème inconnu.")
+        cur["theme"] = body.theme
+    if body.title is not None:
+        cur["title"] = re.sub(r"\s+", " ", body.title).strip()[:80]
+    if body.logo is not None:
+        if body.logo == "":
+            cur["logo"] = None
+        else:
+            m = re.fullmatch(r"data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)", body.logo)
+            if not m:
+                raise ValueError("Logo : image PNG ou JPEG uniquement.")
+            raw = base64.b64decode(m.group(2))
+            if len(raw) > 300_000:
+                raise ValueError("Logo trop lourd (300 Ko au plus).")
+            import fitz  # vérifie que c'est bien une image lisible
+            try:
+                pix = fitz.Pixmap(raw)
+            except Exception:
+                raise ValueError("Logo : fichier image illisible.") from None
+            if pix.width > 2000 or pix.height > 2000:
+                raise ValueError("Logo trop grand (2000 × 2000 pixels au plus).")
+            cur["logo"] = body.logo
+    db.set_setting("appearance", cur)
+    log_audit(db, "paramètre modifié", "settings", "apparence",
+              {"couleur": cur["primary"], "thème": cur["theme"], "logo": "oui" if cur["logo"] else "non"})
+    return cur
+
+
+class PortIn(BaseModel):
+    port: int
+
+
+@router.get("/local-port")
+def get_port():
+    from ..prefs import local_port
+    from ..runner import DEFAULT_PORT
+    st = get_state()
+    return {"configured": local_port() or DEFAULT_PORT, "current": st.port, "default": DEFAULT_PORT}
+
+
+@router.put("/local-port")
+def set_port(body: PortIn):
+    from ..prefs import save as save_prefs
+    if not 1024 <= body.port <= 65535:
+        raise ValueError("Port invalide (1024 à 65535).")
+    db = get_state().db
+    if body.port == int(db.get_setting("share_port") or 8742):
+        raise ValueError("Ce port est déjà celui du partage réseau : choisissez-en un autre.")
+    save_prefs(port=body.port)
+    log_audit(db, "paramètre modifié", "settings", "port local", {"port": body.port})
+    return get_port()
+

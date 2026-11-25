@@ -124,6 +124,18 @@ def logout(request: Request, response: Response):
     return {"ok": True}
 
 
+class RecoveryIn(BaseModel):
+    password: str
+
+
+@router.post("/auth/recovery-code")
+def recovery_code(body: RecoveryIn, request: Request):
+    st = get_state()
+    code = st.keystore.new_recovery("admin", body.password)
+    audit(st.db, "nouveau code de secours créé", ip=_ip(request))
+    return {"recovery_code": code}
+
+
 @router.post("/auth/password")
 def change_password(body: ChangePw, request: Request):
     st = get_state()

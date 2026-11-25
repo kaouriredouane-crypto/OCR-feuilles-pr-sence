@@ -40,6 +40,8 @@ class AppState:
                 with self.db.tx() as c:
                     c.execute("INSERT INTO user_account(login, display_name, created_at) VALUES ('admin',"
                               "'Administrateur', ?)", (now_iso(),))
+            from .services import referentials  # référentiels modifiés dans Paramètres → moteur
+            referentials.apply(self.db)
             for cb in self.on_unlock:
                 cb(self)
 
@@ -106,6 +108,8 @@ def get_state():
 def reset_state():
     """Pour les tests."""
     global STATE
+    from .services import referentials
+    referentials.reset_engine()
     if STATE and STATE.share:
         STATE.share.stop()
     if STATE and STATE.db:

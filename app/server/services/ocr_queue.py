@@ -99,6 +99,9 @@ def create_job(state, scope="proposition", teacher_ids=None):
         from . import periods as P
         act = activity.active_ids(db, P.current_year(db), current=True)
         ids = [t["id"] for t in eligible_teachers(db) if t["id"] in act]
+    elif scope == "recalcul":                # après un changement de référentiel : dossiers déjà traités (cache = rapide)
+        done = {r["teacher_id"] for r in db.q("SELECT teacher_id FROM result WHERE is_current=1")}
+        ids = [t["id"] for t in eligible_teachers(db) if t["id"] in done]
     elif scope == "sélection":
         elig = {t["id"] for t in eligible_teachers(db)}
         ids = [i for i in (teacher_ids or []) if i in elig]
@@ -129,11 +132,10 @@ def create_job(state, scope="proposition", teacher_ids=None):
 class OcrRunner:
     """Fil unique qui alimente le pool de processus de lecture."""
 
-    def __init__(self, state, tessdata, workers=None, gtable=None):
+    def __init__(self, state, tessdata, workers=None):
         self.state = state
         self.tessdata = tessdata
         self.workers = workers or default_workers()
-        self.gtable = gtable
         self._evt = threading.Event()
         self._stop = False
         self._thread = None
@@ -181,10 +183,8 @@ class OcrRunner:
         return self._pool
 
     def _grade_table(self):
-        if self.gtable is None:
-            from ocr_dossiers import grades
-            self.gtable = grades.GradeTable.load(os.path.join(paths.referentiels_dir(), "Table_grades_FR_AR.xlsx"))
-        return self.gtable
+        from . import referentials  # table courante (Paramètres), versionnée
+        return referentials.grade_table(self.state.db)
 
     # -- commandes
     def pause(self, jid):

@@ -76,7 +76,8 @@ def serve(port=None, open_browser=False):
     st = get_state()
     st.on_unlock.append(_start_ocr)
     st.on_unlock.append(_start_share)
-    st.port = free_port(port or int(os.environ.get("CD_PORT", DEFAULT_PORT)))
+    from .prefs import local_port  # port choisi dans Paramètres (pris au lancement suivant)
+    st.port = free_port(port or int(os.environ.get("CD_PORT") or local_port() or DEFAULT_PORT))
     atomic_write(server_file(), json.dumps({"port": st.port, "pid": os.getpid(),
                                             "instance": st.instance_id}).encode())
     config = uvicorn.Config(create_app(), host="127.0.0.1", port=st.port, log_config=None, access_log=False,

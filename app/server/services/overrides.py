@@ -63,13 +63,9 @@ def _int(v, label, lo, hi):
 
 
 def _grade_labels():
-    import os
-
-    from ocr_dossiers import grades
-
-    from .. import paths
-    t = grades.GradeTable.load(os.path.join(paths.referentiels_dir(), "Table_grades_FR_AR.xlsx"))
-    return [r[0] for r in t.rows]
+    from ..state import get_state
+    from . import referentials  # libellés exacts de la table courante (Paramètres)
+    return [r[0] for r in referentials.grade_table(get_state().db).rows]
 
 
 def grade_choices():
