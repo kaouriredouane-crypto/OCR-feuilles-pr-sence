@@ -26,10 +26,10 @@
 ## Résultats des tests
 | Vérification | Résultat |
 |---|---|
-| Règles métier + application, Linux | RESULTATS_LINUX |
-| Parcours complet (navigateur), Linux | RESULTATS_E2E |
-| Paquet Windows sous Wine : mise à jour 3.2.0 → 3.3.0 avec données | RESULTATS_MAJ |
-| Parcours complet sous Wine dans un espace réseau vide | RESULTATS_WINE |
+| Règles métier + application, Linux | **236 / 236 verts** (dont 5 tests du reclassement et de l'ajout de pièce, tableau de bord « cabinet », PDF sans fonds fantômes) ; même suite sous Wine avec le Python Windows du paquet : **236 / 236 verts** |
+| Parcours complet (navigateur), Linux | ✅ 39 captures : rattachement d'un fichier non attribué par la liste de suggestions, reclassement d'une page en CV (CV → « Oui », page marquée ✎) puis retour au classement automatique, ajout d'une pièce sur le champ CV (lue, CV → « Oui »), tableau de bord (≥ 5 graphiques, indicateur cliqué → liste exacte, note PDF) |
+| Paquet Windows sous Wine : mise à jour 3.2.0 → 3.3.0 avec données | données conservées (7 enseignants, 1 validation, 24 opérations du journal) ; tableau de bord : 5 indicateurs phares, 5 messages clés, 3 départements ; reclassement d'une pièce en CV : CV « Non » → « Oui », annulation depuis le journal : « Non » ; note PDF générée |
+| Parcours complet sous Wine dans un espace réseau vide | ✅ réseau extérieur inaccessible pendant tout le parcours (39 captures) ; aucun fichier ajouté ni modifié dans le dossier de l'application |
 
 ## À valider par vous
 - **Définition de « Prêt pour paiement »** : contrat signé et légalisé **et** RIB certain (100 %) **et** autorisation de
