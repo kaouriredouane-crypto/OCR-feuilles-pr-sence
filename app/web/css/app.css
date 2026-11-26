@@ -453,3 +453,8 @@ a.btn { display: inline-flex; text-decoration: none; color: var(--text); }
 [data-theme="sombre"] .badge.op-kind { background: #2c2e29; color: var(--text); border-color: var(--border); }
 [data-theme="sombre"] .nav a, [data-theme="sombre"] .footer a { color: var(--text); }
 [data-theme="sombre"] .nav a.active { color: #cfe3f7; }
+/* reclassement d'une page (3.3) */
+.reclass-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-top: .45rem; }
+.reclass-bar select { min-height: 30px; font-size: 13px; max-width: 220px; }
+.page-btn.forced { border-style: dashed; border-color: var(--primary); }
+

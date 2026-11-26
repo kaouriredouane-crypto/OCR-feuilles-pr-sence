@@ -1,6 +1,6 @@
 // Onglet Périodes et autorisations : année en cours et semestres, listes d'activité, suivi par période,
 // contrôle des autorisations par année universitaire.
-import { api, h, fill, put, toast, showError, confirmBox, dateTimeFR, setFilters, getFilters, STATUS_ICON } from "../core.js";
+import { api, h, fill, put, toast, showError, confirmBox, dateTimeFR, setFilters, getFilters, STATUS_ICON, teacherPicker } from "../core.js";
 
 let S, ctx;
 const cards = {};
@@ -145,26 +145,17 @@ async function renderUnmatched() {
   const rows = await api("/activity/unmatched");
   fill(cards.unm, h("h2", `Personnes des listes non reconnues dans le SI (${rows.length})`));
   if (!rows.length) return put(cards.unm, h("p.muted", "Aucune."));
-  const dl = h("datalist#act-teachers");
-  put(cards.unm, dl, h("div.scroll", h("table.simple", h("thead", h("tr", ["Nom", "Prénom", "CIN", "Période", "Rattacher à", ""].map((t) => h("th", t)))),
+  put(cards.unm, h("div.scroll", h("table.simple", h("thead", h("tr", ["Nom", "Prénom", "CIN", "Période", "Rattacher à", ""].map((t) => h("th", t)))),
     h("tbody", rows.map((a) => {
-      const pick = h("input", { list: "act-teachers", placeholder: "Nom de l'enseignant…", oninput: suggest });
-      return h("tr", h("td", a.nom || ""), h("td", a.prenom || ""), h("td", a.cin || ""), h("td", `${a.annee} ${a.semestre || "(année)"}`), h("td", pick),
+      const pick = teacherPicker();
+      return h("tr", h("td", a.nom || ""), h("td", a.prenom || ""), h("td", a.cin || ""), h("td", `${a.annee} ${a.semestre || "(année)"}`), h("td", pick.el),
         h("td", h("button", { onclick: async () => {
-          const o = [...dl.querySelectorAll("option")].find((x) => x.value === pick.value);
-          if (!o) return toast("Choisissez un enseignant dans la liste proposée.", "error");
-          try { await api(`/activity/${a.id}/teacher`, { method: "PUT", body: { teacher_id: Number(o.dataset.id) } }); renderUnmatched(); renderSuivi(S.annee_courante); }
+          const tid = pick.id();
+          if (!tid) return toast("Choisissez un enseignant dans la liste proposée.", "error");
+          try { await api(`/activity/${a.id}/teacher`, { method: "PUT", body: { teacher_id: tid } }); renderUnmatched(); renderSuivi(S.annee_courante); }
           catch (e) { showError(e); }
         } }, "Rattacher")));
     })))));
-  let t;
-  function suggest(e) {
-    clearTimeout(t); const v = e.target.value; if (v.length < 2) return;
-    t = setTimeout(async () => {
-      const list = await api("/teachers/lookup?q=" + encodeURIComponent(v));
-      fill(dl, list.map((x) => h("option", { value: `${x.nom} ${x.prenom}${x.departement ? " – " + x.departement : ""}`, "data-id": x.id })));
-    }, 250);
-  }
 }
 
 // ------------------------------------------------------------------ suivi par période

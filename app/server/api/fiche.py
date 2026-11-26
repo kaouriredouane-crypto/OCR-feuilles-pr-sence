@@ -1,5 +1,5 @@
 """Fiche enseignant : corrections, validation, historique ; onglet À traiter (anomalies)."""
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from pydantic import BaseModel
 
 from ..db import loads
@@ -52,8 +52,13 @@ def fiche(db, tid):
     ovinfo = {o["field"]: {"comment": o["comment"], "at": o["created_at"], "verified": bool(o["verified"]),
                            "ocr": R.fmt(loads(o["ocr_value"]))} for o in ovs if not o["field"].startswith("_")}
     docs = []
-    for d in bundles.teacher_documents(db, tid):
+    from ..services import reclass as RC
+    tdocs = bundles.teacher_documents(db, tid)
+    forced = RC.overrides_for(db, [d["id"] for d in tdocs])
+    for d in tdocs:
         pages = db.q("SELECT page_no, typ, method, conf FROM page WHERE document_id=? ORDER BY page_no", (d["id"],))
+        for p in pages:
+            p["forced"] = forced.get((d["id"], p["page_no"])) or forced.get((d["id"], None))
         docs.append({"id": d["id"], "rel_path": d["rel_path"], "ext": d["ext"], "pages": pages})
     hist = authorizations.by_teacher(db, tid)
     cur = authorizations.current_year(db)
@@ -69,7 +74,7 @@ def fiche(db, tid):
         "overrides": ovinfo, "notes": loads(res["notes_json"], []) if res else [],
         "computed_at": res["computed_at"] if res else None, "score": vals.get("score"),
         "documents": docs, "possible": bundles.teacher_possible(db, tid),
-        "doc_labels": C.DOC_LABEL,
+        "doc_labels": C.DOC_LABEL, "doc_types": RC.doc_types(), "field_types": RC.FIELD_TYPES,
         "validation": ({"at": v["validated_at"], "comment": v["comment"],
                         "changes": [{"field": R.OCR_LABELS.get(k, k), "before": b, "now": n} for k, b, n in (changed or [])]}
                        if v else None),
@@ -180,3 +185,28 @@ def anomaly_state(aid: int, body: AnomalyIn):
         AN.set_state(db, aid, body.state, body.reason)
     audit(db, f"anomalie {body.state}", "anomaly", aid, {"motif": body.reason})
     return {"ok": True}
+
+
+@router.post("/teachers/{tid}/documents")
+async def add_document(tid: int, file: UploadFile = File(...), typ: str = Form("auto"), field: str = Form("")):
+    """Pièce ajoutée à la main sur un champ de la fiche (3.3, D-087) : rangée, rattachée, type imposé, puis lue."""
+    from ..services import ocr_queue as Q
+    from ..services import reclass as RC
+    st = get_state()
+    db = st.db
+    data = await file.read()
+    if len(data) > 60 * 1024 * 1024:
+        raise ValueError("Fichier trop volumineux (60 Mo au plus).")
+    lab = R.OCR_LABELS.get(field, field) if field else "fiche"
+    with OPS.operation(db, "ajout_piece", f"Pièce « {file.filename} » ajoutée sur « {lab} » – {OPS.tname(db, tid)}",
+                       {"teacher_id": tid, "field": field}):
+        did = RC.add_document(st, tid, file.filename or "piece", data, typ)
+    audit(db, "pièce ajoutée à la main", "teacher", tid, {"fichier": file.filename, "champ": lab})
+    queued, msg = False, ""
+    try:
+        Q.create_job(st, "sélection", [tid])
+        queued = True
+    except ValueError as e:                       # un traitement est déjà en cours
+        msg = str(e)
+    return {"document_id": did, "queued": queued, "message": msg}
+

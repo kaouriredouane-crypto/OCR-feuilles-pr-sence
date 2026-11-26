@@ -173,3 +173,31 @@ export function applyAppearance(a) {
   if (t) t.textContent = a.title ? ` · ${a.title}` : "";
 }
 
+
+// ---- choix d'un enseignant (saisie + suggestions) : liste propre à chaque champ, libellés retenus (corrige le rattachement
+// qui échouait quand le choix d'une suggestion relançait la recherche avec le libellé complet et vidait la liste)
+export function teacherPicker(attrs = {}) {
+  const listId = "tp-" + Math.random().toString(36).slice(2, 10);
+  const dl = h("datalist", { id: listId });
+  const known = new Map();                        // libellé affiché → identifiant
+  const input = h("input", { list: listId, autocomplete: "off", placeholder: "Nom de l'enseignant…", ...attrs });
+  const label = (t) => `${t.nom} ${t.prenom}${t.departement ? " – " + t.departement : ""}${t.status === "sorti" ? " (sorti)" : ""}`;
+  let timer;
+  input.addEventListener("input", () => {
+    const v = input.value;
+    if (known.has(v)) { input.dataset.id = known.get(v); return; }
+    delete input.dataset.id;
+    clearTimeout(timer);
+    const q = v.split(" – ")[0].trim();
+    if (q.length < 2) return;
+    timer = setTimeout(async () => {
+      try {
+        const list = await api("/teachers/lookup?q=" + encodeURIComponent(q));
+        list.forEach((t) => known.set(label(t), t.id));
+        fill(dl, list.map((t) => h("option", { value: label(t) })));
+        if (known.has(input.value)) input.dataset.id = known.get(input.value);
+      } catch { /* suggestions indisponibles */ }
+    }, 200);
+  });
+  return { el: h("span.tpicker", input, dl), input, id: () => Number(input.dataset.id || known.get(input.value) || 0) || null };
+}

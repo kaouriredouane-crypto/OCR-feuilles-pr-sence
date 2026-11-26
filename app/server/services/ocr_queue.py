@@ -124,7 +124,8 @@ def create_job(state, scope="proposition", teacher_ids=None):
         # un traitement a été lancé : le dernier import SI ne peut plus être annulé
         c.execute("UPDATE si_import SET processing_started=1 WHERE id=(SELECT max(id) FROM si_import "
                   "WHERE state='validé')")
-    state.ocr.wake()
+    if state.ocr:
+        state.ocr.wake()
     return jid
 
 
@@ -360,8 +361,10 @@ def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, tod
     t = db.one("SELECT * FROM teacher WHERE id=?", (teacher_id,))
     files_pages = [(d["rel_path"], pages_by_doc[d["id"]]) for d in docs]
     possible = bundles.teacher_possible(db, teacher_id)
-    vals, doubtful, notes, detail = engine.analyse_teacher(t["nom"] or "", t["prenom"] or "", files_pages, possible,
-                                                           today or dt.date.today(), t["grade_si"] or "", gtable)
+    from .reclass import forced_classification  # types de page imposés à la main (D-087)
+    with forced_classification(db, docs, pages_by_doc):
+        vals, doubtful, notes, detail = engine.analyse_teacher(t["nom"] or "", t["prenom"] or "", files_pages, possible,
+                                                               today or dt.date.today(), t["grade_si"] or "", gtable)
     ts = now_iso()
     typ_of = {(f, p): lab for f, p, lab, *_ in detail}
     label_to_typ = {v: k for k, v in C.DOC_LABEL.items()}

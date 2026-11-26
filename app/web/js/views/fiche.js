@@ -131,7 +131,8 @@ function valuesTable() {
       h("td.nowrap",
         h("button.icon", { title: "Voir la pièce source", onclick: () => showSource(k, v) }, "🔍"),
         F.editable.includes(k) ? h("button.icon", { title: "Corriger", onclick: () => edit(tr, k, v) }, "✎") : null,
-        corr ? h("button.icon", { title: "Annuler la correction (retour à la valeur OCR)", onclick: () => revert(k) }, "↺") : null));
+        corr ? h("button.icon", { title: "Annuler la correction (retour à la valeur OCR)", onclick: () => revert(k) }, "↺") : null,
+        (F.field_types || {})[k] ? h("button.icon", { title: "Ajouter la pièce manquante pour ce champ", onclick: () => addPiece(k, label) }, "📎") : null));
     tbody.append(tr);
   }
   return h("table.simple.valeurs", tbody);
@@ -204,6 +205,8 @@ function makeViewer(box) {
   const W = 1400;
   const docSel = h("select", { "aria-label": "Pièce" });
   const pagesBar = h("div.pages-bar");
+  const reclassBar = h("div.reclass-bar");
+  let pending = null;                       // choix en cours conservé si la barre est redessinée (chargement de la page)
   const img = h("img", { alt: "Page de la pièce" });
   const overlay = h("div.overlay");
   const stage = h("div.stage", img, overlay);
@@ -213,7 +216,7 @@ function makeViewer(box) {
   const setZoom = (z) => { zoom = Math.max(0.2, Math.min(3, z)); layout(); };
   put(box, h("div.card.viewer",
     h("div.row", h("b", "Pièces"), docSel, srcNav),
-    pagesBar,
+    pagesBar, reclassBar,
     h("div.row.toolbar", h("button", { onclick: () => setZoom(zoom / 1.25), title: "Zoom arrière" }, "−"),
       h("button", { onclick: () => setZoom(1), title: "Ajuster" }, "Ajuster"), h("button", { onclick: () => setZoom(zoom * 1.25), title: "Zoom avant" }, "+"),
       h("button", { onclick: () => { rot = (rot + 270) % 360; layout(); }, title: "Tourner à gauche" }, "⟲"),
@@ -281,8 +284,36 @@ function makeViewer(box) {
     open(n.document_id, n.page, field, value);
   }
   function renderPages(d, page) {
-    fill(pagesBar, d ? d.pages.map((p) => h("button.page-btn" + (p.page_no === page ? ".active" : ""), { onclick: () => open(d.id, p.page_no) },
-      `p.${p.page_no} ${labels[p.typ] || p.typ || ""}`)) : null);
+    fill(pagesBar, d ? d.pages.map((p) => h("button.page-btn" + (p.page_no === page ? ".active" : "") + (p.forced ? ".forced" : ""),
+      { onclick: () => open(d.id, p.page_no), title: p.forced ? "Type imposé à la main" : "Type reconnu automatiquement" },
+      `p.${p.page_no} ${labels[p.typ] || p.typ || ""}${p.forced ? " ✎" : ""}`)) : null);
+    renderReclass(d, page);
+  }
+  // reclasser la page affichée (ex. un CV reconnu comme diplôme) : le dossier est recalculé aussitôt (annulable)
+  function renderReclass(d, page) {
+    const p = d && d.pages.find((x) => x.page_no === page);
+    if (!d || !p) return fill(reclassBar);
+    const keep = pending && pending.did === d.id && pending.page === page ? pending : null;
+    const chosen = keep ? keep.typ : (p.forced || "auto");
+    const sel = h("select", { "aria-label": "Type de la page", id: "reclass-type",
+      onchange: () => { pending = { did: d.id, page, typ: sel.value, all: all.checked }; } },
+    h("option", { value: "auto", selected: chosen === "auto" }, "Classement automatique"),
+    (F.doc_types || []).map((t) => h("option", { value: t.typ, selected: chosen === t.typ }, t.label)));
+    const all = h("input", { type: "checkbox", id: "reclass-all", checked: keep ? keep.all : false,
+      onchange: () => { pending = { did: d.id, page, typ: sel.value, all: all.checked }; } });
+    fill(reclassBar, h("span.small.muted", `Page ${page} reconnue comme « ${labels[p.typ] || p.typ || "non lue"} »${p.forced ? " (imposé à la main)" : ""}. Type de la page :`),
+      sel, h("label.small", all, " toute la pièce"),
+      h("button.small", { id: "reclass-go", onclick: async () => {
+        try {
+          const r = await api(`/documents/${d.id}/pages/${page}/type`, { method: "PUT", body: { typ: sel.value, scope: all.checked ? "document" : "page", teacher_id: tid } });
+          pending = null;
+          toast(r.reanalysed ? "Pièce reclassée : dossier recalculé." : "Pièce reclassée ; le dossier sera recalculé après lecture.", "ok");
+          F = await api(`/teachers/${tid}/fiche`);
+          renderLeft(document.querySelector(".fiche-left"));
+          viewer.setDocs(F.documents, F.doc_labels);
+          viewer.open(d.id, page);
+        } catch (e) { showError(e); }
+      } }, "Appliquer"));
   }
   return {
     open,
@@ -306,5 +337,40 @@ function opsCard() {
     opsTable(box, { teacher_id: tid }, { onChange: reload, compact: true });
   } }, h("summary", h("b", "Opérations sur ce dossier (annuler / modifier)")), box);
   return det;
+}
+
+// ajouter une pièce directement sur un champ (fichier choisi sur le PC) : rattachée au dossier, type imposé, puis lue
+async function addPiece(field, label) {
+  const types = F.field_types[field] || [];
+  const file = h("input", { type: "file", accept: ".pdf,.jpg,.jpeg,.png,.tif,.tiff,.bmp,.webp,.docx", id: "add-piece-file" });
+  const sel = h("select", { id: "add-piece-type" }, types.map((t) => h("option", { value: t }, F.doc_labels[t] || t)),
+    h("option", { value: "auto" }, "Laisser l'application reconnaître le type"));
+  const ok = await modal(`Ajouter une pièce – ${label}`, h("div",
+    h("p", "La pièce est copiée (chiffrée) dans l'application, rattachée à ce dossier puis lue par l'OCR ; le dossier est ensuite recalculé."),
+    h("label.field", "Fichier (PDF, image ou Word)", file), h("label.field", "Type de pièce", sel),
+    h("p.small.muted", "L'ajout figure dans le journal des opérations et peut être annulé.")),
+  [{ label: "Annuler" }, { label: "Ajouter et lire", primary: true, value: true }]);
+  if (!ok) return;
+  if (!file.files[0]) return toast("Choisissez un fichier.", "error");
+  const fd = new FormData(); fd.append("file", file.files[0]); fd.append("typ", sel.value); fd.append("field", field);
+  try {
+    const r = await api(`/teachers/${tid}/documents`, { method: "POST", form: fd });
+    if (!r.queued) { toast(`Pièce ajoutée. ${r.message} Elle sera lue au prochain traitement.`, "ok"); return reloadFiche(); }
+    toast("Pièce ajoutée : lecture en cours…", "ok");
+    for (let i = 0; i < 180; i++) {                          // attend la fin de la lecture (3 minutes au plus)
+      await new Promise((res) => setTimeout(res, 1000));
+      const j = await api("/jobs/current");
+      const job = j && (j.job || j);
+      if (!job || !job.state || !["en cours", "en attente"].includes(job.state)) break;
+    }
+    toast("Pièce lue : dossier recalculé.", "ok");
+    reloadFiche();
+  } catch (e) { showError(e); }
+}
+
+async function reloadFiche() {
+  F = await api(`/teachers/${tid}/fiche`);
+  renderLeft(document.querySelector(".fiche-left"));
+  viewer.setDocs(F.documents, F.doc_labels);
 }
 

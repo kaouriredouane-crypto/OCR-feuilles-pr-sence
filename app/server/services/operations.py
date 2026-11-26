@@ -18,7 +18,7 @@ from ..db import dumps, loads, now_iso
 TRACKED = ["teacher", "si_record", "si_change", "si_import", "field_mapping", "duplicate_candidate", "si_exclusion",
            "override", "validation", "anomaly", "source_bundle", "document", "document_link", "result", "activity",
            "activity_import", "period", "authorization_doc", "export_template", "share", "referential_version",
-           "settings"]
+           "settings", "page_type_override"]
 FK_COLS = {"document_id": "document", "import_id": None, "period_id": "period", "result_id": "result",
            "bundle_id": "source_bundle", "teacher_a": "teacher", "teacher_b": "teacher"}
 CHILDREN = {"document": [("page", "document_id")]}      # lignes dérivées non suivies (métadonnées OCR, en cache)
@@ -32,7 +32,7 @@ KIND_LABELS = {
     "periodes": "Périodes", "traitement": "Traitement OCR", "referentiel": "Référentiel", "parametre": "Paramètre",
     "modele_export": "Modèle d'export", "partage": "Partage", "reprise_v18": "Reprise v1.8", "annulation": "Annulation",
     "modification": "Modification", "export": "Export", "instantane": "Instantané protégé", "compte": "Compte",
-    "sauvegarde": "Sauvegarde",
+    "sauvegarde": "Sauvegarde", "reclassement": "Reclassement de pièce", "ajout_piece": "Pièce ajoutée à la main",
 }
 
 
@@ -212,13 +212,14 @@ def undo(db, oid, confirmed_ids=None):
                         for j in loads(get(db, i)["details_json"], {}).get("ops", []):
                             c0.execute("UPDATE operation SET state='active', undone_by=NULL, undone_at=NULL WHERE id=?",
                                        (j,))
+                _reanalyse_reclassed(db, p["ids"])        # dans l'opération : « Rétablir » le défait proprement
                 nid = new["id"]
             c0.executemany("UPDATE operation SET state='annulée', undone_by=?, undone_at=? WHERE id=?",
                            [(nid, now_iso(), i) for i in p["ids"]])
     except (sqlcipher.IntegrityError, sqlite3.IntegrityError):
         raise ValueError("Annulation impossible : des données plus récentes en dépendent sans figurer dans le journal "
                          "(données créées avant la version 3.1). Rien n'a été modifié.") from None
-    _after_undo(db)
+    _after_undo(db, p["ids"])
     return nid
 
 
@@ -248,7 +249,7 @@ def _revert(db, oid):
                           [before[k] for k in cols] + [rid])
 
 
-def _after_undo(db):
+def _after_undo(db, op_ids=()):
     """Effets de bord des données restaurées : référentiels du moteur, serveur de partage, imports de pièces."""
     from . import referentials
     referentials.apply(db)
@@ -267,6 +268,33 @@ def _after_undo(db):
     except Exception:                                                  # le partage ne doit pas bloquer l'annulation
         import logging
         logging.getLogger("cd").exception("partage après annulation")
+
+
+def _reanalyse_reclassed(db, op_ids):
+    """Dossiers dont un type de page imposé est annulé ou rétabli : recalculés depuis le cache (libellés des pages et
+    résultats cohérents). Appelé à l'intérieur de l'opération d'annulation."""
+    teachers = set()
+    for oid in op_ids:
+        op = db.one("SELECT kind, details_json FROM operation WHERE id=?", (oid,))
+        if op and op["kind"] in ("reclassement", "ajout_piece"):
+            tid = loads(op["details_json"], {}).get("teacher_id")
+            if tid:
+                teachers.add(tid)
+        elif op and op["kind"] == "annulation":              # rétablir une annulation qui contenait un reclassement
+            for j in loads(op["details_json"], {}).get("ops", []):
+                o2 = db.one("SELECT kind, details_json FROM operation WHERE id=?", (j,))
+                if o2 and o2["kind"] in ("reclassement", "ajout_piece"):
+                    tid = loads(o2["details_json"], {}).get("teacher_id")
+                    if tid:
+                        teachers.add(tid)
+    if teachers:                                    # une erreur annule toute l'annulation (tout ou rien)
+        from ..state import get_state
+        from .reclass import reanalyse_now
+        st = get_state()
+        if st.db is db:
+            for tid in teachers:
+                if db.one("SELECT 1 FROM teacher WHERE id=?", (tid,)):
+                    reanalyse_now(st, tid)
 
 
 # ----------------------------------------------------------------------- consultation

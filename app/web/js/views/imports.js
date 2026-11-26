@@ -1,5 +1,5 @@
 // Onglet Imports : extrait SI (correspondance → récapitulatif → validation), ZIP de pièces, fichiers non attribués.
-import { api, h, clear, toast, showError, confirmBox, modal, dateTimeFR, sizeFR, fill, put, putFile } from "../core.js";
+import { api, h, clear, toast, showError, confirmBox, modal, dateTimeFR, sizeFR, fill, put, putFile, teacherPicker } from "../core.js";
 
 let root, ctx, pollTimer;
 const cards = {};
@@ -267,14 +267,13 @@ async function renderUnassigned(card) {
     tbody.querySelectorAll("tr").forEach((tr) => { tr.classList.toggle("hidden", !tr.dataset.p.includes(v)); });
   } });
   const tbody = h("tbody", rows.map((d) => {
-    const pick = h("input", { list: "teachers-dl", placeholder: "Nom de l'enseignant…", "aria-label": `Enseignant pour ${d.rel_path}`,
-      oninput: suggest });
+    const pick = teacherPicker({ "aria-label": `Enseignant pour ${d.rel_path}` });
     return h("tr", { "data-p": d.rel_path.toLowerCase() }, h("td", d.rel_path), h("td.small.muted", sizeFR(d.size)),
-      h("td", pick), h("td", h("button", {
+      h("td", pick.el), h("td", h("button", {
         onclick: async () => {
-          const opt = [...document.querySelectorAll("#teachers-dl option")].find((o) => o.value === pick.value);
-          if (!opt) return toast("Choisissez un enseignant dans la liste proposée.", "error");
-          try { await api(`/documents/${d.id}/assign`, { method: "PUT", body: { teacher_id: Number(opt.dataset.id) } }); toast("Fichier rattaché.", "ok"); renderUnassigned(card); }
+          const tid = pick.id();
+          if (!tid) return toast("Choisissez un enseignant dans la liste proposée.", "error");
+          try { await api(`/documents/${d.id}/assign`, { method: "PUT", body: { teacher_id: tid } }); toast("Fichier rattaché.", "ok"); renderUnassigned(card); }
           catch (e) { showError(e); }
         },
       }, "Rattacher")));
@@ -284,21 +283,10 @@ async function renderUnassigned(card) {
   put(card, noSi ? h("div.notice.warn", "Aucun extrait SI n'est encore importé : ces fichiers seront rattachés automatiquement ",
     "quand vous validerez l'extrait (étape 1).") :
     h("p", "Ces fichiers ne contiennent pas « nom ET prénom » d'un enseignant actif. Rattachez-les à la main si besoin."),
-    q, h("datalist#teachers-dl"), h("div.scroll", { style: "margin-top:.5rem" }, h("table.simple",
+    q, h("div.scroll", { style: "margin-top:.5rem" }, h("table.simple",
       h("thead", h("tr", h("th", "Fichier"), h("th", "Taille"), h("th", "Enseignant"), h("th", ""))), tbody)));
 }
 
-let sugTimer;
-function suggest(e) {
-  clearTimeout(sugTimer);
-  const v = e.target.value;
-  if (v.length < 2) return;
-  sugTimer = setTimeout(async () => {
-    const list = await api("/teachers/lookup?q=" + encodeURIComponent(v));
-    const dl = document.getElementById("teachers-dl");
-    fill(dl, ...list.map((t) => h("option", { value: `${t.nom} ${t.prenom}${t.departement ? " – " + t.departement : ""}${t.status === "sorti" ? " (sorti)" : ""}`, "data-id": t.id })));
-  }, 250);
-}
 
 // ------------------------------------------------------------------ reprise du fichier v1.8
 async function renderMigration(card) {

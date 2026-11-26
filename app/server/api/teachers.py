@@ -35,7 +35,8 @@ def columns():
 @router.get("/teachers/lookup")
 def lookup(q: str = ""):
     db = get_state().db
-    like = f"%{q.strip()}%"
+    q = q.split(" – ")[0].strip()          # libellé complet d'une suggestion (« NOM Prénom – Département »)
+    like = f"%{q}%"
     return db.q("SELECT id, nom, prenom, departement, status FROM teacher WHERE status NOT IN ('fusionné','exclu') "
                 "AND (nom LIKE ? OR prenom LIKE ? OR "
                 "(nom || ' ' || prenom) LIKE ?) ORDER BY status, nom, prenom LIMIT 30", (like, like, like))

@@ -168,4 +168,14 @@ CREATE TABLE op_teacher (op_id INTEGER NOT NULL, teacher_id INTEGER NOT NULL, PR
 CREATE INDEX ix_op_teacher ON op_teacher(teacher_id)
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6)]
+# Version 3.3 : type de page imposé à la main (reclassement d'une pièce, ajout d'une pièce sur un champ) et indicateurs
+# complets mémorisés à chaque instantané du tableau de bord (tendances). Ajouts seulement.
+M7 = """
+CREATE TABLE page_type_override (
+  id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL, page_no INTEGER, typ TEXT NOT NULL, created_at TEXT,
+  active INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX ix_page_type_override ON page_type_override(document_id, active);
+ALTER TABLE dashboard_snapshot ADD COLUMN kpis_json TEXT
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7)]

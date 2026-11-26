@@ -1,7 +1,11 @@
 """Visionneuse : pages d'une pièce, image, texte, zones surlignées, source d'un champ."""
+import os
+
 from fastapi import APIRouter
 from fastapi.responses import Response
+from pydantic import BaseModel
 
+from ..logs import audit
 from ..services import viewer as V
 from ..services.ocr_queue import cache_get
 from ..state import get_state
@@ -25,8 +29,13 @@ def pages(did: int):
         rows = [{"page_no": p.get("page"), "typ": None, "method": p.get("method"), "conf": p.get("conf")}
                 for p in (cache_get(st, d["cache_key"]) or [])]
     from ocr_dossiers import config as C
+
+    from ..services.reclass import overrides_for
+    ov = overrides_for(st.db, [did])
     for r in rows:
         r["label"] = C.DOC_LABEL.get(r["typ"], r["typ"] or "Non lue")
+        f = ov.get((did, r["page_no"])) or ov.get((did, None))
+        r["forced"] = f                       # type imposé à la main (reclassement), sinon None
     return {"document": {"id": d["id"], "rel_path": d["rel_path"], "ext": d["ext"]}, "pages": rows}
 
 
@@ -53,3 +62,35 @@ def highlights(did: int, n: int, field: str = "", value: str = "", w: int = 1400
 @router.get("/teachers/{tid}/sources")
 def sources(tid: int, field: str):
     return V.sources(get_state().db, tid, field)
+
+
+# ----------------------------------------------------------------------- reclassement / ajout manuel (3.3, D-087)
+@router.get("/doc-types")
+def doc_types():
+    from ..services import reclass as RC
+    return {"types": RC.doc_types(), "fields": RC.FIELD_TYPES}
+
+
+class PageTypeIn(BaseModel):
+    typ: str
+    scope: str = "page"            # « page » ou « document » (toute la pièce)
+    teacher_id: int
+
+
+@router.put("/documents/{did}/pages/{n}/type")
+def set_page_type(did: int, n: int, body: PageTypeIn):
+    from ocr_dossiers import config as C
+
+    from ..services import operations as OPS
+    from ..services import reclass as RC
+    st = get_state()
+    d = _doc(did)
+    lab = "classement automatique" if body.typ == RC.AUTO else C.DOC_LABEL.get(body.typ, body.typ)
+    where = "toute la pièce" if body.scope == "document" else f"page {n}"
+    with OPS.operation(st.db, "reclassement", f"« {os.path.basename(d['rel_path'])} » ({where}) → {lab} – "
+                       f"{OPS.tname(st.db, body.teacher_id)}", {"teacher_id": body.teacher_id, "document_id": did}):
+        RC.set_page_type(st.db, did, None if body.scope == "document" else n, body.typ)
+        done = RC.reanalyse_now(st, body.teacher_id)
+    audit(st.db, "pièce reclassée", "document", did, {"page": where, "type": lab})
+    return {"ok": True, "reanalysed": done}
+
