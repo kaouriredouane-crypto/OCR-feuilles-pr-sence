@@ -39,6 +39,8 @@ def list_backups():
 def backup_now():
     st = get_state()
     p = BK.make_auto(st, "manuelle")
+    from ..services import operations as OPS
+    OPS.log(st.db, "sauvegarde", "Sauvegarde manuelle", reason="une sauvegarde ne s'annule pas")
     audit(st.db, "sauvegarde manuelle", None, None, {"fichier": os.path.basename(p)})
     return {"name": os.path.basename(p)}
 
@@ -49,6 +51,8 @@ def export(body: ExportIn):
     name = f"Sauvegarde_ControleDossiers_{dt.datetime.now().strftime('%Y-%m-%d_%Hh%M')}.cdsave"
     out = os.path.join(tmp_dir(), os.urandom(6).hex() + "-" + name)
     BK.export_full(st, out, body.with_pieces)
+    from ..services import operations as OPS
+    OPS.log(st.db, "sauvegarde", "Sauvegarde complète exportée", reason="le fichier a quitté l'application")
     audit(st.db, "sauvegarde complète exportée", None, None, {"avec pièces": "oui" if body.with_pieces else "non"})
     return FileResponse(out, filename=name, media_type="application/octet-stream",
                         background=BackgroundTask(lambda: os.path.exists(out) and os.remove(out)))
@@ -92,6 +96,8 @@ def settings(body: DirIn):
             os.remove(test)
         except OSError:
             raise ValueError("Impossible d'écrire dans ce dossier : choisissez-en un autre.") from None
-    db.set_setting("backup_dir", d or None)
+    from ..services import operations as OPS
+    with OPS.operation(db, "parametre", f"Dossier des sauvegardes : {d or '(par défaut)'}"):
+        db.set_setting("backup_dir", d or None)
     audit(db, "dossier des sauvegardes modifié", "settings", "backup_dir", {"dossier": d or "(par défaut)"})
     return list_backups()

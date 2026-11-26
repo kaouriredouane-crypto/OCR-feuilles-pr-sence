@@ -42,6 +42,15 @@ def get_settings():
 @router.put("/periods/settings")
 def put_settings(body: PeriodSettings):
     db = get_state().db
+    from ..services import operations as OPS
+    with OPS.operation(db, "periodes", "Paramètres des périodes (année universitaire, semestres)",
+                       body.model_dump(exclude_none=True)):
+        _put_settings(db, body)
+    audit(db, "paramètres de période modifiés", "settings", "periodes", body.model_dump(exclude_none=True))
+    return get_settings()
+
+
+def _put_settings(db, body):
     if body.annee_courante is not None:
         y = P.norm_year(body.annee_courante)
         if not y:
@@ -59,8 +68,6 @@ def put_settings(body: PeriodSettings):
                 P.check_bounds(bd)
             b["departements"] = body.departements
         db.set_setting("semestres", b)
-    audit(db, "paramètres de période modifiés", "settings", "periodes", body.model_dump(exclude_none=True))
-    return get_settings()
 
 
 @router.post("/activity-imports")
@@ -86,7 +93,10 @@ def act_preview(iid: int):
 @router.post("/activity-imports/{iid}/commit")
 def act_commit(iid: int):
     db = get_state().db
-    summary = A.commit(db, iid)
+    from ..services import operations as OPS
+    fname = db.val("SELECT filename FROM activity_import WHERE id=?", (iid,)) or "liste"
+    with OPS.operation(db, "liste_activite", f"Liste d'activité « {fname} » validée", {"import_id": iid}):
+        summary = A.commit(db, iid)
     audit(db, "liste d'activité validée", "activity_import", iid, {"périodes": "; ".join(
         f"{x['periode']} +{x['ajoutes']} -{x['retires']}" for x in summary)})
     return {"periodes": summary}
@@ -95,7 +105,10 @@ def act_commit(iid: int):
 @router.post("/activity-imports/{iid}/cancel")
 def act_cancel(iid: int):
     db = get_state().db
-    A.cancel(db, iid)
+    from ..services import operations as OPS
+    fname = db.val("SELECT filename FROM activity_import WHERE id=?", (iid,)) or "liste"
+    with OPS.operation(db, "liste_activite", f"Liste d'activité « {fname} » annulée", {"import_id": iid}):
+        A.cancel(db, iid)
     audit(db, "liste d'activité annulée", "activity_import", iid)
     return {"ok": True}
 
@@ -113,7 +126,10 @@ def act_unmatched():
 @router.put("/activity/{aid}/teacher")
 def act_assign(aid: int, body: AssignIn):
     db = get_state().db
-    A.assign(db, aid, body.teacher_id)
+    from ..services import operations as OPS
+    with OPS.operation(db, "liste_activite", f"Personne d'une liste rattachée à {OPS.tname(db, body.teacher_id)}",
+                       {"activity_id": aid, "teacher_id": body.teacher_id}):
+        A.assign(db, aid, body.teacher_id)
     audit(db, "personne d'une liste rattachée à la main", "activity", aid, {"enseignant": body.teacher_id})
     return {"ok": True}
 

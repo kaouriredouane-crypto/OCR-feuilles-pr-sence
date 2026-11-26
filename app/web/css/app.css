@@ -143,18 +143,26 @@ table.simple th { background: #f0f3f7; font-weight: 600; position: sticky; top: 
 .fiche { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(420px, 1.25fr); gap: 1rem; align-items: start; }
 @media (max-width: 1250px) { .fiche { grid-template-columns: 1fr; } }
 .fiche-right { position: sticky; top: .5rem; }
-.viewer .viewer-scroll { height: calc(100vh - 230px); min-height: 360px; overflow: auto; background: #5a6470; border-radius: 4px;
-  padding: 8px; margin-top: .4rem; }
+/* visionneuse « plan technique » (3.1, D-085, inspirée de la maquette validée le 26/11/2026) : fond quadrillé clair,
+   cadre cyan foncé (contraste 3,6:1, AA pour un élément graphique), repères ronds aux coins des zones, étiquettes à plat
+   (texte foncé sur blanc). Couleurs des zones inchangées : orange signature, bleu légalisation, vert texte. */
+.viewer .viewer-scroll { height: calc(100vh - 230px); min-height: 360px; overflow: auto; margin-top: .4rem; padding: 18px;
+  background-color: #f6f9fa; border: 1px solid #0b8fa3; border-radius: 8px;
+  background-image: linear-gradient(rgba(11,143,163,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(11,143,163,.10) 1px, transparent 1px);
+  background-size: 24px 24px; }
 .viewer .stage { position: relative; display: inline-block; transition: transform .2s; }
-.viewer img { display: block; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+.viewer img { display: block; background: #fff; outline: 1px solid #0b8fa3; }
 .viewer .overlay { position: absolute; inset: 0; pointer-events: none; }
-.hl { position: absolute; border: 3px solid #e8590c; background: rgba(255, 192, 0, .18); border-radius: 3px; }
-.hl span { position: absolute; left: 0; top: -1.6em; background: #e8590c; color: #fff; font-size: 12px; padding: 1px 5px;
-  border-radius: 3px; white-space: nowrap; }
-.hl-legal { border-color: #1971c2; background: rgba(25, 113, 194, .12); }
-.hl-legal span { background: #1971c2; top: auto; bottom: -1.6em; }
-.hl-texte { border-color: #2f9e44; background: rgba(47, 158, 68, .15); }
-.hl-texte span { background: #2f9e44; }
+.hl { position: absolute; border: 2px solid currentColor; color: #e8590c; background: rgba(255, 192, 0, .16); }
+.hl::before, .hl::after { content: ""; position: absolute; width: 8px; height: 8px; background: #fff; border: 2px solid currentColor;
+  border-radius: 50%; }
+.hl::before { left: -6px; top: -6px; } .hl::after { right: -6px; bottom: -6px; }
+.hl span { position: absolute; left: 10px; top: -2.1em; background: #fff; color: #7a2e00; border: 1px solid currentColor;
+  border-left: 4px solid currentColor; border-radius: 4px; font-size: 12px; font-weight: 600; padding: 2px 7px; white-space: nowrap; }
+.hl-legal { color: #1971c2; background: rgba(25, 113, 194, .12); }
+.hl-legal span { color: #0b3d75; top: auto; bottom: -2.1em; }
+.hl-texte { color: #2f9e44; background: rgba(47, 158, 68, .14); }
+.hl-texte span { color: #1b5e20; }
 .pages-bar { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
 .page-btn { font-size: .82em; padding: .2rem .5rem; }
 .page-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -232,7 +240,8 @@ label.check { display: block; margin-top: .4rem; }
 [data-theme="sombre"] .tabulator .tabulator-row.tabulator-selected { background-color: #2b4766; }
 [data-theme="sombre"] .tabulator .tabulator-row .tabulator-cell { border-color: #2c2e29; }
 [data-theme="sombre"] .tabulator .tabulator-footer { background: #23251f; color: var(--text); }
-[data-theme="sombre"] .viewer, [data-theme="sombre"] .viewer .page { background: #0e100f; }
+[data-theme="sombre"] .viewer .viewer-scroll { background-color: #141615; }
+[data-theme="sombre"] .hl span { background: #fffce1; }
 /* ---- logo et sous-onglets des Paramètres */
 .topbar .logo { height: 30px; max-width: 160px; object-fit: contain; background: #fff; border-radius: 4px; padding: 2px; }
 .subtabs { display: flex; gap: .3rem; border-bottom: 1px solid var(--border); margin: 0 0 1rem; flex-wrap: wrap; }
@@ -243,3 +252,13 @@ label.check { display: block; margin-top: .4rem; }
 .ref-table td.rule.none { color: #b26a00; font-weight: 600; }
 .ref-tools { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
 .swatch { display: inline-block; width: 1.2em; height: 1.2em; border-radius: 3px; vertical-align: middle; border: 1px solid var(--border); }
+/* journal des opérations (3.1) */
+.ops-scroll { max-height: calc(100vh - 300px); }
+table.ops td { vertical-align: top; }
+table.ops tr.op-annulee td { color: var(--muted); }
+table.ops tr.op-annulee td:nth-child(2) { text-decoration: line-through; text-decoration-color: rgba(91,104,120,.5); }
+.op-actions { white-space: nowrap; text-align: right; }
+.op-actions > * { margin-left: .3rem; }
+.badge.op-kind { background: #eef1f5; color: #2c3a4a; border-color: #cfd6de; }
+a.btn { display: inline-block; text-decoration: none; color: var(--text); }
+[data-theme="sombre"] .badge.op-kind { background: #2c2e29; color: var(--text); border-color: var(--border); }

@@ -214,7 +214,15 @@ class OcrRunner:
             try:
                 job = self.state.db.one("SELECT * FROM ocr_job WHERE state='en cours' ORDER BY id LIMIT 1")
                 if job:
-                    self._run_job(job["id"])
+                    from . import operations as OPS  # journal : un traitement = une opération annulable
+                    scope = {"proposition": "dossiers proposés", "tout": "tous les dossiers", "période": "période en cours",
+                             "sélection": "sélection", "recalcul": "recalcul des dossiers traités"}.get(job["scope"],
+                                                                                                         job["scope"])
+                    label = f"Traitement OCR ({scope}, {job['total']} dossier(s))"
+                    if job["started_at"]:
+                        label += " – reprise"
+                    with OPS.operation(self.state.db, "traitement", label, {"job_id": job["id"]}):
+                        self._run_job(job["id"])
                     continue
             except Exception:
                 log.exception("file OCR")

@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from ..logs import audit
 from ..services import bundles as B
+from ..services import operations as OPS
 from ..services import si_import as S
 from ..state import get_state
 
@@ -54,12 +55,15 @@ def preview(iid: int):
 def commit(iid: int, request: Request):
     st = get_state()
     repaired = bool((S.draft_info(st.db, iid) or {}).get("repair_encoding"))
-    imp = S.commit(st.db, iid)
-    B.rematch(st.db)
-    from ..services import activity
-    activity.rematch(st.db)                  # personnes des listes d'activité désormais présentes dans le SI
-    from ..services import anomalies
-    anomalies.compute(st.db)                 # écarts SI ↔ pièces recalculés avec le nouvel extrait
+    fname = st.db.val("SELECT filename FROM si_import WHERE id=?", (iid,)) or "extrait"
+    with OPS.operation(st.db, "import_si", f"Import SI « {fname} »", {"import_id": iid}) as op:
+        imp = S.commit(st.db, iid)
+        B.rematch(st.db)
+        from ..services import activity
+        activity.rematch(st.db)              # personnes des listes d'activité désormais présentes dans le SI
+        from ..services import anomalies
+        anomalies.compute(st.db)             # écarts SI ↔ pièces recalculés avec le nouvel extrait
+        op["label"] += f" : {imp['n_new']} nouveau(x), {imp['n_modified']} modifié(s), {imp['n_exited']} sorti(s)"
     audit(st.db, "import SI validé", "si_import", iid,
           {"fichier": imp["filename"], "nouveaux": imp["n_new"], "modifiés": imp["n_modified"],
            "sortis": imp["n_exited"], "accents corrigés": "oui" if repaired else "non"})
@@ -69,8 +73,10 @@ def commit(iid: int, request: Request):
 @router.post("/si-imports/{iid}/cancel")
 def cancel(iid: int):
     st = get_state()
-    S.cancel(st.db, iid)
-    B.rematch(st.db)
+    fname = st.db.val("SELECT filename FROM si_import WHERE id=?", (iid,)) or "extrait"
+    with OPS.operation(st.db, "import_si_annule", f"Import SI « {fname} » annulé", {"import_id": iid}):
+        S.cancel(st.db, iid)
+        B.rematch(st.db)
     audit(st.db, "import SI annulé", "si_import", iid)
     return {"ok": True}
 
@@ -94,12 +100,18 @@ def decide(did: int, body: Decision):
     if not d:
         raise ValueError("Doublon introuvable.")
     merged = None
-    if body.state == "même personne" and d["teacher_a"] and d["teacher_b"] and d["teacher_a"] != d["teacher_b"]:
-        from ..services import anomalies, merge
-        merged = merge.merge(st.db, d["teacher_a"], d["teacher_b"])         # fiches fusionnées (D-041)
-        B.rematch(st.db)
-        anomalies.compute(st.db, [merged[0]])
-    S.decide_duplicate(st.db, did, body.state)
+    fusion = body.state == "même personne" and d["teacher_a"] and d["teacher_b"] and d["teacher_a"] != d["teacher_b"]
+    names = (f"{OPS.tname(st.db, d['teacher_a'])} / {OPS.tname(st.db, d['teacher_b'])}"
+             if d["teacher_a"] and d["teacher_b"] else "")
+    with OPS.operation(st.db, "fusion" if fusion else "doublon",
+                       (f"Fusion des fiches {names}" if fusion else f"Doublon « {body.state} » : {names}"),
+                       {"duplicate_id": did, "state": body.state}):
+        if fusion:
+            from ..services import anomalies, merge
+            merged = merge.merge(st.db, d["teacher_a"], d["teacher_b"])     # fiches fusionnées (D-041)
+            B.rematch(st.db)
+            anomalies.compute(st.db, [merged[0]])
+        S.decide_duplicate(st.db, did, body.state)
     audit(st.db, "doublon : décision", "duplicate", did,
           {"décision": body.state, "fusion": f"{merged[1]} → {merged[0]}" if merged else "non"})
     return {"ok": True, "merged": merged}
@@ -130,7 +142,9 @@ def quality_suspects():
 def quality_exclude(tid: int, body: ExcludeIn):
     from ..services import si_quality
     db = get_state().db
-    si_quality.exclude(db, tid, body.reason)
+    with OPS.operation(db, "exclusion", f"Fiche SI exclue – {OPS.tname(db, tid)}",
+                       {"teacher_id": tid, "reason": body.reason}):
+        si_quality.exclude(db, tid, body.reason)
     audit(db, "fiche SI exclue définitivement", "teacher", tid, {"motif": body.reason})
     return {"ok": True}
 
@@ -139,8 +153,10 @@ def quality_exclude(tid: int, body: ExcludeIn):
 def quality_exclude_bulk(body: BulkExcludeIn):
     from ..services import si_quality
     db = get_state().db
-    for tid in body.ids:
-        si_quality.exclude(db, tid, body.reason)
+    with OPS.operation(db, "exclusion", f"{len(body.ids)} fiche(s) SI exclue(s)", {"teacher_ids": body.ids[:500],
+                                                                                  "reason": body.reason}):
+        for tid in body.ids:
+            si_quality.exclude(db, tid, body.reason)
     audit(db, "fiches SI exclues définitivement", None, None, {"fiches": len(body.ids), "motif": body.reason})
     return {"ok": True, "n": len(body.ids)}
 
@@ -149,9 +165,11 @@ def quality_exclude_bulk(body: BulkExcludeIn):
 def quality_keep(tid: int):
     from ..services import si_quality
     db = get_state().db
-    si_quality.keep(db, tid)
+    with OPS.operation(db, "exclusion", f"Fiche SI confirmée (vrai vacataire) – {OPS.tname(db, tid)}",
+                       {"teacher_id": tid}):
+        si_quality.keep(db, tid)
+        _after_quality(db, [tid])
     audit(db, "fiche SI confirmée (vrai vacataire)", "teacher", tid)
-    _after_quality(db, [tid])
     return {"ok": True}
 
 
@@ -165,7 +183,8 @@ def quality_exclusions():
 def quality_reintegrate(tid: int):
     from ..services import si_quality
     db = get_state().db
-    si_quality.reintegrate(db, tid)
+    with OPS.operation(db, "exclusion", f"Fiche SI réintégrée – {OPS.tname(db, tid)}", {"teacher_id": tid}):
+        si_quality.reintegrate(db, tid)
+        _after_quality(db, [tid])
     audit(db, "fiche SI réintégrée", "teacher", tid)
-    _after_quality(db, [tid])
     return {"ok": True}

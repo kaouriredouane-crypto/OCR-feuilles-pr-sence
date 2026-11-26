@@ -502,3 +502,39 @@ qu'après validation de l'utilisateur.
   PDF avec PyMuPDF (`build/guide/build_guide.py`) : il se régénère à chaque version. Livré à côté de
   ControleDossiers.exe et ouvrable depuis l'application (lien en bas de l'écran, route `/guide`).
 
+## Version 3.1.0 — journal des opérations (demande du 26/11/2026)
+
+### D-081 — Journal des opérations : enregistrement automatique avant / après
+- Choix validé par l'utilisateur : nouvel onglet + historique sur la fiche ; dépendances montrées et annulées ensemble
+  après confirmation ; aucune limite de durée.
+- Chaque action de l'utilisateur est une **opération** (table `operation`, migration M6, purement additive). Des
+  déclencheurs SQL enregistrent l'état avant / après de chaque ligne modifiée (`op_change`) dans 22 tables métier ;
+  ils ne s'activent que pendant une opération **du fil appelant** (fonction SQL `cd_op()` liée au fil) : les écritures
+  du traitement en arrière-plan d'un autre fil ne sont jamais mélangées à une action de l'utilisateur.
+- Un traitement OCR (y compris « recalcul ») est une opération : l'annuler rend les résultats précédents.
+
+### D-082 — Annuler, rétablir, dépendances
+- Annuler = remettre l'état « avant » des lignes, dans une nouvelle opération « annulation » ; annuler une annulation
+  = « Rétablir ». Rien n'est effacé du journal ; le journal d'audit reste un registre non modifiable.
+- Dépendance : mêmes lignes modifiées plus tard ; enseignant (ou pièce, import, période) créé par l'opération ;
+  validation postérieure à une correction ou à un traitement du même dossier. Calcul transitif ; liste montrée et
+  confirmée (si le journal a changé entre-temps, la confirmation est refusée) ; exécution **tout ou rien** (une seule
+  transaction). Une donnée dépendante créée avant la 3.1 (hors journal) bloque l'annulation avec un message clair.
+- Effets de bord après une annulation : référentiels réappliqués au moteur, serveur de partage remis en accord avec
+  « Partage actif », import de pièces annulé marqué « annulé ».
+
+### D-083 — Modifier
+- Proposé pour : correction (valeur, commentaire), validation (commentaire), anomalie (motif), exclusion SI (motif),
+  rattachement d'un fichier (autre enseignant) ; seulement si l'opération est toujours en vigueur (aucune opération plus
+  récente sur les mêmes lignes). La modification est une nouvelle opération annulable. Pour les autres opérations :
+  bouton « Ouvrir » vers l'écran concerné.
+
+### D-084 — Actions sans retour possible
+- Affichées dans le journal avec leur raison, sans bouton : exports (le fichier a quitté l'application), instantané
+  envoyé, sauvegardes, mot de passe et code de secours, port local (préférence hors base).
+
+### D-085 — Visionneuse « plan technique » (maquette validée le 26/11/2026)
+- Fond quadrillé clair, cadre cyan foncé `#0b8fa3` (le cyan de la référence, `#1ad1e6`, trop pâle sur blanc), repères
+  ronds aux coins des zones, étiquettes à plat (texte foncé sur blanc), remplissage des zones légèrement renforcé par
+  rapport à la maquette. Couleurs des zones et des statuts inchangées ; le reste de l'interface garde ses ombres légères.
+

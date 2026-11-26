@@ -39,7 +39,11 @@ def save(kind: str, body: SaveIn):
     db = get_state().db
     if kind not in RF.KINDS:
         raise ValueError("Référentiel inconnu.")
-    v = RF.save(db, kind, body.content, body.comment)
+    from ..services import operations as OPS
+    with OPS.operation(db, "referentiel",
+                       f"{RF.KINDS[kind]} : nouvelle version" + (f" ({body.comment})" if body.comment else ""),
+                       {"kind": kind}):
+        v = RF.save(db, kind, body.content, body.comment)
     audit(db, "référentiel modifié", "referential", kind, {"référentiel": RF.KINDS[kind], "version": v,
                                                           "commentaire": body.comment or "—"})
     return get(kind)
@@ -54,7 +58,9 @@ def restore(kind: str, body: RestoreIn):
     db = get_state().db
     if kind not in RF.KINDS:
         raise ValueError("Référentiel inconnu.")
-    v = RF.restore(db, kind, body.version_id)
+    from ..services import operations as OPS
+    with OPS.operation(db, "referentiel", f"{RF.KINDS[kind]} : retour à une version précédente", {"kind": kind}):
+        v = RF.restore(db, kind, body.version_id)
     audit(db, "référentiel restauré", "referential", kind, {"référentiel": RF.KINDS[kind], "nouvelle version": v})
     return get(kind)
 

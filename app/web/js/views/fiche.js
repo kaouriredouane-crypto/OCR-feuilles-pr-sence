@@ -74,6 +74,7 @@ function renderLeft(left) {
         : h("p.muted.small", "Aucune liste ne le mentionne.")),
     h("details.card", h("summary", h("b", "Données SI")), h("dl.kv", Object.entries(F.si).flatMap(([k, v]) => [h("dt", k), h("dd", v || "—")]))),
     h("details.card", h("summary", h("b", `Historique (${F.history.length})`)), h("ul.small", F.history.map((e) => h("li", `${dateTimeFR(e.at)} – [${e.type}] ${e.text}`)))),
+    opsCard(),
     F.possible.length ? h("div.notice.warn.small", "Fichiers possibles (nom sans prénom), non utilisés : " + F.possible.join(", ")) : null);
 }
 
@@ -294,3 +295,16 @@ function makeViewer(box) {
     },
   };
 }
+
+// opérations de ce dossier (journal des opérations : annuler / modifier sans quitter la fiche)
+function opsCard() {
+  const box = h("div");
+  const det = h("details.card#fiche-ops", { ontoggle: async () => {
+    if (!det.open) return;
+    const { opsTable } = await import("./operations.js");
+    const reload = async () => { F = await api(`/teachers/${tid}/fiche`); renderLeft(document.querySelector(".fiche-left")); document.getElementById("fiche-ops").open = true; };
+    opsTable(box, { teacher_id: tid }, { onChange: reload, compact: true });
+  } }, h("summary", h("b", "Opérations sur ce dossier (annuler / modifier)")), box);
+  return det;
+}
+

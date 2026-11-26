@@ -129,7 +129,12 @@ def unassigned():
 @router.put("/documents/{did}/assign")
 def assign(did: int, body: AssignIn):
     st = get_state()
-    B.assign(st.db, did, body.teacher_id)
+    from ..services import operations as OPS
+    doc = st.db.val("SELECT rel_path FROM document WHERE id=?", (did,)) or ""
+    with OPS.operation(st.db, "rattachement",
+                       f"Fichier « {os.path.basename(doc)} » rattaché à {OPS.tname(st.db, body.teacher_id)}",
+                       {"document_id": did, "teacher_id": body.teacher_id}):
+        B.assign(st.db, did, body.teacher_id)
     audit(st.db, "fichier rattaché à la main", "document", did, {"enseignant": body.teacher_id})
     return {"ok": True}
 
@@ -137,6 +142,10 @@ def assign(did: int, body: AssignIn):
 @router.delete("/documents/{did}/assign/{tid}")
 def unassign(did: int, tid: int):
     st = get_state()
-    B.unassign(st.db, did, tid)
+    from ..services import operations as OPS
+    doc = st.db.val("SELECT rel_path FROM document WHERE id=?", (did,)) or ""
+    with OPS.operation(st.db, "rattachement", f"Fichier « {os.path.basename(doc)} » détaché de {OPS.tname(st.db, tid)}",
+                       {"document_id": did, "teacher_id": tid}):
+        B.unassign(st.db, did, tid)
     audit(st.db, "rattachement retiré", "document", did, {"enseignant": tid})
     return {"ok": True}

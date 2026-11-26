@@ -451,3 +451,5 @@ moteur n'est pas modifié sans accord), typage progressif.
 | Thème sombre facultatif, couleur, logo | `web/css/app.css`, `core.js:applyAppearance` | D-077 |
 | Garde-fous des fichiers reçus | `fileio.py` | D-079 |
 | Charge 4 000 / 60 000 fictifs | `tests/load/`, `tests/app/test_charge.py` | D-078 |
+| Journal des opérations : déclencheurs avant/après, annuler/rétablir/modifier (tables `operation`, `op_change`, `op_teacher`, M6) | `opctx.py`, `services/operations.py`, `services/operation_edit.py`, `api/operations.py`, `web/js/views/operations.js` | D-081 à D-084 |
+

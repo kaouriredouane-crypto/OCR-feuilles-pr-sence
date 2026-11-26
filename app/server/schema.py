@@ -152,4 +152,20 @@ CREATE TABLE dashboard_snapshot (
   traites INTEGER, complets INTEGER, valides INTEGER)
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5)]
+# Version 3.1 : journal des opérations (annuler / rétablir / modifier toute action de l'utilisateur, D-081)
+M6 = """
+CREATE TABLE operation (
+  id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL, details_json TEXT,
+  reversible INTEGER NOT NULL DEFAULT 1, reason TEXT, state TEXT NOT NULL DEFAULT 'active', undo_of TEXT,
+  undone_by INTEGER, undone_at TEXT, n_changes INTEGER DEFAULT 0, user_id INTEGER);
+CREATE INDEX ix_operation_at ON operation(at);
+CREATE TABLE op_change (
+  id INTEGER PRIMARY KEY, op_id INTEGER NOT NULL, tbl TEXT NOT NULL, row_id INTEGER NOT NULL, before_json TEXT,
+  after_json TEXT);
+CREATE INDEX ix_op_change_op ON op_change(op_id);
+CREATE INDEX ix_op_change_row ON op_change(tbl, row_id);
+CREATE TABLE op_teacher (op_id INTEGER NOT NULL, teacher_id INTEGER NOT NULL, PRIMARY KEY(op_id, teacher_id));
+CREATE INDEX ix_op_teacher ON op_teacher(teacher_id)
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6)]

@@ -33,7 +33,9 @@ def criteria(body: CriteriaIn):
     if bad:
         raise ValueError("Critère inconnu.")
     db = get_state().db
-    db.set_setting("priority_criteria", body.criteria)
+    from ..services import operations as OPS
+    with OPS.operation(db, "parametre", "Critères de priorité du tableau de bord"):
+        db.set_setting("priority_criteria", body.criteria)
     audit(db, "critères de priorité modifiés", None, None, {"critères": len(body.criteria)})
     return {"ok": True}
 
@@ -59,6 +61,8 @@ def pdf(body: PdfIn):
         if len(c.png) > 3_000_000 or not c.png.startswith("data:image/png;base64,"):
             raise ValueError("Image de graphique invalide.")
     data = D.pdf(db, f, [c.model_dump() for c in body.charts], body.filter_label)
+    from ..services import operations as OPS
+    OPS.log(db, "export", "Export PDF du tableau de bord", reason="le fichier a quitté l'application")
     audit(db, "export PDF du tableau de bord", None, None, {"filtre": body.filter_label or "aucun"})
     name = f"Tableau_de_bord_{dt.date.today().strftime('%Y-%m-%d')}.pdf"
     return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})

@@ -11,6 +11,7 @@ import * as fiche from "./views/fiche.js";
 import * as atraiter from "./views/atraiter.js";
 import * as dashboard from "./views/dashboard.js";
 import * as partages from "./views/partages.js";
+import * as operations from "./views/operations.js";
 
 const TABS = [
   { id: "tableau-de-bord", label: "Tableau de bord", ico: "▦", view: dashboard },
@@ -23,6 +24,7 @@ const TABS = [
   { id: "exports", label: "Exports", ico: "⇩", view: exportsView },
   { id: "partages", label: "Partages", ico: "⇄", view: partages },
   { id: "parametres", label: "Paramètres", ico: "⚒", view: settings },
+  { id: "operations", label: "Journal des opérations", ico: "↶", view: operations },
   { id: "journal", label: "Journal d'audit", ico: "≡", view: audit },
 ];
 

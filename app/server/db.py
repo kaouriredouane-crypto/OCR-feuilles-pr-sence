@@ -59,6 +59,8 @@ class Database:
         with self.tx() as c:
             c.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")
         self.migrate()
+        from .services.operations import install_triggers
+        install_triggers(self)
         self.changes = 0
 
     def _connect(self):
@@ -70,6 +72,8 @@ class Database:
         c.execute("PRAGMA synchronous = NORMAL")
         c.row_factory = _dict_factory
         c.execute("SELECT count(*) FROM sqlite_master").fetchone()     # échoue si la clé est fausse
+        from .opctx import current  # opération en cours dans ce fil (journal des opérations)
+        c.create_function("cd_op", 0, current)
         return c
 
     @property

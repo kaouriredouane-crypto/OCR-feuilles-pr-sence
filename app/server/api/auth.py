@@ -132,6 +132,8 @@ class RecoveryIn(BaseModel):
 def recovery_code(body: RecoveryIn, request: Request):
     st = get_state()
     code = st.keystore.new_recovery("admin", body.password)
+    from ..services import operations as OPS
+    OPS.log(st.db, "compte", "Nouveau code de secours créé", reason="sécurité du compte")
     audit(st.db, "nouveau code de secours créé", ip=_ip(request))
     return {"recovery_code": code}
 
@@ -142,6 +144,8 @@ def change_password(body: ChangePw, request: Request):
     if body.new != body.confirm:
         raise ValueError("Les deux nouveaux mots de passe ne sont pas identiques.")
     st.keystore.change_password("admin", body.old, body.new)
+    from ..services import operations as OPS
+    OPS.log(st.db, "compte", "Mot de passe modifié", reason="sécurité du compte")
     audit(st.db, "mot de passe modifié", ip=_ip(request))
     return {"ok": True}
 

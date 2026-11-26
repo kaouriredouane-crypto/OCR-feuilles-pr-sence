@@ -61,11 +61,19 @@ def start_import(state, path, display_name=None, delete_after=False):
 
 def _run_import(state, bid, path, delete_after):
     db = state.db
+    from . import operations as OPS  # journal des opérations : import annulable (fil d'arrière-plan)
+    name = db.val("SELECT filename FROM source_bundle WHERE id=?", (bid,)) or "pièces"
     try:
-        import_into(state, bid, path)
-        rematch(db)
-        with db.tx() as c:
-            c.execute("UPDATE source_bundle SET state='terminé' WHERE id=?", (bid,))
+        with OPS.operation(db, "import_pieces", f"Import des pièces « {name} »", {"bundle_id": bid}) as op:
+            with db.tx() as c:
+                c.execute("UPDATE source_bundle SET state='en cours' WHERE id=?", (bid,))
+            import_into(state, bid, path)
+            rematch(db)
+            with db.tx() as c:
+                c.execute("UPDATE source_bundle SET state='terminé' WHERE id=?", (bid,))
+            b = db.one("SELECT n_files, n_new_files FROM source_bundle WHERE id=?", (bid,))
+            if b:
+                op["label"] += f" : {b['n_files']} fichier(s), dont {b['n_new_files']} nouveau(x)"
     except Exception as e:                                    # message lisible pour l'utilisateur
         log.exception("import ZIP")
         msg = "ZIP illisible ou endommagé" if "zip" in type(e).__name__.lower() else str(e)

@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from ..db import loads
 from ..logs import audit
 from ..services import anomalies as AN
+from ..services import operations as OPS
 from ..services import overrides as OV
 from ..services import results as R
 from ..state import get_state
@@ -89,28 +90,36 @@ def get_fiche(tid: int):
 @router.post("/teachers/{tid}/overrides")
 def add_override(tid: int, body: CorrectionIn, request: Request):
     db = get_state().db
-    new = OV.correct(db, tid, body.field, body.value, body.comment)
+    lab = R.OCR_LABELS.get(body.field, body.field)
+    with OPS.operation(db, "correction", f"Correction « {lab} » – {OPS.tname(db, tid)}",
+                       {"teacher_id": tid, "field": body.field, "comment": body.comment}):
+        new = OV.correct(db, tid, body.field, body.value, body.comment)
+        AN.compute(db, [tid])
     from ..logs import mask_value
     shown = {k: (mask_value(v) if k in ("rib", "cin") and v else v) for k, v in new.items() if not k.startswith("_")}
     audit(db, "correction manuelle", "teacher", tid,
           {"champ": body.field, "valeur": str(shown), "commentaire": body.comment})
-    AN.compute(db, [tid])
     return fiche(db, tid)
 
 
 @router.delete("/teachers/{tid}/overrides/{field}")
 def del_override(tid: int, field: str):
     db = get_state().db
-    OV.revert(db, tid, field)
+    lab = R.OCR_LABELS.get(field, field)
+    with OPS.operation(db, "correction_annulee", f"Retour à la valeur lue « {lab} » – {OPS.tname(db, tid)}",
+                       {"teacher_id": tid, "field": field}):
+        OV.revert(db, tid, field)
+        AN.compute(db, [tid])
     audit(db, "correction annulée", "teacher", tid, {"champ": field})
-    AN.compute(db, [tid])
     return fiche(db, tid)
 
 
 @router.post("/teachers/{tid}/validation")
 def validate(tid: int, body: ValidationIn):
     db = get_state().db
-    OV.validate(db, tid, body.comment)
+    with OPS.operation(db, "validation", f"Validation du dossier – {OPS.tname(db, tid)}",
+                       {"teacher_id": tid, "comment": body.comment}):
+        OV.validate(db, tid, body.comment)
     audit(db, "dossier validé", "teacher", tid, {"commentaire": body.comment})
     return fiche(db, tid)
 
@@ -118,7 +127,8 @@ def validate(tid: int, body: ValidationIn):
 @router.delete("/teachers/{tid}/validation")
 def unvalidate(tid: int):
     db = get_state().db
-    OV.unvalidate(db, tid)
+    with OPS.operation(db, "devalidation", f"Validation retirée – {OPS.tname(db, tid)}", {"teacher_id": tid}):
+        OV.unvalidate(db, tid)
     audit(db, "validation retirée", "teacher", tid)
     return fiche(db, tid)
 
@@ -128,8 +138,10 @@ def actions(body: ActionIn):
     db = get_state().db
     if body.action != "valider":
         raise ValueError("Action inconnue.")
-    for tid in body.ids:
-        OV.validate(db, tid, body.comment)
+    with OPS.operation(db, "validation", f"Validation groupée de {len(body.ids)} dossier(s)",
+                       {"teacher_ids": body.ids[:500], "comment": body.comment}):
+        for tid in body.ids:
+            OV.validate(db, tid, body.comment)
     audit(db, "validation groupée", None, None, {"dossiers": len(body.ids), "commentaire": body.comment})
     return {"ok": True, "n": len(body.ids)}
 
@@ -161,6 +173,10 @@ def anomaly_list(request: Request):
 @router.patch("/anomalies/{aid}")
 def anomaly_state(aid: int, body: AnomalyIn):
     db = get_state().db
-    AN.set_state(db, aid, body.state, body.reason)
+    a = db.one("SELECT teacher_id, message FROM anomaly WHERE id=?", (aid,))
+    who = OPS.tname(db, a["teacher_id"]) if a and a["teacher_id"] else ""
+    with OPS.operation(db, "anomalie", f"Anomalie « {(a or {}).get('message', '')[:80]} » {body.state} – {who}",
+                       {"anomaly_id": aid, "state": body.state, "reason": body.reason}):
+        AN.set_state(db, aid, body.state, body.reason)
     audit(db, f"anomalie {body.state}", "anomaly", aid, {"motif": body.reason})
     return {"ok": True}

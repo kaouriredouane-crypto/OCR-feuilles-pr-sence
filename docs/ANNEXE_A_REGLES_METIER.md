@@ -229,6 +229,15 @@ exacte des enseignants comptés (même définition côté grille).
 - Chaque modification est versionnée, journalisée et réversible ; les verdicts existants ne changent qu'après
   « Recalculer les dossiers déjà traités ».
 
+## A19. Journal des opérations (application v3.1) [tests/app/test_operations.py]
+- Toute action de l'utilisateur modifiant les données est enregistrée et peut être **annulée** (retour à l'état
+  d'avant) puis **rétablie**, sans limite de durée. Les opérations plus récentes qui en dépendent sont montrées et
+  annulées avec elle, après confirmation ; sinon rien n'est modifié.
+- Annuler une correction rend la valeur lue par l'OCR (ou la correction précédente) ; annuler une validation retire
+  la validation ; annuler un import SI retire les nouveaux enseignants et rend les valeurs SI précédentes ; annuler un
+  traitement OCR rend les résultats précédents. Les règles de contrôle (A1 à A18) ne changent pas.
+- Une valeur affichée reste « correction manuelle si elle existe, sinon valeur OCR » ; une relance ne l'écrase jamais.
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,

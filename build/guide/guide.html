@@ -13,7 +13,7 @@ manque ou ne concorde pas.</p></div>
 <li>La liste des enseignants</li><li>La fiche enseignant : vérifier, corriger, valider</li><li>À traiter</li>
 <li>Périodes et autorisations</li><li>Tableau de bord</li><li>Exports</li><li>Partages</li><li>Paramètres</li>
 <li>Sauvegardes et restauration</li><li>Journal d'audit</li><li>Reprendre le travail fait avec l'ancienne version (v1.8)</li>
-<li>Que faire en cas de problème</li></ol>
+<li>Que faire en cas de problème</li><li>Journal des opérations : annuler, rétablir, modifier</li></ol>
 
 <h2 class="newpage">1. Installer et lancer l'application</h2>
 <ol>
@@ -104,7 +104,8 @@ validation groupée).</p>
 <h2 class="newpage">8. La fiche enseignant : vérifier, corriger, valider</h2>
 <p>La fiche réunit l'identité, les données SI, les verdicts, les observations, les autorisations, les périodes et la
 <b>visionneuse des pièces</b>. Le bouton 🔍 à côté d'une valeur ouvre la page d'où elle vient, avec la zone surlignée
-(case de signature du vacataire en orange, légalisation en bleu, ligne du RIB, zone de la CIN…).</p>
+(case de signature du vacataire en orange, légalisation en bleu, ligne du RIB, zone de la CIN…), sur un fond quadrillé
+de « plan technique », avec une étiquette qui indique ce qui a été trouvé.</p>
 <img src="CAPTURE:10_fiche_visionneuse_signature"/>
 <p><b>Corriger</b> (✎) : la valeur corrigée remplace la valeur lue et n'est jamais écrasée par une relance de l'OCR ; une
 contradiction avec une nouvelle lecture est signalée. Un RIB est vérifié (clé) avant d'être accepté. <b>Annuler</b> rétablit
@@ -222,4 +223,23 @@ aussi choisir un port dans Paramètres › Général.</td></tr>
 <tr><td>Je change de PC</td><td>Sur l'ancien PC : sauvegarde complète <b>avec les pièces</b>. Sur le nouveau : installez
 l'application, créez un compte provisoire puis Paramètres › Sauvegardes › Restaurer.</td></tr>
 </table>
+
+<h2 class="newpage">19. Journal des opérations : annuler, rétablir, modifier</h2>
+<p>L'onglet <b>Journal des opérations</b> liste toutes vos actions, de la plus récente à la plus ancienne : corrections,
+validations, anomalies, imports SI et de pièces, rattachements, fusions, exclusions, listes d'activité, traitements OCR,
+référentiels, paramètres, modèles d'export, partages. Filtrez par type, état, dates ou texte (nom d'un enseignant, d'un
+fichier…).</p>
+<img src="CAPTURE:31_journal_operations"/>
+<ul><li><b>Annuler</b> remet les données dans l'état d'avant l'action. Si des actions plus récentes en dépendent (par
+exemple la validation d'un dossier faite après une correction), elles sont listées et annulées <b>ensemble</b>, seulement
+après votre confirmation. Si l'annulation est impossible, rien n'est modifié.</li>
+<li><b>Rétablir</b> : une annulation apparaît elle-même dans le journal ; « Rétablir » la défait.</li>
+<li><b>Modifier</b> (corrections, validations, motifs, rattachements) rouvre l'action avec ses valeurs ; la modification
+est enregistrée comme une nouvelle action, elle aussi annulable.</li>
+<li><b>Ouvrir</b> mène à la fiche ou à l'écran concerné.</li>
+<li>Il n'y a pas de limite de durée et rien n'est jamais effacé du journal. Les actions sans retour possible (fichiers
+exportés, instantanés envoyés, sauvegardes, mot de passe) sont affichées pour information, sans bouton.</li></ul>
+<img src="CAPTURE:32_annulation_dependances"/>
+<p>Sur chaque fiche enseignant, l'encadré <b>« Opérations sur ce dossier »</b> montre les mêmes boutons pour ce seul dossier.</p>
+<img src="CAPTURE:33_fiche_operations"/>
 <p class="center muted">Données de ce guide : fictives. Application 100 % locale — aucune donnée ne quitte votre PC.</p>

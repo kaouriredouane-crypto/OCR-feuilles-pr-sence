@@ -1,5 +1,19 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.1.0 — journal des opérations
+**Nouveautés**
+- Onglet **Journal des opérations** : toutes vos actions (corrections, validations, anomalies, imports SI, imports de
+  pièces, rattachements, fusions, exclusions, listes d'activité, traitements OCR, référentiels, paramètres, modèles
+  d'export, partages…) avec **Annuler**, **Rétablir** et, selon le cas, **Modifier**. Les opérations plus récentes qui
+  dépendent de celle que vous annulez sont listées et annulées avec elle après votre confirmation. Aucune limite de
+  durée ; rien n'est effacé du journal. Les actions sans retour possible (exports, instantanés, sauvegardes, mot de
+  passe) y figurent pour information.
+- Sur chaque fiche enseignant : « Opérations sur ce dossier (annuler / modifier) ».
+- Visionneuse « plan technique » : fond quadrillé, cadre cyan, repères aux coins des zones, étiquettes plus lisibles.
+
+**Migration des données** : automatique (tables du journal ajoutées). Les actions faites avant la 3.1 n'apparaissent
+pas dans le journal.
+
 ## 3.0.0 — livraison finale (phase 4)
 **Nouveautés**
 - **Paramètres › Référentiels** : table des grades FR/AR, codes banques, mots-clés de classement des pièces, indices dans

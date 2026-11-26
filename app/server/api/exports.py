@@ -56,6 +56,8 @@ def export(body: OcrExportIn):
     name = f"Controle_dossiers_{dt.date.today().strftime('%Y-%m-%d')}.xlsx"
     out = os.path.join(tmp_dir(), os.urandom(6).hex() + "-" + name)
     export_ocr.export(db, out, ids, body.si_columns)
+    from ..services import operations as OPS
+    OPS.log(db, "export", "Export « Format modèle OCR » (Excel)", reason="le fichier a quitté l'application")
     audit(db, "export « Format modèle OCR »", None, None, {"enseignants": len(ids),
                                                          "colonnes SI": len(body.si_columns)})
     return FileResponse(out, filename=name,
@@ -99,6 +101,9 @@ def custom_export(body: CustomIn):
     data, ext, mime, n = X.render(db, body.model_dump())
     safe = re.sub(r"[^\w\-]+", "_", body.name, flags=re.UNICODE).strip("_") or "Export"
     name = f"{safe}_{dt.date.today().strftime('%Y-%m-%d')}.{ext}"
+    from ..services import operations as OPS
+    OPS.log(db, "export", f"Export personnalisé « {body.name} » ({ext}, {n} enseignant(s))",
+            reason="le fichier a quitté l'application")
     audit(db, "export personnalisé", None, None, {"modèle": body.name, "format": ext, "enseignants": n,
                                                   "champs": len(body.fields), "masquage": "oui" if body.mask else "non"})
     from urllib.parse import quote
@@ -109,7 +114,9 @@ def custom_export(body: CustomIn):
 def create_template(body: TemplateIn):
     from ..services import export_custom as X
     db = get_state().db
-    tid = X.save_template(db, body.name, body.fields, body.filters, body.format, body.mask)
+    from ..services import operations as OPS
+    with OPS.operation(db, "modele_export", f"Modèle d'export « {body.name} » créé"):
+        tid = X.save_template(db, body.name, body.fields, body.filters, body.format, body.mask)
     audit(db, "modèle d'export créé", "export_template", tid, {"nom": body.name})
     return {"id": tid}
 
@@ -118,7 +125,9 @@ def create_template(body: TemplateIn):
 def update_template(tid: int, body: TemplateIn):
     from ..services import export_custom as X
     db = get_state().db
-    X.save_template(db, body.name, body.fields, body.filters, body.format, body.mask, tid)
+    from ..services import operations as OPS
+    with OPS.operation(db, "modele_export", f"Modèle d'export « {body.name} » modifié"):
+        X.save_template(db, body.name, body.fields, body.filters, body.format, body.mask, tid)
     audit(db, "modèle d'export modifié", "export_template", tid, {"nom": body.name})
     return {"id": tid}
 
@@ -127,6 +136,9 @@ def update_template(tid: int, body: TemplateIn):
 def delete_template(tid: int):
     from ..services import export_custom as X
     db = get_state().db
-    name = X.delete_template(db, tid)
+    from ..services import operations as OPS
+    nm = db.val("SELECT name FROM export_template WHERE id=?", (tid,)) or ""
+    with OPS.operation(db, "modele_export", f"Modèle d'export « {nm} » supprimé"):
+        name = X.delete_template(db, tid)
     audit(db, "modèle d'export supprimé", "export_template", tid, {"nom": name})
     return {"ok": True}

@@ -74,6 +74,8 @@ def audit_export(action: str = "", q: str = "", du: str = "", au: str = ""):
     name = f"Journal_audit_{dt.date.today().strftime('%Y-%m-%d')}.xlsx"
     out = os.path.join(tmp_dir(), os.urandom(6).hex() + "-" + name)
     wb.save(out)
+    from ..services import operations as OPS
+    OPS.log(get_state().db, "export", "Journal d'audit exporté (Excel)", reason="le fichier a quitté l'application")
     log_audit(get_state().db, "journal d'audit exporté", None, None, {"lignes": len(rows)})
     return FileResponse(out, filename=name, background=BackgroundTask(lambda: os.path.exists(out) and os.remove(out)),
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -104,8 +106,11 @@ def migration_get():
 def migration_apply(body: MigrationApply):
     from ..services import anomalies, migration
     db = get_state().db
-    r = migration.apply(db, body.indexes, body.with_validations)
-    anomalies.compute(db)
+    from ..services import operations as OPS
+    with OPS.operation(db, "reprise_v18", "Reprise du fichier de l'ancienne version (v1.8)") as op:
+        r = migration.apply(db, body.indexes, body.with_validations)
+        anomalies.compute(db)
+        op["label"] += f" : {r['corrections']} correction(s), {r['validations']} validation(s)"
     log_audit(db, "reprise du fichier v1.8", None, None, {"corrections": r["corrections"],
                                                          "refusées": len(r["refusees"]), "validations": r["validations"]})
     return r
@@ -131,7 +136,9 @@ def save(body: SettingsIn):
     if body.ocr_workers is not None:
         if not 1 <= body.ocr_workers <= 16:
             raise ValueError("Nombre de lectures en parallèle : entre 1 et 16.")
-        db.set_setting("ocr_workers", body.ocr_workers)
+        from ..services import operations as OPS
+        with OPS.operation(db, "parametre", f"Lectures OCR en parallèle : {body.ocr_workers}"):
+            db.set_setting("ocr_workers", body.ocr_workers)
         log_audit(db, "paramètre modifié", "settings", "ocr_workers", {"valeur": body.ocr_workers})
     return settings()
 
@@ -199,7 +206,10 @@ def set_appearance(body: AppearanceIn):
             if pix.width > 2000 or pix.height > 2000:
                 raise ValueError("Logo trop grand (2000 × 2000 pixels au plus).")
             cur["logo"] = body.logo
-    db.set_setting("appearance", cur)
+    from ..services import operations as OPS
+    with OPS.operation(db, "parametre", f"Apparence (thème {cur['theme']}, couleur {cur['primary']}"
+                       f"{', logo' if cur['logo'] else ''})"):
+        db.set_setting("appearance", cur)
     log_audit(db, "paramètre modifié", "settings", "apparence",
               {"couleur": cur["primary"], "thème": cur["theme"], "logo": "oui" if cur["logo"] else "non"})
     return cur
@@ -226,6 +236,9 @@ def set_port(body: PortIn):
     if body.port == int(db.get_setting("share_port") or 8742):
         raise ValueError("Ce port est déjà celui du partage réseau : choisissez-en un autre.")
     save_prefs(port=body.port)
+    from ..services import operations as OPS
+    OPS.log(db, "parametre", f"Port local : {body.port}",
+            reason="réglage enregistré hors de la base ; modifiable dans Paramètres")
     log_audit(db, "paramètre modifié", "settings", "port local", {"port": body.port})
     return get_port()
 

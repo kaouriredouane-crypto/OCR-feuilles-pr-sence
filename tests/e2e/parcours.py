@@ -417,11 +417,42 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.click("#ap-save")
         expect(page.locator("html[data-theme=sombre]")).to_have_count(0)
 
+        # journal des opérations (3.1) : annuler une correction → la validation qui en dépend est proposée avec elle,
+        # puis rétablir ; historique sur la fiche
+        page.click("a[data-tab=operations]")
+        expect(page.locator("h1", has_text="Journal des opérations")).to_be_visible()
+        corr = page.locator("table.ops tbody tr", has_text="Privé/public » – FICTIF Nadia").first
+        expect(corr).to_be_visible()
+        shot(page, "31_journal_operations")
+        corr.locator("button[data-act=undo]").click()
+        expect(page.locator(".modal .notice.warn", has_text="1 opération(s) plus récente(s)")).to_be_visible()
+        expect(page.locator(".modal li", has_text="Validation du dossier – FICTIF Nadia")).to_be_visible()
+        shot(page, "32_annulation_dependances")
+        page.locator(".modal button", has_text="Annuler les 2 opérations").click()
+        expect(page.locator(".toast.ok", has_text="2 opération(s) annulée(s)")).to_be_visible()
+        top = page.locator("table.ops tbody tr").first
+        expect(top).to_contain_text("Annulation : Correction « Privé/public » – FICTIF Nadia")
+        nadia = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=Nadia')).json())[0].id")
+        f = page.evaluate(f"async () => (await (await fetch('/api/teachers/{nadia}')).json()).values.secteur")
+        assert f != "Privé", f
+        top.locator("button[data-act=undo]", has_text="Rétablir").click()
+        page.locator(".modal button", has_text="Rétablir").click()
+        expect(page.locator(".toast.ok", has_text="rétablie")).to_be_visible()
+        f = page.evaluate(f"async () => (await (await fetch('/api/teachers/{nadia}')).json()).values.secteur")
+        assert f == "Privé", f
+        page.evaluate(f"() => {{ location.hash = '#/fiche?id={nadia}'; }}")
+        expect(page.locator(".notice", has_text="Validé le")).to_be_visible()
+        page.locator("#fiche-ops summary").click()
+        expect(page.locator("#fiche-ops table.ops tbody tr").first).to_be_visible()
+        page.locator("#fiche-ops").scroll_into_view_if_needed()
+        shot(page, "33_fiche_operations")
+
         # 8. journal d'audit
         page.click("a[data-tab=journal]")
         expect(page.locator("td", has_text="import SI validé")).to_be_visible()
         expect(page.locator("td", has_text="correction manuelle")).to_be_visible()
         expect(page.locator("td", has_text="référentiel modifié").first).to_be_visible()
+        expect(page.locator("td", has_text="opération annulée").first).to_be_visible()
         shot(page, "18_journal_audit")
         browser.close()
     # les refus volontaires (400 : RIB à clé fausse, motif manquant) sont affichés à l'utilisateur : attendus

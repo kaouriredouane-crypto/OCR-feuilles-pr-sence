@@ -51,7 +51,9 @@ def set_active(body: ActiveIn):
         st.share.start(int(db.get_setting("share_port") or SH.DEFAULT_PORT))     # ValueError si le port est pris
     else:
         st.share.stop()
-    db.set_setting("share_active", body.active)
+    from ..services import operations as OPS
+    with OPS.operation(db, "partage", "Partage réseau activé" if body.active else "Partage réseau désactivé"):
+        db.set_setting("share_active", body.active)
     audit(db, "partage activé" if body.active else "partage désactivé", None, None,
           {"port": db.get_setting("share_port") or SH.DEFAULT_PORT})
     return shares()
@@ -71,8 +73,10 @@ class ShareIn(BaseModel):
 def create(body: ShareIn):
     st = get_state()
     db = st.db
-    sid, tok = SH.create(db, body.recipient, body.sections, body.filters, body.show_cin, body.show_rib,
-                         body.allow_pieces, body.expires_at)
+    from ..services import operations as OPS
+    with OPS.operation(db, "partage", f"Lien de partage créé pour « {body.recipient} »"):
+        sid, tok = SH.create(db, body.recipient, body.sections, body.filters, body.show_cin, body.show_rib,
+                             body.allow_pieces, body.expires_at)
     audit(db, "partage créé", "share", sid, {"destinataire": body.recipient, "rubriques": ", ".join(body.sections),
                                             "CIN visible": "oui" if body.show_cin else "non",
                                             "RIB visible": "oui" if body.show_rib else "non",
@@ -84,7 +88,10 @@ def create(body: ShareIn):
 @router.post("/shares/{sid}/revoke")
 def revoke(sid: int):
     db = get_state().db
-    who = SH.revoke(db, sid)
+    from ..services import operations as OPS
+    rec = db.val("SELECT recipient FROM share WHERE id=?", (sid,)) or ""
+    with OPS.operation(db, "partage", f"Lien de partage de « {rec} » révoqué"):
+        who = SH.revoke(db, sid)
     audit(db, "partage révoqué", "share", sid, {"destinataire": who})
     return {"ok": True}
 
@@ -113,6 +120,9 @@ def snapshot(body: SnapshotIn):
     db = get_state().db
     html = SH.snapshot_html(db, body.title, body.sections, body.filters, body.show_cin, body.show_rib, body.password,
                             body.expires_at, body.filter_label)
+    from ..services import operations as OPS
+    OPS.log(db, "instantane", f"Instantané protégé « {body.title or 'sans titre'} »",
+            reason="un fichier envoyé ne peut pas être révoqué")
     audit(db, "instantané protégé créé", None, None, {"titre": body.title, "rubriques": ", ".join(body.sections),
                                                       "expire le": body.expires_at,
                                                       "CIN visible": "oui" if body.show_cin else "non",
