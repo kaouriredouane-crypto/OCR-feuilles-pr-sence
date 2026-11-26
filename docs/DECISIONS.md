@@ -538,3 +538,21 @@ qu'après validation de l'utilisateur.
   ronds aux coins des zones, étiquettes à plat (texte foncé sur blanc), remplissage des zones légèrement renforcé par
   rapport à la maquette. Couleurs des zones et des statuts inchangées ; le reste de l'interface garde ses ombres légères.
 
+## Version 3.2.0 — refonte visuelle (demande du 26/11/2026 : « améliorer l'interface », sans direction imposée)
+
+### D-086 — Choix de conception (pris en autonomie, à la demande de l'utilisateur)
+- Aucun outil externe (consigne de l'utilisateur ; la recherche Firecrawl, facultative, n'a pas été utilisée) ; aucun
+  paquet ajouté ; mêmes fichiers, mêmes identifiants (les tests de bout en bout passent sans modification de sélecteur).
+- **Page d'accueil (connexion, premier lancement, mot de passe oublié)** : présentation de l'application à gauche
+  (couleur principale, quadrillage discret rappelant la visionneuse « plan technique », 3 promesses : lecture
+  automatique, données locales chiffrées, actions réversibles), formulaire à droite ; empilée sur mobile.
+- **Navigation** regroupée par étape du travail (Pilotage, Préparer, Contrôler, Diffuser, Administrer). Bandeau du haut
+  blanc avec un liseré de la couleur principale (au lieu d'un aplat bleu : moins fatigant pour un usage prolongé).
+- **Jetons de style** : gris neutres, une seule couleur d'accent (paramétrable), coins 8 à 14 px, contrôles de 36 px,
+  ombres très légères, chiffres tabulaires dans les tableaux et indicateurs, focus visible (anneau de couleur). Palette
+  des statuts **inchangée** (Excel). Police système conservée (cahier des charges § 11).
+- **Indicateurs** : cartes de largeur égale, chiffre plus grand, flèche au survol (fin des contours bleus partout).
+- **Mobile (≤ 900 px)** : menu escamotable (☰), filtre global replié derrière un bouton, une colonne, journal des
+  opérations en cartes, tableaux de valeurs sans débordement ; vérifié à 390 px (aucun défilement horizontal).
+- Animations courtes (≤ 0,16 s) désactivées si Windows demande de réduire les animations.
+

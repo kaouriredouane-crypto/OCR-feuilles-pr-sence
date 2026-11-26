@@ -1,5 +1,13 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.2.0 — refonte visuelle
+- Nouvelle page d'accueil (connexion) qui présente l'application ; écran de premier lancement et « mot de passe oublié »
+  assortis.
+- Menu regroupé par étape (Pilotage, Préparer, Contrôler, Diffuser, Administrer) ; bandeau plus sobre ; boutons, champs,
+  tableaux, indicateurs et fenêtres harmonisés ; lecture plus confortable. Couleurs des statuts inchangées.
+- Utilisable sur téléphone ou tablette : menu ☰, filtre global repliable, journal des opérations en cartes.
+- Aucune donnée ni fonction modifiée ; aucune migration.
+
 ## 3.1.0 — journal des opérations
 **Nouveautés**
 - Onglet **Journal des opérations** : toutes vos actions (corrections, validations, anomalies, imports SI, imports de

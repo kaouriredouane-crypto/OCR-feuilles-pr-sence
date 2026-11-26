@@ -89,7 +89,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         exe = os.environ.get("CHROMIUM") or "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"
         browser = pw.chromium.launch(executable_path=exe if os.path.exists(exe) else None)
         ctx = browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR",
-                                  accept_downloads=True)
+                                  accept_downloads=True, reduced_motion="reduce")
         page = ctx.new_page()
         page.on("console", lambda m: problems.append(f"console {m.type}: {m.text}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"erreur JS : {e}"))
@@ -313,7 +313,8 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator(".modal button", has_text="J'ai copié le lien").click()
         import re as _re
         local = _re.sub(r"^http://[^/:]+", "http://127.0.0.1", link)
-        guest = ctx.browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR")
+        guest = ctx.browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR",
+                                        reduced_motion="reduce")
         gp = guest.new_page()
         gp.on("pageerror", lambda e: problems.append(f"erreur JS (partage) : {e}"))
         gp.goto(local)
@@ -350,7 +351,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         dl.value.save_as(snap)
         shot(page, "25_partages")
         sp = ctx.browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2,
-                                     locale="fr-FR").new_page()
+                                     locale="fr-FR", reduced_motion="reduce").new_page()
         sp.on("pageerror", lambda e: problems.append(f"erreur JS (instantané) : {e}"))
         sp.goto("file://" + snap)
         sp.fill("#pw", "mauvais mot de passe")

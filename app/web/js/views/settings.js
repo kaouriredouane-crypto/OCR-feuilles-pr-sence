@@ -257,7 +257,7 @@ async function renderAppearance(body) {
   fill(body, h("div.card", h("h2", "Apparence"),
     h("p", "Thème", h("br"), themes),
     h("p.small.muted", "Le thème sombre garde les couleurs des statuts de l'Excel ; le thème clair reste conseillé pour un travail prolongé sur les pièces."),
-    h("label.field", { for: "ap-color" }, "Couleur principale", h("small", "Barre du haut et boutons principaux. Une couleur trop claire est refusée (texte blanc illisible)."),
+    h("label.field", { for: "ap-color" }, "Couleur principale", h("small", "Liseré du bandeau, onglet actif, page d'accueil et boutons principaux. Une couleur trop claire est refusée (texte blanc illisible)."),
       h("div.row", color, h("button", { type: "button", onclick: () => { color.value = "#1f4e79"; } }, "Couleur d'origine"))),
     h("label.field", { for: "ap-title" }, "Nom affiché (facultatif)", title),
     h("label.field", { for: "ap-logo" }, "Logo (PNG ou JPEG, 300 Ko au plus ; aucun logo par défaut)", file), preview,

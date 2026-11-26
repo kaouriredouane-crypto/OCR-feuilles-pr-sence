@@ -1,5 +1,5 @@
 body { margin: 0; }
-.topbar .ro { background: rgba(255,255,255,.18); border-radius: 999px; padding: .15rem .7rem; font-size: .85em; }
+.topbar .ro { background: var(--primary-light); color: var(--primary); border-radius: 999px; padding: .15rem .7rem; font-size: .85em; font-weight: 600; }
 #share { max-width: 1400px; margin: 0 auto; padding: 1rem 1.2rem 3rem; }
 .share-tabs { display: flex; gap: .4rem; border-bottom: 1px solid var(--border); margin: .6rem 0 1rem; flex-wrap: wrap; }
 .share-tabs button { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; background: transparent; }
