@@ -79,7 +79,8 @@ def main(url, work, zip_for_server=None, legacy=False):
         p = os.path.join(work, "captures", name + ".png")
         # notifications masquées sur les captures (sauf quand elles sont le sujet), pour le guide d'utilisation
         keep = name in ("11_fiche_correction_validation",)
-        page.evaluate("k => { const t = document.getElementById('toasts'); if (t && !k) t.style.visibility = 'hidden'; }", keep)
+        page.evaluate("k => { const t = document.getElementById('toasts'); if (t && !k) t.style.visibility = 'hidden'; }",
+                      keep)
         page.screenshot(path=p)
         page.evaluate("() => { const t = document.getElementById('toasts'); if (t) t.style.visibility = ''; }")
         shots.append(p)
