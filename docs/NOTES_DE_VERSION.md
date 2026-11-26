@@ -1,5 +1,28 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.3.0 — reclassement des pièces, ajout manuel, tableau de bord « cabinet »
+**Corrections**
+- **Rattachement des fichiers non rattachés** (Imports) : choisir un enseignant dans la liste puis « Rattacher » ne
+  donne plus « Choisissez un enseignant dans la liste proposée ». Même correction pour les noms non reconnus des listes
+  d'activité.
+- Note PDF du tableau de bord : plus de traits bleus parasites sur les pages 2 et suivantes.
+
+**Nouveautés**
+- **Reclasser une page** depuis la fiche : dans la visionneuse (🔍), sous la page, « Type de cette page » → par exemple
+  **CV** pour un CV que l'OCR avait pris pour un diplôme ; cochez « toute la pièce » pour toutes ses pages. Le dossier est
+  recalculé tout de suite (sans relire), le champ CV passe à « Oui ». « Classement automatique » rend le choix de l'OCR.
+- **Ajouter une pièce sur un champ** : bouton 📎 à côté de CV, Diplôme, CIN, RIB, Contrat, Attestation, Pièce
+  justificative, Autorisation → choisissez le fichier ; il est rattaché, classé dans ce type et lu par l'OCR.
+- Les deux actions s'annulent depuis le Journal des opérations ; la correction manuelle d'un champ reste possible.
+- **Tableau de bord refondu** (standards de reporting des cabinets, IBCS) : « Messages clés » en tête, 5 indicateurs
+  phares avec écart et tendance (dont le nouveau **« Prêts pour paiement »** : contrat valide + RIB certain +
+  autorisation de l'année), entonnoir de traitement, conformité par domaine, Pareto des pièces manquantes, fiabilité,
+  évolution, matrice des départements (cliquable), indicateurs détaillés repliables. Note PDF en 4 pages (titre =
+  constat principal).
+
+**Migration des données** : automatique (migration 7 : types de page imposés, historique des indicateurs). Les
+tendances se construisent à partir des prochains imports et lectures.
+
 ## 3.2.0 — refonte visuelle
 - Nouvelle page d'accueil (connexion) qui présente l'application ; écran de premier lancement et « mot de passe oublié »
   assortis.

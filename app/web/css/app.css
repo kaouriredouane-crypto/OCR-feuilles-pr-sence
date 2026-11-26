@@ -458,3 +458,49 @@ a.btn { display: inline-flex; text-decoration: none; color: var(--text); }
 .reclass-bar select { min-height: 30px; font-size: 13px; max-width: 220px; }
 .page-btn.forced { border-style: dashed; border-color: var(--primary); }
 
+/* ---- tableau de bord « cabinet » (3.3, D-088) */
+.dash-head { display: flex; align-items: flex-start; gap: .6rem; flex-wrap: wrap; margin-bottom: .9rem; }
+.dash-head h1 { margin: 0 0 .15rem; }
+.dash-head .spacer { flex: 1; }
+.dash-meta { margin: 0; color: var(--muted); font-size: .9em; }
+.insights ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.insights li { display: flex; gap: .65rem; align-items: baseline; line-height: 1.45; }
+.insights .tone { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 3px; transform: translateY(1px); }
+.hero-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .8rem; margin-bottom: 1.1rem; }
+button.hero-kpi { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; text-align: left; min-height: 0; padding: 1rem 1.05rem .9rem;
+  border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text); font: inherit; }
+button.hero-kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); box-shadow: var(--shadow); background: var(--surface); }
+button.hero-kpi:active { transform: none; }
+.hk-label { font-size: .7rem; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.hk-value { white-space: nowrap; font-size: 2.15rem; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.hk-unit { font-size: .5em; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.hk-sub { color: var(--muted); font-size: .84em; }
+.hk-bar { display: block; height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--surface)); overflow: hidden; margin: .25rem 0 .1rem; }
+.hk-bar i { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
+.hk-row { display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem; min-width: 0; }
+.hk-foot { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .4rem; font-size: .78em; margin-top: auto; padding-top: .2rem; }
+.delta { font-weight: 650; padding: .05rem .4rem; border-radius: 999px; white-space: nowrap; }
+.delta.good { color: #1e6b41; background: #e6f4ec; } .delta.bad { color: #a12a1e; background: #fdecea; }
+.delta.flat, .delta.none { color: var(--muted); background: var(--surface-2); font-weight: 500; }
+.spark { flex: 0 1 84px; width: 84px; min-width: 40px; height: 26px; margin-bottom: .2rem; overflow: visible; }
+.dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
+.dash-grid > .card, .stack-col > .card { margin-bottom: 1.1rem; }
+.stack-col { display: flex; flex-direction: column; min-width: 0; }
+.chart-card h2 { margin-bottom: .2rem; }
+.chart-sub { margin: 0 0 .7rem; color: var(--muted); font-size: .85em; }
+.chart-note { margin: .5rem 0 0; color: var(--muted); font-size: .85em; }
+.heat-scroll { max-height: 460px; border: 0; }
+table.heatmap td.num, table.heatmap th:not(:first-child) { text-align: right; white-space: nowrap; }
+table.heatmap td.heat { font-weight: 600; border-bottom: 2px solid var(--surface); }
+table.heatmap td.bad { color: #b42318; font-weight: 650; }
+table.heatmap tbody tr:hover td:first-child { color: var(--primary); }
+.kpi-details > summary { margin-bottom: .2rem; }
+[data-theme="sombre"] .delta.good { color: #8fe0b0; background: #173326; } [data-theme="sombre"] .delta.bad { color: #ffb4a8; background: #3a1614; }
+@media (max-width: 1200px) { .hero-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .hk-value { font-size: 1.7rem; }
+  .hero-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .dash-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .dash-head .spacer { display: none; }
+}

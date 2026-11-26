@@ -556,3 +556,50 @@ qu'après validation de l'utilisateur.
   opérations en cartes, tableaux de valeurs sans débordement ; vérifié à 390 px (aucun défilement horizontal).
 - Animations courtes (≤ 0,16 s) désactivées si Windows demande de réduire les animations.
 
+
+## Version 3.3.0 — reclassement des pièces, ajout manuel, tableau de bord « cabinet » (demande du 26/11/2026)
+
+### D-087 — Rattachement manuel, reclassement d'une page, ajout d'une pièce sur un champ
+- **Rattachement des fichiers non rattachés (anomalie signalée)** : la liste de suggestions était partagée entre toutes
+  les lignes et se vidait quand le choix d'une suggestion relançait la recherche avec le libellé complet (« NOM Prénom –
+  Département ») ; le bouton « Rattacher » ne retrouvait alors plus l'enseignant (« Choisissez un enseignant dans la
+  liste proposée »). Correction : une liste propre à chaque ligne (`teacherPicker`), libellés choisis mémorisés, recherche
+  serveur sur la partie avant « – ». Même composant dans Périodes et autorisations (noms non reconnus).
+- **Reclasser une page** (cas : un CV classé « diplôme » par l'OCR, champ CV à « Non ») : dans la visionneuse de la
+  fiche, sous la page, « Type de cette page » (ou « toute la pièce ») → CV, Diplôme, CIN, RIB, Contrat, attestations,
+  autorisation… ou « Classement automatique ». Le choix est enregistré (table `page_type_override`, migration 7), le
+  dossier est **recalculé immédiatement à partir des lectures déjà faites** (pas de nouvelle lecture OCR). Les règles du
+  moteur ne changent pas : seul le type de la page est imposé ; les pages suivantes sans titre suivent toujours la
+  règle de continuité (A3) ; une page imposée est marquée ✎ dans la liste des pages.
+- **Ajouter une pièce sur un champ** : bouton 📎 à côté des champs liés à une pièce (CV, Diplôme, CIN, RIB, Contrat,
+  Attestation, Pièce justificative, Autorisation) → choix du fichier (PDF, image, Word), type proposé selon le champ ;
+  la pièce est chiffrée, rattachée à l'enseignant, son type est imposé, puis elle est lue par l'OCR (file d'attente).
+- Les deux actions sont des opérations du journal (« Reclassement de pièce », « Pièce ajoutée à la main ») : annuler
+  rend le classement automatique (ou retire la pièce) et recalcule le dossier dans la même opération (tout ou rien).
+- La correction manuelle d'un champ reste possible et reste prioritaire sur la valeur recalculée.
+
+### D-088 — Tableau de bord niveau « cabinet » (IBCS / ISO 24896)
+- Recherche Firecrawl (requête générique sur les standards de reporting des cabinets, aucune donnée du projet) :
+  principes IBCS « SUCCESS » retenus — **message d'abord** (titre de la note = constat principal, « Messages clés »),
+  titres qui disent la mesure, l'unité et le périmètre, **étiquettes de valeur sur les barres** plutôt qu'axes et
+  quadrillages, échelles cohérentes, une couleur d'accent (couleur principale) + couleurs sémantiques (vert / orange /
+  rouge réservées aux seuils), aucun effet 3D ni camembert.
+- **Indicateurs phares** (5 cartes) : Prêts pour paiement, Dossiers complets, Dossiers validés, Couverture OCR,
+  Anomalies bloquantes ; chacune avec numérateur / dénominateur, barre de progression, écart avec le calcul précédent
+  (▲ / ▼ / = stable, vert si l'évolution va dans le bon sens) et courbe de tendance (historique des instantanés,
+  colonne `kpis_json`, migration 7). Un clic ouvre la liste exacte des enseignants comptés.
+- **Nouvel indicateur « Prêt pour paiement »** (définition proposée, à valider par l'utilisateur) : contrat signé et
+  légalisé (ou corrigé « Oui – signé et légalisé ») **et** RIB certain (100 %) **et** autorisation de l'année présente.
+  Autres ajouts : « Corrigés à la main », « Score de fiabilité sous le seuil », « Sans aucune pièce ».
+- **Analyses** : entonnoir de traitement (SI → au moins une pièce → lu → complet → prêt → validé), conformité par
+  domaine (barres sur fond 100 %, seuils 80 % / 50 %), pièces manquantes en **Pareto** (barres + part cumulée),
+  fiabilité de la lecture, évolution import après import (prêts, complets, validés), avancement de la validation,
+  secteur d'origine, **matrice des départements** (carte de chaleur ; un clic filtre le tableau de bord).
+- **Note PDF** : page 1 = titre-constat, messages clés, indicateurs phares, conformité ; page 2-3 = graphiques (rangés
+  par hauteur) ; dernière page = matrice des départements, priorités, définitions.
+- Tout reste local : Chart.js déjà embarqué, courbes de tendance en SVG généré sur place.
+
+### D-089 — PDF : un rendu par page explicite
+- Avec une seule mise en page (« Story ») MuPDF 1.26 redessinait, sur les pages suivant un saut de page, les fonds
+  d'entête de tableau déjà posés (traits bleus fantômes). `html_to_pdf` met désormais en page chaque partie séparée par
+  `<!--saut-de-page-->` indépendamment (test `test_pdf_saut_de_page_sans_fonds_fantomes`).

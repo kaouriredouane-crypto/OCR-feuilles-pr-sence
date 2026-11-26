@@ -219,6 +219,20 @@ exacte des enseignants comptés (même définition côté grille).
   conforme, RIB absent, pas encore traité, sans autorisation de l'année, écart SI) ; triés par nombre de critères.
 - **Évolution import après import** : un point à chaque import SI validé et à chaque fin de lecture OCR (vacataires
   présents dans le SI, sans filtre) : enseignants, nouveaux, sortis, % de dossiers complets.
+- **Prêt pour paiement** (v3.3) : contrat valide (signé et légalisé, ou corrigé « Oui – signé et légalisé ») **et**
+  RIB certain (100 %) **et** autorisation de l'année universitaire en cours présente (A13). Taux sur l'effectif filtré.
+- **Indicateurs phares** (v3.3) : prêts pour paiement (/ effectif), complets (/ traités), validés (/ effectif),
+  couverture OCR = traités / effectif, anomalies bloquantes (nombre de dossiers). Écart = différence avec le dernier
+  instantané dont les valeurs diffèrent (points de pourcentage) ; tendance = instantanés successifs (import SI, fin de
+  lecture OCR), même périmètre (sans filtre, ou période en cours).
+- **Autres indicateurs v3.3** : « Corrigés à la main » (au moins une correction manuelle) ; « Score de fiabilité sous
+  le seuil » (ligne jaune de l'Excel) ; « Sans aucune pièce » (« AUCUN FICHIER »).
+- **Entonnoir** : enseignants du SI → au moins une pièce rattachée → lus par l'OCR → complets → prêts pour paiement →
+  validés. **Conformité par domaine** (parmi les traités) : pièces complètes, contrat valide, grade conforme, RIB
+  certain, autorisation de l'année. **Pareto** : pièces manquantes triées, part cumulée. **Matrice des départements** :
+  mêmes taux par département d'attache (donnée SI).
+- **Reclassement d'une page** (v3.3) : le type imposé par l'utilisateur remplace le classement automatique de cette page
+  (ou de toute la pièce) ; les règles A1 à A16 s'appliquent ensuite sans changement, continuité des pages comprise.
 
 ## A18. Référentiels modifiables (application v3.0, phase 4) [tests/app/test_referentials.py]
 - L'utilisateur peut modifier, dans Paramètres › Référentiels, les **listes** utilisées par les règles : table des

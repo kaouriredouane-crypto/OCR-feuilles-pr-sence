@@ -264,6 +264,15 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator("button.kpi[data-kpi=actifs] b")).to_have_text("4")          # période en cours (S1)
         shot(page, "19_tableau_de_bord")
         page.screenshot(path=os.path.join(work, "captures", "19b_tableau_de_bord_complet.png"), full_page=True)
+        # 3.3 : analyses (entonnoir, conformité, Pareto…) et matrice des départements, pour le guide
+        page.locator("h2", has_text="Entonnoir de traitement").scroll_into_view_if_needed()
+        page.evaluate("() => { document.querySelector('.dash-grid').scrollIntoView({block: 'start'}); window.scrollBy(0, -96); }")
+        page.wait_for_timeout(300)
+        shot(page, "19c_tableau_de_bord_analyses")
+        page.evaluate("() => { document.querySelector('table.heatmap').closest('.card').scrollIntoView({block: 'start'}); window.scrollBy(0, -96); }")
+        page.wait_for_timeout(300)
+        shot(page, "19d_matrice_departements")
+        page.evaluate("() => window.scrollTo(0, 0)")
         with page.expect_download(timeout=120_000) as dl:
             page.click("text=Exporter en PDF")
         pdf = os.path.join(work, "tableau_de_bord.pdf")

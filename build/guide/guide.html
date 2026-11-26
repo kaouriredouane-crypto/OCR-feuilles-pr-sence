@@ -79,8 +79,8 @@ archivés, jamais supprimés.</p>
 rattachés automatiquement aux enseignants d'après les noms des dossiers et des fichiers. Les pièces sont copiées chiffrées :
 vous pouvez ensuite déplacer ou supprimer le ZIP d'origine.</p>
 <img src="CAPTURE:06_fichiers_rattaches"/>
-<p>Les fichiers que l'application n'a pas su attribuer apparaissent dans « Fichiers non attribués » : choisissez
-l'enseignant à la main. Si vous importez les pièces avant l'extrait SI, elles seront rattachées automatiquement à
+<p>Les fichiers que l'application n'a pas su attribuer apparaissent dans « Fichiers non attribués » : tapez les
+premières lettres du nom, choisissez l'enseignant dans la liste proposée, puis <b>« Rattacher »</b>. Si vous importez les pièces avant l'extrait SI, elles seront rattachées automatiquement à
 l'import de l'extrait.</p>
 
 <h2 class="newpage">6. Lancer le traitement OCR</h2>
@@ -114,6 +114,17 @@ contradiction avec une nouvelle lecture est signalée. Un RIB est vérifié (cl�
 la valeur lue. <b>« Valider le dossier »</b> fige les valeurs ; toute modification ultérieure passe la ligne en bleu.</p>
 <img src="CAPTURE:11_fiche_correction_validation"/>
 <p>Raccourcis : <b>J</b> / <b>K</b> dossier suivant / précédent, <b>Ctrl + Entrée</b> valider.</p>
+<p><b>Une pièce mal reconnue ?</b> Par exemple un CV que l'OCR a pris pour un diplôme (le champ CV indique « Non »).
+Ouvrez la pièce dans la visionneuse (🔍), puis, sous la page, choisissez le bon type dans <b>« Type de cette page »</b>
+(cochez « toute la pièce » si toutes ses pages sont concernées) et cliquez sur <b>« Appliquer »</b>. Le dossier est
+recalculé aussitôt, sans relire la pièce : le champ CV passe à « Oui ». La page reclassée est marquée ✎ ;
+« Classement automatique » rend le choix de l'OCR.</p>
+<img src="CAPTURE:34_reclassement_page"/>
+<p><b>Une pièce manquante que vous avez sous la main ?</b> Cliquez sur 📎 à côté du champ (CV, Diplôme, CIN, RIB,
+Contrat, Attestation, Pièce justificative, Autorisation), choisissez le fichier (PDF, image ou Word) puis
+<b>« Ajouter et lire »</b> : la pièce est rattachée au dossier, classée dans ce type et lue par l'OCR. Ces deux actions
+s'annulent depuis le Journal des opérations. La correction manuelle (✎) reste toujours possible.</p>
+<img src="CAPTURE:35_ajout_piece_champ"/>
 
 <h2 class="newpage">9. À traiter</h2>
 <p>Les anomalies sont regroupées par type et gravité : grades non conformes, contrats non signés ou non légalisés, RIB
@@ -129,13 +140,24 @@ autorisations vérifie qu'une autorisation de l'année en cours figure dans les 
 <img src="CAPTURE:14_periodes_et_autorisations"/>
 
 <h2 class="newpage">11. Tableau de bord</h2>
-<p>L'écran d'accueil résume la situation : enseignants, nouveaux, sortis, dossiers complets, contrats, grades, RIB, écarts,
-autorisations. <b>Chaque indicateur est cliquable</b> : il ouvre la liste exacte des enseignants comptés. Les graphiques
-montrent les pièces manquantes les plus fréquentes, l'avancement de la validation, la répartition public / privé, le score
-moyen par département et l'évolution import après import.</p>
-<img src="CAPTURE:19b_tableau_de_bord_complet" class="tall"/>
-<p>La carte <b>Priorités</b> liste les dossiers à traiter en premier selon les critères que vous choisissez (« Critères… »).
-<b>« Exporter en PDF »</b> produit un document à diffuser (indicateurs, graphiques, priorités).</p>
+<p>L'écran d'accueil se lit de haut en bas, comme une note de synthèse : d'abord les <b>Messages clés</b> (les constats
+à retenir, rédigés automatiquement), puis cinq <b>indicateurs phares</b> : <b>Prêts pour paiement</b> (contrat signé et
+légalisé, RIB certain et autorisation de l'année), dossiers complets, dossiers validés, couverture OCR (part des dossiers
+lus) et anomalies bloquantes. Chaque carte donne le nombre exact (« 3 sur 7 »), l'écart avec le calcul précédent
+(▲ vert si la situation s'améliore, ▼ rouge sinon) et une petite courbe de tendance. <b>Chaque indicateur est
+cliquable</b> : il ouvre la liste exacte des enseignants comptés.</p>
+<img src="CAPTURE:19_tableau_de_bord"/>
+<p>Les <b>analyses</b> suivent : l'entonnoir de traitement (du SI jusqu'aux dossiers validés), la conformité par domaine
+(barre verte foncée à partir de 80 %, orange de 50 à 79 %, rouge en dessous), les pièces manquantes en analyse de
+<b>Pareto</b> (les quelques pièces qui expliquent la majorité des manques), la fiabilité de la lecture, l'évolution
+import après import, l'avancement de la validation et le secteur d'origine.</p>
+<img src="CAPTURE:19c_tableau_de_bord_analyses"/>
+<p>La <b>matrice des départements</b> donne les mêmes taux par département (couleur d'autant plus foncée que le taux est
+élevé) : un clic sur une ligne filtre tout le tableau de bord sur ce département. Les « Indicateurs détaillés » (contrats,
+grades, RIB, contrôles…) restent disponibles plus bas, ainsi que la carte <b>Priorités</b> (critères réglables par
+« Critères… »). <b>« Exporter en PDF »</b> produit une note de 4 pages à diffuser : constat principal en titre, messages
+clés, indicateurs phares, graphiques, matrice, priorités et définitions.</p>
+<img src="CAPTURE:19d_matrice_departements"/>
 
 <h2 class="newpage">12. Exports</h2>
 <p><b>Export personnalisé :</b> cochez les champs (identité, colonnes du SI, contrôle des pièces, statuts, périodes,

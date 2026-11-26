@@ -16,21 +16,29 @@ def esc(v):
     return H.escape("" if v is None else str(v))
 
 
+# saut de page explicite : chaque partie est mise en page par sa propre « Story ». Avec une seule Story, MuPDF 1.26
+# redessine sur les pages suivantes les fonds de tableau (entêtes) déjà posés après un saut de page (traits fantômes).
+PAGE_BREAK = "<!--saut-de-page-->"
+
+
 def html_to_pdf(body_html, images=None, landscape=True):
     import fitz
     arch = fitz.Archive()
     for name, data in (images or {}).items():
         arch.add(data, name)
-    story = fitz.Story(html=f"<html><body>{body_html}</body></html>", archive=arch, user_css=CSS)
     out = io.BytesIO()
     w = fitz.DocumentWriter(out)
     mb = fitz.paper_rect("a4-l" if landscape else "a4")
     where = mb + (30, 30, -30, -30)
-    more = 1
-    while more:
-        dev = w.begin_page(mb)
-        more, _ = story.place(where)
-        story.draw(dev)
-        w.end_page()
+    for part in body_html.split(PAGE_BREAK):
+        if not part.strip():
+            continue
+        story = fitz.Story(html=f"<html><body>{part}</body></html>", archive=arch, user_css=CSS)
+        more = 1
+        while more:
+            dev = w.begin_page(mb)
+            more, _ = story.place(where)
+            story.draw(dev)
+            w.end_page()
     w.close()
     return out.getvalue()

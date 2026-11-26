@@ -78,5 +78,59 @@ def test_api_criteres_kpi_et_pdf(client, tmp_path):
     doc = fitz.open(stream=r.content, filetype="pdf")
     text = "".join(p.get_text() for p in doc)
     assert "Tableau de bord" in text and "Pharmacie" in text and "Pièces manquantes" in text
-    assert len(doc[0].get_images()) == 1
+    assert sum(len(pg.get_images()) for pg in doc) == 1              # graphique sur la page « Analyses » (3.3)
+    assert "Messages clés" in text and "Indicateurs phares" in text and "Matrice des départements" in text
     assert client.post("/api/dashboard/pdf", json={"charts": [{"png": "javascript:x"}]}, headers=hd).status_code == 400
+
+
+def test_synthese_cabinet_pret_paiement_entonnoir_matrice_messages(unlocked, tmp_path):
+    """3.3 : indicateurs phares, prêt pour paiement, entonnoir, Pareto, distribution, matrice, messages clés, tendances."""
+    from server.services import dashboard as D
+    db = unlocked.db
+    ids = _three(db, tmp_path)
+    from .test_fiche import _result
+    _result(db, ids["Gamma"], _extra={})                                  # Gamma : contrat OK, RIB 100 %
+    db.set_setting("annee_courante", "2026-2027")
+    d = D.compute(db, {"status": "actif", "segment": "vacataires"})
+    assert d["kpis"]["prets_paiement"]["value"] == 0                    # aucune autorisation de l'année
+    hero = {h["kpi"]: h for h in d["hero"]}
+    assert set(hero) == {"prets_paiement", "complets", "valides", "non_traites", "bloquants"}
+    assert hero["prets_paiement"]["den"] == 3 and hero["non_traites"]["value"] == 100     # couverture OCR
+    f = dict(d["charts"]["funnel"])
+    assert f["Enseignants (SI)"] == 3 and f["Lus par l'OCR"] == 3
+    assert [x[0] for x in d["charts"]["conformite"]] == ["Pièces complètes", "Contrat valide", "Grade conforme",
+                                                        "RIB certain", "Autorisation de l'année"]
+    assert d["charts"]["pareto"][-1][2] == 100                           # cumul en %
+    assert sum(v for _l, v in d["charts"]["scores"]) == 3
+    deps = {m["departement"]: m for m in d["departements"]}
+    assert deps["Pharmacie"]["effectif"] == 2 and deps["Médecine"]["effectif"] == 1
+    texts = " ".join(i["text"] for i in d["insights"])
+    assert "prêts pour paiement" in texts and "autorisation de l'année" in texts
+    # une autorisation de l'année fictive pour Alpha → prêt pour paiement, et tendance après instantané
+    with db.tx() as c:
+        c.execute("INSERT INTO authorization_doc(teacher_id, annee, annee_source, created_at) VALUES (?, '2026-2027', 'lue', datetime('now'))",
+                  (ids["Alpha"],))
+    D.snapshot(db, "essai")
+    d2 = D.compute(db, {"status": "actif", "segment": "vacataires"})
+    assert d2["kpis"]["prets_paiement"]["value"] == 1
+    assert d2["scope"] == "tous" and len({h["kpi"]: h for h in d2["hero"]}["prets_paiement"]["trend"]) >= 1
+    assert D.compute(db, {"departement": "Pharmacie"})["scope"] is None     # filtre non comparable : pas d'écart
+
+
+
+def test_pdf_saut_de_page_sans_fonds_fantomes():
+    """Un saut de page explicite démarre une nouvelle mise en page : les fonds d'entête de tableau de la page 1 ne sont pas
+    redessinés sur la page 2 (défaut de MuPDF avec une seule « Story », traits bleus fantômes dans la note PDF)."""
+    import fitz
+
+    from server.services.pdf import PAGE_BREAK, html_to_pdf
+    body = ("<h1>Titre</h1><table><tr><th>Entête A</th><th>Entête B</th></tr><tr><td>1</td><td>2</td></tr></table>"
+            + PAGE_BREAK + "<h2>Suite</h2><p>texte seul, sans tableau</p>")
+    doc = fitz.open("pdf", html_to_pdf(body))
+    assert len(doc) == 2
+
+    def fonds_entete(pg):
+        return [dr for dr in pg.get_drawings() if dr.get("fill") and abs(dr["fill"][0] - 0xe8 / 255) < .02
+                and abs(dr["fill"][2] - 0xf8 / 255) < .02]
+    assert len(fonds_entete(doc[0])) == 2
+    assert fonds_entete(doc[1]) == []
