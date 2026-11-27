@@ -24,10 +24,10 @@
 ## Résultats des tests
 | Vérification | Résultat |
 |---|---|
-| Règles métier + application, Linux | RESULTATS_LINUX |
-| Parcours complet (navigateur), Linux | RESULTATS_E2E |
-| Paquet Windows sous Wine : mise à jour 3.3.0 → 3.4.0 avec données | RESULTATS_MAJ |
-| Parcours complet sous Wine dans un espace réseau vide | RESULTATS_WINE |
+| Règles métier + application, Linux | **241 / 241 verts** (dont 5 nouveaux tests de la réserve : mise en réserve, retour, annulation ; CIN trouvé dans le contenu → rattaché ; nom et prénom → proposé, confirmer / rejeter ; import SI suivant ; lecture de fond) ; même suite sous Wine avec le Python Windows du paquet : **241 / 241 verts** |
+| Parcours complet (navigateur), Linux | ✅ 41 captures, dont : liste de 23 fichiers, « Réserve » sur une ligne en bas de liste → **position conservée** ; aperçu (image affichée) → « Mettre en réserve » → le fichier suivant s'affiche ; sélection cochée + motif ; lecture de fond 22 / 22 ; CIN reconnu → rattaché ; proposition « ESSAI Omar » confirmée ; import SI suivant → « Réserve : 1 fichier(s) rattaché(s) automatiquement » |
+| Paquet Windows sous Wine : mise à jour 3.3.0 → 3.4.0 avec données | données conservées (7 enseignants, 1 validation, 29 opérations du journal) ; envoi d'un ZIP de 23 fichiers fictifs, mise en réserve, aperçu d'un fichier non lu (image de la page) ; **lecture de fond par le paquet Windows : 23 fichiers en 9 s**, CIN reconnu → rattaché, 1 proposition |
+| Parcours complet sous Wine dans un espace réseau vide | ✅ réseau extérieur inaccessible pendant tout le parcours (41 captures) ; aucun fichier ajouté ni modifié dans le dossier de l'application |
 
 ## Bon à savoir
 - La lecture de fond des fichiers en réserve n'a lieu que lorsqu'aucun traitement OCR n'est en cours ; elle reprend
