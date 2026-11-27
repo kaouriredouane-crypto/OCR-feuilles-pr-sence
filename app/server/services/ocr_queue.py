@@ -142,6 +142,7 @@ class OcrRunner:
         self._thread = None
         self._pool = None
         self.done_times = []              # instants des dernières lectures terminées (débit réel)
+        self._reserve_read = set()        # fichiers en réserve déjà lus (évite de retester le cache)
 
     # -- cycle de vie
     def start(self):
@@ -225,11 +226,54 @@ class OcrRunner:
                     with OPS.operation(self.state.db, "traitement", label, {"job_id": job["id"]}):
                         self._run_job(job["id"])
                     continue
+                if self._reserve_tick():          # sinon : lecture de fond des fichiers en réserve (3.4)
+                    continue
             except Exception:
                 log.exception("file OCR")
                 time.sleep(2)
             self._evt.wait(2)
             self._evt.clear()
+
+    def _reserve_tick(self):
+        """Lit quelques fichiers en réserve (jamais pendant un traitement), puis les rapproche des enseignants.
+        Renvoie True si quelque chose a été lu."""
+        from . import ocr_worker
+        from . import operations as OPS
+        from . import reserve
+        if not self.state.keys:
+            return False
+        docs = reserve.backlog(self.state, limit=self.workers, known_read=self._reserve_read)
+        if not docs:
+            return False
+        futs = {}
+        for d in docs:
+            try:
+                data = bundles.read_piece(self.state, d)
+            except Exception:
+                reserve.mark_read_error(self.state.db, d["id"], "pièce introuvable dans les données")
+                continue
+            futs[self._get_pool().submit(ocr_worker.read_job, d["rel_path"], data)] = d
+        read = []
+        while futs and not self._stop:
+            done, _ = cf.wait(list(futs), timeout=1, return_when=cf.FIRST_COMPLETED)
+            for fut in done:
+                d = futs.pop(fut)
+                try:
+                    cache_put(self.state, d["cache_key"], fut.result())
+                    self._reserve_read.add(d["id"])
+                    read.append(d)
+                except Exception as e:
+                    log.warning("réserve : lecture impossible (%s)", type(e).__name__)
+                    reserve.mark_read_error(self.state.db, d["id"], f"fichier illisible ({type(e).__name__})")
+        if read:
+            try:
+                with OPS.operation(self.state.db, "reserve_auto",
+                                   f"Réserve : rapprochement après lecture de {len(read)} fichier(s)"):
+                    reserve.detect(self.state, [d for d in reserve.reserved_docs(self.state.db)
+                                                if d["id"] in {x["id"] for x in read}])
+            except Exception:
+                log.exception("réserve : rapprochement")
+        return True
 
     def _job_state(self, jid):
         return self.state.db.val("SELECT state FROM ocr_job WHERE id=?", (jid,))

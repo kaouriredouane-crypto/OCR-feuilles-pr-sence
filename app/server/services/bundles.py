@@ -228,7 +228,7 @@ def rematch(db):
 EFFECTIVE_LINKS = """
 SELECT l.document_id, l.teacher_id FROM document_link l JOIN document d ON d.id = l.document_id
 WHERE d.replaced_by IS NULL AND l.active = 1 AND (
-  l.kind = 'manuel' OR (l.kind = 'auto' AND NOT EXISTS (
+  l.kind = 'manuel' OR (l.kind IN ('auto','contenu') AND NOT EXISTS (
     SELECT 1 FROM document_link r WHERE r.document_id = l.document_id AND r.teacher_id = l.teacher_id
     AND r.kind = 'retiré' AND r.active = 1)))
 """
@@ -246,8 +246,18 @@ def teacher_possible(db, tid):
 
 
 def unassigned(db):
-    return db.q(f"SELECT d.id, d.rel_path, d.size, d.bundle_id FROM document d WHERE d.replaced_by IS NULL "
-                f"AND d.id NOT IN (SELECT document_id FROM ({EFFECTIVE_LINKS})) ORDER BY d.rel_path")
+    """Fichiers sans enseignant, hors réserve (3.4) ; avec la suggestion « nom proche » du rattachement automatique."""
+    rows = db.q(f"SELECT d.id, d.rel_path, d.size, d.bundle_id, d.ext FROM document d WHERE d.replaced_by IS NULL "
+                f"AND d.id NOT IN (SELECT document_id FROM ({EFFECTIVE_LINKS})) "
+                f"AND d.id NOT IN (SELECT document_id FROM document_reserve WHERE active=1) ORDER BY d.rel_path")
+    sug = {}
+    for r in db.q("SELECT l.document_id, t.id, t.nom, t.prenom, t.departement FROM document_link l "
+                  "JOIN teacher t ON t.id=l.teacher_id WHERE l.kind='possible' AND l.active=1 AND t.status='actif'"):
+        sug.setdefault(r["document_id"], []).append({"id": r["id"], "nom": r["nom"], "prenom": r["prenom"],
+                                                     "departement": r["departement"]})
+    for r in rows:
+        r["suggestions"] = sug.get(r["id"], [])[:3]
+    return rows
 
 
 def assign(db, doc_id, teacher_id):

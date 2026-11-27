@@ -28,6 +28,12 @@ def pages(did: int):
     if not rows:
         rows = [{"page_no": p.get("page"), "typ": None, "method": p.get("method"), "conf": p.get("conf")}
                 for p in (cache_get(st, d["cache_key"]) or [])]
+    if not rows:                              # pas encore lue : pages comptées dans le fichier (aperçu, 3.4)
+        try:
+            n = V.page_count(st, d)
+        except Exception:
+            n = 1
+        rows = [{"page_no": i, "typ": None, "method": None, "conf": None} for i in range(1, min(n, 500) + 1)]
     from ocr_dossiers import config as C
 
     from ..services.reclass import overrides_for

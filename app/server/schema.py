@@ -178,4 +178,18 @@ CREATE INDEX ix_page_type_override ON page_type_override(document_id, active);
 ALTER TABLE dashboard_snapshot ADD COLUMN kpis_json TEXT
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7)]
+# Version 3.4 : réserve des fichiers non attribués (enseignant absent de l'extrait SI), correspondances trouvées à la
+# relecture (nom du fichier, contenu lu : CIN, nom et prénom), erreurs de lecture des fichiers en réserve. Ajouts seulement.
+M8 = """
+CREATE TABLE document_reserve (
+  id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES document(id), motif TEXT, created_at TEXT,
+  active INTEGER NOT NULL DEFAULT 1, UNIQUE(document_id));
+CREATE TABLE reserve_match (
+  id INTEGER PRIMARY KEY, document_id INTEGER NOT NULL REFERENCES document(id), teacher_id INTEGER NOT NULL
+  REFERENCES teacher(id), reason TEXT, state TEXT NOT NULL, created_at TEXT, decided_at TEXT,
+  UNIQUE(document_id, teacher_id));
+CREATE INDEX ix_reserve_match_state ON reserve_match(state, document_id);
+CREATE TABLE reserve_read_error (document_id INTEGER PRIMARY KEY, error TEXT, at TEXT)
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8)]

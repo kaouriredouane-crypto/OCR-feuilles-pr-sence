@@ -58,12 +58,17 @@ def commit(iid: int, request: Request):
     fname = st.db.val("SELECT filename FROM si_import WHERE id=?", (iid,)) or "extrait"
     with OPS.operation(st.db, "import_si", f"Import SI « {fname} »", {"import_id": iid}) as op:
         imp = S.commit(st.db, iid)
+        from ..services import reserve as RSV
+        before = {d["id"] for d in RSV.reserved_docs(st.db)}      # réserve avant rapprochement (3.4)
         B.rematch(st.db)
+        imp["reserve"] = RSV.after_si_import(st, before)
         from ..services import activity
         activity.rematch(st.db)              # personnes des listes d'activité désormais présentes dans le SI
         from ..services import anomalies
         anomalies.compute(st.db)             # écarts SI ↔ pièces recalculés avec le nouvel extrait
         op["label"] += f" : {imp['n_new']} nouveau(x), {imp['n_modified']} modifié(s), {imp['n_exited']} sorti(s)"
+        if imp["reserve"]["auto"]:
+            op["label"] += f" ; réserve : {imp['reserve']['auto']} fichier(s) rattaché(s)"
     audit(st.db, "import SI validé", "si_import", iid,
           {"fichier": imp["filename"], "nouveaux": imp["n_new"], "modifiés": imp["n_modified"],
            "sortis": imp["n_exited"], "accents corrigés": "oui" if repaired else "non"})

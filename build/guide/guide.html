@@ -82,6 +82,23 @@ vous pouvez ensuite déplacer ou supprimer le ZIP d'origine.</p>
 <p>Les fichiers que l'application n'a pas su attribuer apparaissent dans « Fichiers non attribués » : tapez les
 premières lettres du nom, choisissez l'enseignant dans la liste proposée, puis <b>« Rattacher »</b>. Si vous importez les pièces avant l'extrait SI, elles seront rattachées automatiquement à
 l'import de l'extrait.</p>
+<p><b>Trancher sur un fichier :</b> cliquez sur <b>« Aperçu »</b> (ou sur le nom du fichier) : il s'affiche dans un panneau
+à droite (pages, zoom, rotation). Rattachez-le, ou mettez-le en réserve, puis passez au suivant (« Suivant » ou flèche
+droite du clavier ; Échap pour fermer). Après chaque action, seule la ligne traitée disparaît : la liste reste à
+l'endroit où vous étiez. Sous certains noms de fichier, une suggestion « ↳ NOM Prénom » (nom proche) se choisit d'un
+clic.</p>
+<img src="CAPTURE:36_apercu_fichier_non_attribue"/>
+<p><b>La réserve :</b> pour un fichier dont l'enseignant n'existe pas (encore) dans l'extrait SI, cliquez sur
+<b>« Réserve »</b> (ou cochez plusieurs fichiers puis « Mettre en réserve la sélection… », avec un motif facultatif).
+Le fichier quitte la liste et rejoint la carte « Réserve ». L'application le lit en arrière-plan (quand aucun traitement
+n'est en cours) puis, après chaque nouvel import de l'extrait SI :</p>
+<ul><li>elle le <b>rattache automatiquement</b> si la correspondance est certaine : nom ET prénom dans le nom du fichier,
+ou n° de CIN de l'extrait trouvé dans le contenu (liste « Rattachés depuis la réserve », avec la raison) ;</li>
+<li>elle vous <b>propose</b> l'enseignant si la correspondance est seulement probable (nom proche, nom et prénom trouvés
+dans le contenu) : <b>« Confirmer »</b> ou <b>« Rejeter »</b> (une proposition rejetée ne revient plus) ;</li>
+<li>« Remettre à traiter » renvoie un fichier dans « Fichiers non attribués ». Toutes ces actions s'annulent depuis le
+Journal des opérations.</li></ul>
+<img src="CAPTURE:37_reserve_correspondances"/>
 
 <h2 class="newpage">6. Lancer le traitement OCR</h2>
 <p>Onglet <b>Traitement OCR</b> : l'application propose les dossiers à traiter (nouveaux, modifiés, incomplets) ; vous pouvez

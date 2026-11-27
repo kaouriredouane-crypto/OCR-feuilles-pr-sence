@@ -199,5 +199,7 @@ export function teacherPicker(attrs = {}) {
       } catch { /* suggestions indisponibles */ }
     }, 200);
   });
-  return { el: h("span.tpicker", input, dl), input, id: () => Number(input.dataset.id || known.get(input.value) || 0) || null };
+  // choisir un enseignant donné (suggestion cliquée) : libellé affiché + identifiant retenu
+  const set = (t) => { const l = label(t); known.set(l, t.id); input.value = l; input.dataset.id = t.id; };
+  return { el: h("span.tpicker", input, dl), input, set, id: () => Number(input.dataset.id || known.get(input.value) || 0) || null };
 }

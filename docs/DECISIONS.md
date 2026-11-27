@@ -603,3 +603,35 @@ qu'après validation de l'utilisateur.
 - Avec une seule mise en page (« Story ») MuPDF 1.26 redessinait, sur les pages suivant un saut de page, les fonds
   d'entête de tableau déjà posés (traits bleus fantômes). `html_to_pdf` met désormais en page chaque partie séparée par
   `<!--saut-de-page-->` indépendamment (test `test_pdf_saut_de_page_sans_fonds_fantomes`).
+
+## Version 3.4.0 — aperçu et réserve des fichiers non attribués (demande du 27/11/2026)
+
+### D-090 — Réserve des fichiers non attribués (choix validé : « nom du fichier + contenu lu »)
+- **Mettre en réserve** un fichier dont l'enseignant n'existe pas dans l'extrait SI (bouton « Réserve » de la ligne, de
+  l'aperçu, ou sélection cochée avec un motif facultatif). Il quitte « Fichiers non attribués » (visible comme traité) et
+  apparaît dans la carte **Réserve** ; « Remettre à traiter » l'y renvoie. Tables `document_reserve`, `reserve_match`,
+  `reserve_read_error` (migration 8, ajouts seulement) ; actions dans le journal des opérations (annulables).
+- **Lecture du contenu** : chaque fichier en réserve est lu une fois par l'OCR, en arrière-plan, uniquement quand aucun
+  traitement n'est en cours (même cache chiffré que les traitements ; reprise après arrêt ; un fichier illisible est
+  signalé et n'est pas relu en boucle).
+- **Rapprochement** après chaque import SI validé (dans la même opération que l'import), après chaque lecture de fond,
+  et sur demande (« Rechercher les correspondances maintenant ») :
+  * **certain → rattaché directement** : nom ET prénom dans le nom du fichier (règle du rattachement automatique,
+    inchangée) ; ou **un seul** n° de CIN de l'extrait SI trouvé dans le contenu lu (lien « contenu », traité comme un
+    lien automatique : « retirer » sur la fiche l'annule durablement) ;
+  * **probable → proposé** (« Confirmer » / « Rejeter ») : nom proche dans le nom du fichier (nom sans le prénom, règle
+    « possible » existante), nom et prénom trouvés dans le contenu lu, plusieurs CIN de l'extrait dans le même fichier.
+  * Une proposition rejetée n'est jamais reproposée ; confirmer rend les autres propositions du fichier sans objet.
+  * Les rattachements faits depuis la réserve sont listés (« Rattachés depuis la réserve ») avec leur raison, et
+    signalés par un message après l'import SI.
+- Règles du moteur inchangées (aucun changement de classement ni de verdict).
+
+### D-091 — Aperçu pour trancher, liste qui ne bouge plus
+- **Aperçu** : panneau latéral (plein écran sur téléphone) avec les pages du fichier, zoom, rotation, et les actions
+  (rattacher à un enseignant, mettre en réserve / remettre à traiter, confirmer une proposition), puis fichier précédent /
+  suivant (flèches du clavier, Échap pour fermer). Un fichier pas encore lu est affiché directement depuis la pièce
+  chiffrée (pages comptées dans le fichier).
+- **Position conservée** : après « Rattacher » ou « Réserve », seule la ligne traitée disparaît (le compteur se met à
+  jour) ; la liste n'est plus rechargée, elle ne remonte plus en haut. Dans l'aperçu, le fichier suivant s'affiche.
+- Les suggestions « nom proche » déjà calculées par le rattachement automatique s'affichent sous le nom du fichier
+  (clic = enseignant choisi).

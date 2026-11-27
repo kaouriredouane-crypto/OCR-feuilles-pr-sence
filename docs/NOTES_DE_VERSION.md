@@ -1,5 +1,18 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.4.0 — aperçu et réserve des fichiers non attribués
+**Nouveautés (Imports › Fichiers non attribués)**
+- **Aperçu** : bouton « Aperçu » (ou clic sur le nom) → le fichier s'affiche dans un panneau à droite (pages, zoom,
+  rotation) avec « Rattacher » et « Mettre en réserve » ; « Suivant » / « Précédent » (ou les flèches du clavier).
+- **La liste ne remonte plus en haut** : après « Rattacher » ou « Réserve », seule la ligne traitée disparaît.
+- **Réserve** : pour les fichiers dont l'enseignant n'existe pas dans l'extrait SI (un par un, ou cochés avec un motif).
+  Ils sont lus par l'OCR en arrière-plan puis, à chaque nouvel import SI : **rattachés automatiquement** si la
+  correspondance est certaine (nom ET prénom dans le nom du fichier, ou n° de CIN de l'extrait trouvé dans le contenu),
+  **proposés** sinon (« Confirmer » / « Rejeter »). « Remettre à traiter » pour sortir un fichier de la réserve.
+- Suggestions « nom proche » sous le nom du fichier (clic = enseignant choisi).
+
+**Migration des données** : automatique (migration 8 : réserve, propositions).
+
 ## 3.3.0 — reclassement des pièces, ajout manuel, tableau de bord « cabinet »
 **Corrections**
 - **Rattachement des fichiers non rattachés** (Imports) : choisir un enseignant dans la liste puis « Rattacher » ne

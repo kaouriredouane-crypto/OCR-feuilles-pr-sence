@@ -149,3 +149,90 @@ def unassign(did: int, tid: int):
         B.unassign(st.db, did, tid)
     audit(st.db, "rattachement retiré", "document", did, {"enseignant": tid})
     return {"ok": True}
+
+
+# ---- réserve des fichiers non attribués (3.4, D-090)
+class ReserveIn(BaseModel):
+    doc_ids: list[int]
+    motif: str = ""
+
+
+class ReleaseIn(BaseModel):
+    doc_ids: list[int]
+
+
+class DecisionIn(BaseModel):
+    accept: bool
+
+
+def _files_label(db, ids):
+    if len(ids) == 1:
+        return "« " + os.path.basename(db.val("SELECT rel_path FROM document WHERE id=?", (ids[0],)) or "") + " »"
+    return f"{len(ids)} fichiers"
+
+
+@router.get("/reserve")
+def reserve_list():
+    from ..services import reserve as RSV
+    return RSV.listing(get_state())
+
+
+@router.post("/reserve")
+def reserve_put(body: ReserveIn):
+    st = get_state()
+    from ..services import operations as OPS
+    from ..services import reserve as RSV
+    ids = list(dict.fromkeys(body.doc_ids))[:5000]
+    if not ids:
+        raise ValueError("Aucun fichier choisi.")
+    if len(body.motif) > 300:
+        raise ValueError("Motif trop long (300 caractères au plus).")
+    with OPS.operation(st.db, "reserve", f"{_files_label(st.db, ids)} mis en réserve",
+                       {"documents": len(ids), "motif": body.motif.strip()}) as op:
+        n = RSV.put(st.db, ids, body.motif)
+        res = RSV.detect(st, [d for d in RSV.reserved_docs(st.db) if d["id"] in set(ids)])
+        if n != len(ids):
+            op["label"] = f"{n} fichier(s) mis en réserve"
+    audit(st.db, "fichiers mis en réserve", "document", ids[0] if len(ids) == 1 else None, {"nombre": n})
+    return {"reserved": n, **res}
+
+
+@router.post("/reserve/release")
+def reserve_release(body: ReleaseIn):
+    st = get_state()
+    from ..services import operations as OPS
+    from ..services import reserve as RSV
+    ids = list(dict.fromkeys(body.doc_ids))[:5000]
+    with OPS.operation(st.db, "reserve_retour", f"{_files_label(st.db, ids)} remis dans les fichiers non attribués"):
+        n = RSV.release(st.db, ids)
+    audit(st.db, "fichiers sortis de la réserve", "document", ids[0] if len(ids) == 1 else None, {"nombre": n})
+    return {"released": n}
+
+
+@router.post("/reserve/matches/{mid}")
+def reserve_decide(mid: int, body: DecisionIn):
+    st = get_state()
+    from ..services import operations as OPS
+    from ..services import reserve as RSV
+    m = st.db.one("SELECT document_id, teacher_id FROM reserve_match WHERE id=?", (mid,))
+    if not m:
+        raise ValueError("Proposition introuvable.")
+    doc = os.path.basename(st.db.val("SELECT rel_path FROM document WHERE id=?", (m["document_id"],)) or "")
+    verb = "rattaché à" if body.accept else "non rattaché à (proposition rejetée)"
+    with OPS.operation(st.db, "reserve_decision", f"Réserve : « {doc} » {verb} {OPS.tname(st.db, m['teacher_id'])}",
+                       {"match_id": mid, "accept": body.accept}):
+        RSV.decide(st.db, mid, body.accept)
+    audit(st.db, "réserve : proposition " + ("confirmée" if body.accept else "rejetée"), "document", m["document_id"],
+          {"enseignant": m["teacher_id"]})
+    return {"ok": True}
+
+
+@router.post("/reserve/scan")
+def reserve_scan():
+    st = get_state()
+    from ..services import operations as OPS
+    from ..services import reserve as RSV
+    with OPS.operation(st.db, "reserve_auto", "Réserve : nouvelle recherche de correspondances") as op:
+        res = RSV.detect(st)
+        op["label"] += f" ({res['auto']} rattaché(s), {res['proposals']} proposition(s))"
+    return res

@@ -68,10 +68,36 @@ def fixtures(work):
     return si, z, liste
 
 
+def fixtures_reserve(work):
+    """3.4 : fichiers d'enseignants absents de l'extrait SI (réserve) et extrait SI suivant. Données fictives."""
+    a = _pdf_texte(os.path.join(work, "_r1.pdf"), ["UNIVERSITE FICTIVE", "ATTESTATION DE TRAVAIL",
+                                                   "Le Dr ABSENT Futur exerce dans notre etablissement.", "Fait le 02/10/2026"])
+    b = _pdf_texte(os.path.join(work, "_r2.pdf"), ["ROYAUME DU MAROC", "CARTE NATIONALE D'IDENTITE ELECTRONIQUE",
+                                                   "N ZZ100006", "Valable jusqu'au 01/01/2034"])
+    c = _pdf_texte(os.path.join(work, "_r3.pdf"), ["UNIVERSITE FICTIVE", "ATTESTATION",
+                                                   "Nous attestons que Monsieur ESSAI Omar a assure des vacations.",
+                                                   "Fait le 05/10/2026"])
+    entries = {"Scans enseignants/ABSENT Futur.pdf": a, "Scans enseignants/scan_0042.pdf": b,
+               "Scans enseignants/attestation_2026_10.pdf": c}
+    fillers = []
+    for i in range(1, 21):                       # liste assez longue pour vérifier que la position est conservée
+        f = _pdf_texte(os.path.join(work, f"_f{i}.pdf"), ["DOCUMENT FICTIF", f"Piece de remplissage numero {i}"])
+        entries[f"Lot divers/INCONNU Personne {i:02d}.pdf"] = f
+        fillers.append(f)
+    z2 = make_zip(os.path.join(work, "pieces_reserve_fictives.zip"), entries)
+    for f in [a, b, c] + fillers:
+        os.remove(f)
+    rows = [si_row(n, p, cin, grade=g, dep=d, statut="Permanent" if n == "PERMANENT" else "Vacataire")
+            for n, p, cin, d, g in TEACHERS] + [si_row("ABSENT", "Futur", "ZZ100009", grade="Médecin", dep="Médecine")]
+    si2 = make_si_xlsx(os.path.join(work, "extrait_SI_fictif_suivant.xlsx"), rows)
+    return z2, si2
+
+
 def main(url, work, zip_for_server=None, legacy=False):
     from playwright.sync_api import expect, sync_playwright
     os.makedirs(os.path.join(work, "captures"), exist_ok=True)
     si, z, liste = fixtures(work)
+    z2, si2 = fixtures_reserve(work)
     problems = []
     shots = []
 
@@ -462,7 +488,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.click("a[data-tab=imports]")
         un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))
         expect(un.locator("h2")).to_contain_text("(1)")
-        pick = un.locator("tbody tr").first.locator("input")
+        pick = un.locator("tbody tr").first.locator(".tpicker input")
         pick.fill("SANS")
         page.wait_for_function("() => [...document.querySelectorAll('.tpicker datalist option')].some(o => o.value.startsWith('SANS Fichier'))")
         pick.fill("SANS Fichier – Pharmacie")                      # = choisir la suggestion (événement « input »)
@@ -497,9 +523,85 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".toast.ok", has_text="Pièce lue")).to_be_visible(timeout=180_000)
         expect(page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first).to_contain_text("Oui", timeout=30_000)
 
+        # 3.4 : aperçu d'un fichier non attribué, liste qui ne remonte plus après une action, mise en réserve (seul et par
+        # sélection), lecture de fond du contenu (CIN reconnu → rattaché ; nom et prénom → proposé puis confirmé), import SI
+        # suivant → rattachement automatique depuis la réserve
+        page.click("a[data-tab=imports]")
+        un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))
+        expect(un.locator("h2")).to_contain_text("(0)")
+        with page.expect_file_chooser() as fc:
+            page.click("text=Choisir un fichier ZIP…")
+        fc.value.set_files(z2)
+        expect(un.locator("h2")).to_contain_text("(23)", timeout=120_000)
+        try:                                                       # proposition de traitement (dossiers incomplets)
+            page.locator(".modal h2", has_text="Lancer le traitement").wait_for(timeout=10_000)
+            page.locator(".modal button", has_text="Annuler").click()
+        except Exception:
+            pass
+        sc = un.locator(".un-scroll")
+        sc.evaluate("e => { e.scrollTop = e.scrollHeight; }")
+        page.wait_for_timeout(300)
+        top = sc.evaluate("e => e.scrollTop")
+        assert top > 100, top
+        un.locator("tbody tr", has_text="INCONNU Personne 18").locator("button", has_text="Réserve").click()
+        expect(page.locator(".toast.ok", has_text="Fichier mis en réserve")).to_be_visible()
+        expect(un.locator("h2")).to_contain_text("(22)")
+        after = sc.evaluate("e => e.scrollTop")
+        assert after > top - 90, (top, after)                     # la liste ne remonte plus en haut
+        un.locator("tbody tr", has_text="ABSENT Futur").locator("button", has_text="Aperçu").click()
+        expect(page.locator(".preview-panel .pv-title")).to_contain_text("ABSENT Futur")
+        page.wait_for_function("() => { const i = document.querySelector('.preview-panel img'); return i && i.complete && i.naturalWidth > 0; }",
+                               timeout=60_000)
+        page.wait_for_timeout(300)
+        shot(page, "36_apercu_fichier_non_attribue")
+        page.click("#pv-reserve")
+        expect(page.locator(".toast.ok", has_text="Fichier mis en réserve")).to_be_visible()
+        expect(page.locator(".preview-panel .pv-title")).to_contain_text("attestation_2026_10")   # passe au suivant
+        expect(un.locator("h2")).to_contain_text("(21)")
+        page.keyboard.press("Escape")
+        expect(page.locator(".preview-panel")).to_have_count(0)
+        un.locator("thead input[type=checkbox]").check()
+        un.locator("button", has_text="Mettre en réserve la sélection").click()
+        page.fill("#reserve-motif", "absents de l'extrait SI (fictif)")
+        page.locator(".modal button", has_text="Mettre en réserve").click()
+        expect(un.locator("h2")).to_contain_text("(0)")
+        res = page.locator("div.card", has=page.locator("h2", has_text="Réserve ("))
+        expect(res.locator("h2")).to_contain_text("(23)")
+        for _ in range(80):                                       # lecture de fond (aucun traitement en cours)
+            st_txt = res.locator(".res-status").inner_text()
+            if "arrière-plan" not in st_txt and "(22)" in res.locator("h2").inner_text():
+                break
+            page.wait_for_timeout(3000)
+            res.locator("button", has_text="Actualiser").click()
+            page.wait_for_timeout(500)
+        expect(res.locator(".res-status")).to_contain_text("22 / 22")                    # tout est lu
+        expect(res.locator("h2")).to_contain_text("(22)")                                # CIN reconnu : rattaché
+        prop = res.locator(".proposal", has_text="ESSAI Omar")
+        expect(prop).to_contain_text("nom et prénom trouvés dans le contenu lu")
+        res.locator(".res-recent summary").click()
+        expect(res.locator(".res-recent")).to_contain_text("FICTIF Nadia")
+        expect(res.locator(".res-recent")).to_contain_text("n° de CIN trouvé dans le contenu lu")
+        res.locator("h2").scroll_into_view_if_needed()
+        shot(page, "37_reserve_correspondances")
+        prop.locator("button", has_text="Confirmer").click()
+        expect(page.locator(".toast.ok", has_text="Fichier rattaché à ESSAI Omar")).to_be_visible()
+        expect(res.locator("h2")).to_contain_text("(21)")
+        page.set_input_files("#si-file", si2)
+        page.click("text=Lire le fichier")
+        page.click("text=Continuer : voir les écarts")
+        expect(page.locator("h2", has_text="Écarts avec l'import précédent")).to_be_visible()
+        page.click("text=Valider l'import")
+        expect(page.locator(".toast.ok", has_text="Réserve : 1 fichier(s) rattaché(s) automatiquement")).to_be_visible(timeout=60_000)
+        expect(page.locator(".modal h2", has_text="Lancer le traitement")).to_be_visible(timeout=60_000)
+        page.locator(".modal button", has_text="Annuler").click()
+        expect(res.locator("h2")).to_contain_text("(20)")
+        res.locator(".res-recent summary").click()
+        expect(res.locator(".res-recent")).to_contain_text("ABSENT Futur")
+        expect(res.locator(".res-recent")).to_contain_text("nom ET prénom dans le nom du fichier")
+
         # 8. journal d'audit
         page.click("a[data-tab=journal]")
-        expect(page.locator("td", has_text="import SI validé")).to_be_visible()
+        expect(page.locator("td", has_text="import SI validé").first).to_be_visible()      # deux imports (3.4)
         expect(page.locator("td", has_text="correction manuelle")).to_be_visible()
         expect(page.locator("td", has_text="référentiel modifié").first).to_be_visible()
         expect(page.locator("td", has_text="opération annulée").first).to_be_visible()

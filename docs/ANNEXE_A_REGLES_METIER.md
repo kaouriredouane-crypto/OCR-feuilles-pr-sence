@@ -252,6 +252,17 @@ exacte des enseignants comptés (même définition côté grille).
   traitement OCR rend les résultats précédents. Les règles de contrôle (A1 à A18) ne changent pas.
 - Une valeur affichée reste « correction manuelle si elle existe, sinon valeur OCR » ; une relance ne l'écrase jamais.
 
+## A20. Réserve des fichiers non attribués (application v3.4) [tests/app/test_reserve.py]
+- Un fichier non attribué peut être mis en réserve (enseignant absent de l'extrait SI) ; il reste surveillé.
+- Il est lu une fois par l'OCR (arrière-plan, hors traitement) puis comparé aux enseignants **actifs** de l'extrait SI
+  après chaque import validé, après chaque lecture et sur demande :
+  * **rattachement direct** si : nom ET prénom dans le nom du fichier (règle A1 du rattachement, inchangée), ou un **seul**
+    n° de CIN de l'extrait SI présent dans le texte lu (1 ou 2 lettres + 4 à 7 chiffres, espaces ignorés) ;
+  * **proposition** si : nom (sans le prénom) dans le nom du fichier, nom et prénom présents dans le texte lu, ou
+    plusieurs CIN de l'extrait dans le même fichier ;
+  * un rattachement retiré à la main n'est jamais refait ; une proposition rejetée n'est jamais reproposée.
+- Les verdicts des dossiers ne changent qu'au traitement suivant (règles A1 à A19 inchangées).
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,

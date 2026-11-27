@@ -78,6 +78,28 @@ def _render(state, doc, page_no, pinfo):
     return reader._rotate(reader._prepare(img), rot).convert("RGB"), None
 
 
+def page_count(state, doc):
+    """Nombre de pages d'une pièce pas encore lue par l'OCR (aperçu des fichiers non attribués, 3.4)."""
+    data = bundles.read_piece(state, doc)
+    ext = (doc["ext"] or os.path.splitext(doc["rel_path"])[1]).lower()
+    if ext == ".pdf":
+        import fitz
+        return len(fitz.open(stream=data, filetype="pdf"))
+    if ext == ".docx":
+        import docx
+        d = docx.Document(io.BytesIO(data))
+        n = 0
+        for rel in d.part.rels.values():
+            if "image" in rel.reltype:
+                try:
+                    if min(Image.open(io.BytesIO(rel.target_part.blob)).size) > 300:
+                        n += 1
+                except Exception:
+                    pass
+        return 1 + n
+    return 1
+
+
 def coord_image(state, doc, page_no):
     key = (doc["id"], page_no)
     with _LRU_LOCK:
