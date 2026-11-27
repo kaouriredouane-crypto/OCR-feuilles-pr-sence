@@ -635,3 +635,14 @@ qu'après validation de l'utilisateur.
   jour) ; la liste n'est plus rechargée, elle ne remonte plus en haut. Dans l'aperçu, le fichier suivant s'affiche.
 - Les suggestions « nom proche » déjà calculées par le rattachement automatique s'affichent sous le nom du fichier
   (clic = enseignant choisi).
+
+## Version 3.4.1 — sauvegardes automatiques toutes les 3 minutes (demande du 27/11/2026)
+
+### D-092 — Intervalle de 3 minutes, palier horaire dans la rétention
+- Les sauvegardes automatiques ont lieu toutes les **3 minutes** (au lieu de 30), toujours **seulement si des données
+  ont changé** ; même copie chiffrée cohérente (API de sauvegarde SQLCipher), en arrière-plan. Mesure : base fictive de
+  4 000 enseignants (15,6 Mo) copiée en 0,24 s (test `test_sauvegarde_automatique_rapide`).
+- Rétention : « les 48 dernières » ne couvrent plus que 2 h 24 à ce rythme ; pour garder une journée entière de points
+  de retour (comme avant), ajout d'**une sauvegarde par heure sur 24 heures**. Paliers jour (30 j) et semaine (6 mois)
+  inchangés. Le palier ajouté ne fait que **garder plus** de fichiers (environ 128 au plus au lieu de 104) ; il ne
+  supprime rien de plus qu'avant.

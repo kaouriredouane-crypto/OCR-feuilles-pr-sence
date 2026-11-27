@@ -1,8 +1,10 @@
 """Sauvegardes (décision D-017, MASTER_PROMPT § 10).
 
-- Automatiques : toutes les 30 minutes SEULEMENT si la base a changé ; copie cohérente par l'API de sauvegarde
-  SQLCipher (jamais de copie à chaud du fichier), chiffrée avec la même clé que la base.
-  Rétention : les 48 dernières + 1 par jour sur 30 jours + 1 par semaine sur 6 mois.
+- Automatiques : toutes les 3 minutes (v3.4.1, demande du 27/11/2026 ; 30 minutes avant) SEULEMENT si la base a
+  changé ; copie cohérente par l'API de sauvegarde SQLCipher (jamais de copie à chaud du fichier), chiffrée avec la
+  même clé que la base.
+  Rétention : les 48 dernières + 1 par heure sur 24 heures + 1 par jour sur 30 jours + 1 par semaine sur 6 mois
+  (le palier horaire garde une journée entière de points de retour malgré l'intervalle court : D-092).
 - Sauvegarde complète « .cdsave » (ZIP) : manifest.json + keystore.json (clés enveloppées) + base chiffrée
   [+ pièces chiffrées, case à cocher]. Restaurable avec le mot de passe OU le code de secours valables à sa date,
   y compris sur un autre PC. Le cache OCR n'est pas sauvegardé (il se reconstruit).
@@ -77,12 +79,17 @@ def _when(name):
 
 
 def retention_keep(names, now=None):
-    """Noms à garder : 48 dernières + la dernière de chaque jour (30 j) + la dernière de chaque semaine (6 mois)."""
+    """Noms à garder : 48 dernières + la dernière de chaque heure (24 h) + la dernière de chaque jour (30 j) + la dernière
+    de chaque semaine (6 mois)."""
     now = now or dt.datetime.now()
     dated = sorted(((w, n) for n in names if (w := _when(n))), reverse=True)
     keep = {n for _w, n in dated[:48]}
-    days, weeks = set(), set()
+    hours, days, weeks = set(), set(), set()
     for w, n in dated:
+        hr = w.replace(minute=0, second=0, microsecond=0)
+        if now - w <= dt.timedelta(hours=24) and hr not in hours:
+            hours.add(hr)
+            keep.add(n)
         age = (now - w).days
         if age <= 30 and w.date() not in days:
             days.add(w.date())
@@ -117,10 +124,17 @@ def list_auto(db):
 
 
 # ----------------------------------------------------------------------- fil automatique
+DEFAULT_INTERVAL = 3 * 60          # secondes (3 minutes, v3.4.1 ; 30 minutes jusqu'à la v3.4.0)
+
+
+def interval_seconds():
+    return int(os.environ.get("CD_BACKUP_INTERVAL", DEFAULT_INTERVAL))
+
+
 class BackupRunner:
     def __init__(self, state, interval_s=None):
         self.state = state
-        self.interval = interval_s or int(os.environ.get("CD_BACKUP_INTERVAL", 30 * 60))
+        self.interval = interval_s or interval_seconds()
         self._stop = threading.Event()
         self._t = None
 

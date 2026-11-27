@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.4.1 — sauvegardes automatiques toutes les 3 minutes
+- Sauvegardes automatiques toutes les **3 minutes** (au lieu de 30), seulement si des données ont changé.
+- On garde les 48 dernières, **une par heure sur 24 heures** (nouveau : une journée entière de points de retour), une par
+  jour sur 30 jours et une par semaine sur 6 mois. Paramètres › Sauvegardes affiche le nouvel intervalle.
+- Aucune migration de données.
+
 ## 3.4.0 — aperçu et réserve des fichiers non attribués
 **Nouveautés (Imports › Fichiers non attribués)**
 - **Aperçu** : bouton « Aperçu » (ou clic sur le nom) → le fichier s'affiche dans un panneau à droite (pages, zoom,

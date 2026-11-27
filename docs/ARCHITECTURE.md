@@ -21,7 +21,7 @@ Les points marqués **[À VALIDER]** renvoient à `docs/QUESTIONS_OUVERTES.md`.
  │   │     API REST JSON (/api/...) + fichiers statiques (web/) + flux SSE de progression     │
  │   ├─ thread « file OCR » : lit la file persistée (table ocr_task), alimente                │
  │   │     ProcessPoolExecutor (cœurs − 1, max 4) ─► processus de lecture (moteur reader.py)  │
- │   ├─ thread « sauvegarde » : toutes les 30 min si la base a changé                         │
+ │   ├─ thread « sauvegarde » : toutes les 3 min si la base a changé                          │
  │   └─ thread « partage » (seulement si « Partage actif ») : 2ᵉ Uvicorn lecture seule        │
  │         écoute 0.0.0.0:<port_partage>, routes /s/<jeton>/... uniquement                    │
  │                                                                                           │
@@ -285,7 +285,7 @@ app/server/
 │   ├── anomalies.py   calcul des anomalies, contrôle croisé SI ↔ pièces
 │   ├── exports.py     Excel couleurs / CSV / PDF, modèles, « Format modèle OCR » (excel_io)
 │   ├── shares.py      partages LAN + instantanés
-│   ├── backups.py     sauvegardes 30 min, rétention, restauration
+│   ├── backups.py     sauvegardes 3 min, rétention, restauration
 │   └── audit.py
 ├── api/               routeurs FastAPI (un par onglet)
 └── share_app.py       application du serveur de partage (lecture seule)
@@ -357,7 +357,7 @@ d'un établissement public (O-N) »), diplômes (information seulement), et tout
 Le grade a son propre contrôle (moteur). Écart = anomalie « écart SI ↔ pièces ».
 
 ### 6.6 Sauvegardes (validé, D-017)
-Toutes les 30 min si un compteur de modifications a bougé : API de sauvegarde SQLCipher vers un fichier chiffré
+Toutes les 3 min (30 min jusqu'à la v3.4.0) si un compteur de modifications a bougé : API de sauvegarde SQLCipher vers un fichier chiffré
 (jamais de copie à chaud). Rétention : 48 dernières + 1/jour sur 30 j + 1/semaine sur 6 mois. « Exporter une
 sauvegarde complète » / « Restaurer » (avec confirmation et sauvegarde préalable de l'état courant).
 

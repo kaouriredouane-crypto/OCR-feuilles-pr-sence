@@ -279,7 +279,7 @@ async function renderBackups() {
   const secret = h("input", { type: "password", id: "bk-secret", placeholder: "Mot de passe ou code de secours de la sauvegarde", style: "width:100%" });
   const dir = h("input", { id: "bk-dir", value: b.custom_dir || "", placeholder: b.dir, style: "width:100%" });
   fill(backupsCard, h("h2", "Sauvegardes"),
-    h("p", `Automatiques toutes les ${b.interval_minutes} minutes, seulement si des données ont changé. On garde les 48 dernières, une par jour sur 30 jours et une par semaine sur 6 mois.`),
+    h("p", `Automatiques toutes les ${b.interval_minutes} minutes, seulement si des données ont changé. On garde les 48 dernières, une par heure sur 24 heures, une par jour sur 30 jours et une par semaine sur 6 mois.`),
     h("p.small.muted", b.last ? `Dernière sauvegarde : ${dateTimeFR(b.last.at)}.` : "Aucune sauvegarde pour l'instant.", b.pending_changes ? " Des modifications attendent la prochaine sauvegarde." : ""),
     h("div.row", h("button", { onclick: async () => { try { await api("/backups/now", { method: "POST" }); toast("Sauvegarde faite.", "ok"); renderBackups(); } catch (e) { showError(e); } } }, "Sauvegarder maintenant")),
     h("details", { style: "margin:.6rem 0" }, h("summary", `Sauvegardes automatiques (${b.auto.length})`),

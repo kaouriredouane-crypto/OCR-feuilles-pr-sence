@@ -116,7 +116,22 @@ def test_api_sauvegardes(client):
     h = login_client(client)
     assert client.post("/api/backups/now", headers=h).status_code == 200
     lst = client.get("/api/backups").json()
-    assert lst["auto"] and lst["interval_minutes"] == 30
+    assert lst["auto"] and lst["interval_minutes"] == 3                # 3 minutes depuis la v3.4.1 (demande du 27/11/2026)
     r = client.post("/api/backups/export", json={"with_pieces": False}, headers=h)
     assert r.status_code == 200 and r.content[:2] == b"PK"
     time.sleep(0.2)
+
+
+def test_intervalle_3_minutes_et_palier_horaire(unlocked):
+    """v3.4.1 : sauvegarde automatique toutes les 3 minutes (si changement). La rétention garde aussi une sauvegarde par
+    heure sur 24 heures : une journée entière de points de retour, malgré l'intervalle court."""
+    from server.services import backups as BK
+    assert BK.DEFAULT_INTERVAL == 180 and BK.BackupRunner(unlocked).interval == 180
+    now = dt.datetime(2026, 11, 27, 12, 0)
+    names = [(now - dt.timedelta(minutes=3 * i)).strftime("%Y-%m-%d_%Hh%Mm%S") + ".cdb" for i in range(20 * 24 * 3)]
+    keep = BK.retention_keep(names, now)                         # 3 jours de sauvegardes toutes les 3 minutes
+    assert set(names[:48]) <= keep                               # les 48 dernières (2 h 24)
+    hours = {BK._when(n).replace(minute=0, second=0) for n in keep if now - BK._when(n) <= dt.timedelta(hours=24)}
+    assert len(hours) >= 24                                       # au moins une par heure sur 24 heures
+    assert {BK._when(n).date() for n in keep} >= {now.date() - dt.timedelta(days=d) for d in range(3)}
+    assert len(keep) <= 48 + 25 + 3                               # pas d'accumulation : ~75 fichiers au plus ici

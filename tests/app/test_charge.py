@@ -98,3 +98,15 @@ def test_second_import_ecarts(charge, tmp_path):
     imp, t2 = _t(S.commit, st.db, iid)
     assert t1 + t2 < 10, (t1, t2)
     assert imp["n_new"] == 150 and imp["n_exited"] == 100 and imp["n_modified"] >= 100
+
+
+def test_sauvegarde_automatique_rapide(charge):
+    """v3.4.1 : sauvegarde toutes les 3 minutes → une copie de la base de 4 000 enseignants doit rester brève
+    (copie en arrière-plan, sans bloquer l'interface ni les traitements)."""
+    from server.services import backups as BK
+    st, _rows, _t0 = charge
+    st.db.set_setting("essai_charge", 1)
+    p, t = _t(BK.make_auto, st)
+    mo = os.path.getsize(p) / 1e6
+    print(f"sauvegarde automatique : {mo:.1f} Mo en {t:.2f} s")
+    assert t < 10 and st.db.changes == 0

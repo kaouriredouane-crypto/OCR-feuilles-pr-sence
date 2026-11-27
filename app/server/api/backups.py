@@ -32,7 +32,7 @@ def list_backups():
     db = get_state().db
     return {"auto": BK.list_auto(db), "last": db.get_setting("last_backup"), "dir": BK.backup_dir(db),
             "custom_dir": db.get_setting("backup_dir"), "pending_changes": db.changes > 0,
-            "interval_minutes": int(os.environ.get("CD_BACKUP_INTERVAL", 1800)) // 60}
+            "interval_minutes": max(1, BK.interval_seconds() // 60)}
 
 
 @router.post("/backups/now")

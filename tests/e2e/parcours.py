@@ -417,6 +417,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         # sauvegardes
         page.click("a[data-tab=parametres]")
         page.click("button[data-sub=sauvegardes]")
+        expect(page.locator("p", has_text="Automatiques toutes les 3 minutes")).to_be_visible()      # v3.4.1
         page.click("text=Sauvegarder maintenant")
         expect(page.locator(".toast.ok", has_text="Sauvegarde faite")).to_be_visible()
         shot(page, "17_sauvegardes")
