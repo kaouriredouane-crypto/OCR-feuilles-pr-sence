@@ -17,10 +17,10 @@
 ## Résultats des tests
 | Vérification | Résultat |
 |---|---|
-| Règles métier + application, Linux | RESULTATS_LINUX |
-| Parcours complet (navigateur), Linux | RESULTATS_E2E |
-| Paquet Windows sous Wine : mise à jour 3.4.1 → 3.5.0 avec données | RESULTATS_MAJ |
-| Parcours complet sous Wine dans un espace réseau vide | RESULTATS_WINE |
+| Règles métier + application, Linux | **248 / 248 verts** (dont 5 nouveaux tests : profil manuel gardé puis fusionné, nom protégé, pièce changée d'enseignant + extraction, statut par période + conflit, reclassement d'une pièce jamais lue) ; même suite sous Wine : **248 / 248 verts** |
+| Parcours complet (navigateur), Linux | ✅ 45 captures : accueil, profil ajouté, nom modifié, statut imposé, extraction ZIP, pièce changée d'enseignant, pièce jamais lue (pages, rotation dans le cadre vérifiée, type imposé → lecture → CV « Oui ») |
+| Paquet Windows sous Wine : mise à jour 3.4.1 → 3.5.0 avec données | données conservées (8 enseignants, 1 validation) ; accueil, profil, renommage, statut par période, extraction (3 fichiers), pièce déplacée avec recalcul des deux dossiers |
+| Parcours complet sous Wine dans un espace réseau vide | ✅ réseau extérieur inaccessible (45 captures) ; aucun fichier ajouté ni modifié dans le dossier de l'application |
 
 ## Bon à savoir
 - Les fichiers extraits ne sont plus chiffrés : rangez-les en lieu sûr.
