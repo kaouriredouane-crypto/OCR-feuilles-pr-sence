@@ -263,6 +263,15 @@ exacte des enseignants comptés (même définition côté grille).
   * un rattachement retiré à la main n'est jamais refait ; une proposition rejetée n'est jamais reproposée.
 - Les verdicts des dossiers ne changent qu'au traitement suivant (règles A1 à A19 inchangées).
 
+## A21. Profils et statuts gérés à la main (application v3.5) [tests/app/test_profils.py]
+- **Profil ajouté à la main** : actif tant que l'extrait SI ne le contient pas (jamais « sorti » pour cette raison) ;
+  fusionné au profil SI dès qu'un extrait contient la même personne.
+- **Nom / prénom saisis à la main** : prioritaires sur ceux du SI ; la colonne grade du SI et le département d'attache
+  ne sont jamais modifiés par cette saisie.
+- **Pièce changée d'enseignant** : le lien retiré n'est plus refait par le rattachement automatique (A1).
+- **Statut par période** : statut imposé > listes d'activité, pour sa période (semestre ; à défaut l'année) ; une liste
+  importée qui le contredit est signalée comme conflit, le statut imposé restant appliqué jusqu'à la décision.
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,

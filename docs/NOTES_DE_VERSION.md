@@ -1,5 +1,22 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.5.0 — fiche corrigée, extraction, profils et statuts manuels, Accueil, interface premium
+**Corrections**
+- « Appliquer » le type d'une page fonctionne aussi quand le dossier contient une pièce jamais lue : la lecture est
+  lancée et le dossier recalculé. Les pièces jamais lues ont désormais leurs pages et le choix du type.
+- Visionneuse : la rotation garde la page entière et centrée ; zoom à la molette (Ctrl), au double-clic, glisser
+  pour se déplacer, « Largeur » / « Page ».
+
+**Nouveautés**
+- **Accueil** : nouvelle rubrique d'accueil (situation, anneaux de progression, à faire maintenant, activité récente).
+- **Extraire les pièces** d'un enseignant (une, plusieurs ou toutes ; fichier ou ZIP).
+- **Changer d'enseignant** une pièce mal rattachée ; **modifier le nom et le prénom** d'un profil.
+- **Ajouter un enseignant** à la main (gardé, puis fusionné au SI quand il y apparaît).
+- **Statut actif / inactif par période** (en cours ou passée) ; conflits avec les listes importées signalés.
+- Interface plus fluide : transitions, animations, retours visuels (désactivés si Windows réduit les animations).
+
+**Migration des données** : automatique (migration 9).
+
 ## 3.4.1 — sauvegardes automatiques toutes les 3 minutes
 - Sauvegardes automatiques toutes les **3 minutes** (au lieu de 30), seulement si des données ont changé.
 - On garde les 48 dernières, **une par heure sur 24 heures** (nouveau : une journée entière de points de retour), une par

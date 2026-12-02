@@ -55,11 +55,16 @@ def fiche(db, tid):
     from ..services import reclass as RC
     tdocs = bundles.teacher_documents(db, tid)
     forced = RC.overrides_for(db, [d["id"] for d in tdocs])
+    import os
+
+    from ..services.ocr_queue import cache_path
     for d in tdocs:
         pages = db.q("SELECT page_no, typ, method, conf FROM page WHERE document_id=? ORDER BY page_no", (d["id"],))
         for p in pages:
             p["forced"] = forced.get((d["id"], p["page_no"])) or forced.get((d["id"], None))
-        docs.append({"id": d["id"], "rel_path": d["rel_path"], "ext": d["ext"], "pages": pages})
+        read = bool(pages) or os.path.exists(cache_path(d["cache_key"]))     # 3.5 : pièce jamais lue → signalée
+        docs.append({"id": d["id"], "rel_path": d["rel_path"], "ext": d["ext"], "pages": pages, "read": read,
+                     "forced_doc": forced.get((d["id"], None))})
     hist = authorizations.by_teacher(db, tid)
     cur = authorizations.current_year(db)
     av, ae = authorizations.verdict(hist, cur)
@@ -73,7 +78,7 @@ def fiche(db, tid):
         "labels": R.OCR_LABELS, "status": st, "corrected": sorted(k for k in corrected if not k.startswith("_")),
         "overrides": ovinfo, "notes": loads(res["notes_json"], []) if res else [],
         "computed_at": res["computed_at"] if res else None, "score": vals.get("score"),
-        "documents": docs, "possible": bundles.teacher_possible(db, tid),
+        "documents": docs, "unread": sum(1 for d in docs if not d["read"]), "possible": bundles.teacher_possible(db, tid),
         "doc_labels": C.DOC_LABEL, "doc_types": RC.doc_types(), "field_types": RC.FIELD_TYPES,
         "validation": ({"at": v["validated_at"], "comment": v["comment"],
                         "changes": [{"field": R.OCR_LABELS.get(k, k), "before": b, "now": n} for k, b, n in (changed or [])]}
@@ -210,3 +215,77 @@ async def add_document(tid: int, file: UploadFile = File(...), typ: str = Form("
         msg = str(e)
     return {"document_id": did, "queued": queued, "message": msg}
 
+
+
+# ---- 3.5 : lire les pièces jamais lues d'un dossier ; extraire des pièces (fichiers d'origine)
+def unread_count(state, tid):
+    import os
+
+    from ..services import bundles
+    from ..services.ocr_queue import cache_path
+    return sum(1 for d in bundles.teacher_documents(state.db, tid) if not os.path.exists(cache_path(d["cache_key"])))
+
+
+@router.post("/teachers/{tid}/read")
+def read_now(tid: int):
+    from ..services import ocr_queue as Q
+    st = get_state()
+    n = unread_count(st, tid)
+    Q.create_job(st, "sélection", [tid])          # ValueError (message clair) si un traitement est déjà en cours
+    return {"queued": True, "unread": n}
+
+
+class ExportPiecesIn(BaseModel):
+    doc_ids: list[int]
+
+
+@router.post("/teachers/{tid}/documents/export")
+def export_pieces(tid: int, body: ExportPiecesIn):
+    import io
+    import os
+    import re
+    import zipfile
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from ..services import bundles
+    st = get_state()
+    db = st.db
+    t = db.one("SELECT nom, prenom FROM teacher WHERE id=?", (tid,))
+    if not t:
+        raise ValueError("Enseignant introuvable.")
+    docs = {d["id"]: d for d in bundles.teacher_documents(db, tid)}
+    chosen = [docs[i] for i in dict.fromkeys(body.doc_ids) if i in docs]
+    if not chosen:
+        raise ValueError("Aucune pièce de ce dossier n'est choisie.")
+    who = re.sub(r'[\\/:*?"<>|]+', "_", f"{t['nom'] or ''} {t['prenom'] or ''}".strip()) or f"enseignant_{tid}"
+    if len(chosen) == 1:
+        d = chosen[0]
+        data = bundles.read_piece(st, d)
+        name = os.path.basename(d["rel_path"])
+        media = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}.get(
+            (d["ext"] or "").lower(), "application/octet-stream")
+    else:
+        buf = io.BytesIO()
+        used = set()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for d in chosen:
+                base = os.path.basename(d["rel_path"]) or f"piece_{d['id']}"
+                arc = f"{who}/{base}"
+                k = 2
+                while arc in used:                      # deux pièces de même nom dans des dossiers différents
+                    stem, ext = os.path.splitext(base)
+                    arc = f"{who}/{stem} ({k}){ext}"
+                    k += 1
+                used.add(arc)
+                z.writestr(arc, bundles.read_piece(st, d))
+        data = buf.getvalue()
+        name = f"Pieces - {who}.zip"
+        media = "application/zip"
+    files = ", ".join(os.path.basename(d["rel_path"]) for d in chosen[:5]) + (" …" if len(chosen) > 5 else "")
+    OPS.log(db, "export", f"Extraction de {len(chosen)} pièce(s) – {OPS.tname(db, tid)}",
+            {"teacher_id": tid, "documents": len(chosen)}, reason="fichiers sortis de l'application")
+    audit(db, "pièces extraites", "teacher", tid, {"nombre": len(chosen), "fichiers": files})
+    return Response(data, media_type=media, headers={
+        "Content-Disposition": f"attachment; filename*=utf-8''{quote(name)}", "Cache-Control": "no-store"})

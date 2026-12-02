@@ -52,7 +52,11 @@ faux, la connexion est bloquée quelques minutes.</p>
 haut, le <b>filtre global</b> (département d'attache, pôle, période, statut SI, population,
 « Nouveaux depuis le… »). Ce filtre s'applique à tous les onglets : tableau de bord, liste, exports, partages…
 Sur un petit écran (tablette, téléphone), le menu s'ouvre avec le bouton ☰ et le filtre se déplie avec « Filtre global ».</p>
-<img src="CAPTURE:19_tableau_de_bord"/>
+<p>Le premier écran après la connexion est l'<b>Accueil</b> : la part des dossiers prêts pour paiement, quatre anneaux
+de progression (couverture OCR, dossiers complets, validés, prêts pour paiement ; un clic ouvre la liste exacte), les
+actions qui vous attendent (« À faire maintenant », chacune avec un lien direct), le traitement OCR en cours, les
+messages clés et l'activité récente.</p>
+<img src="CAPTURE:39_accueil"/>
 <p><b>Couleurs</b> (les mêmes que dans votre fichier Excel) : <span class="ok">&#160;vert&#160;</span> conforme ou certain,
 <span class="av">&#160;orange&#160;</span> à vérifier, <span class="ko">&#160;rouge&#160;</span> non conforme ou non valide,
 <span class="jaune">&#160;ligne jaune&#160;</span> score de fiabilité inférieur au seuil (80 % par défaut),
@@ -120,6 +124,11 @@ validation groupée).</p>
 <p>Badges : <b>Nouveau</b>, <b>Modifié SI</b>, <b>Sorti</b>, <b>Validé</b>, <b>Validé puis modifié</b>, <b>Corrigé</b>,
 <b>Actif période en cours</b>.</p>
 
+<p><b>Ajouter un enseignant</b> absent de l'extrait SI : bouton « + Ajouter un enseignant » (nom, prénom, CIN ou
+matricule, département, grade au libellé exact de la table, statut). Le profil porte le badge « Ajouté à la main » ;
+il reste actif tant que l'extrait SI ne le contient pas, puis devient le profil du SI (pièces et corrections conservées).</p>
+<img src="CAPTURE:40_ajout_enseignant"/>
+
 <h2 class="newpage">8. La fiche enseignant : vérifier, corriger, valider</h2>
 <p>La fiche réunit l'identité, les données SI, les verdicts, les observations, les autorisations, les périodes et la
 <b>visionneuse des pièces</b>. Le bouton 🔍 à côté d'une valeur ouvre la page d'où elle vient, avec la zone surlignée
@@ -142,6 +151,24 @@ Contrat, Attestation, Pièce justificative, Autorisation), choisissez le fichier
 <b>« Ajouter et lire »</b> : la pièce est rattachée au dossier, classée dans ce type et lue par l'OCR. Ces deux actions
 s'annulent depuis le Journal des opérations. La correction manuelle (✎) reste toujours possible.</p>
 <img src="CAPTURE:35_ajout_piece_champ"/>
+
+<p><b>Visionneuse :</b> « Largeur » ou « Page » ajuste la page ; − / + ou <b>Ctrl + molette</b> zooment sous le curseur ;
+double-clic pour zoomer ou revenir ; quand la page dépasse, <b>glissez</b> pour vous déplacer ; ⟲ ⟳ tournent la page,
+qui reste entière et centrée.</p>
+<p><b>Pièce jamais lue :</b> un fichier rattaché à la main et pas encore lu par l'OCR s'affiche « non lue » ; un bandeau
+le signale avec <b>« Lire maintenant »</b>. Si vous imposez le type d'une page dans un dossier qui contient une pièce non
+lue, la lecture est lancée aussitôt, puis le dossier est recalculé.</p>
+<img src="CAPTURE:42_piece_non_lue_rotation"/>
+<p><b>Pièce mal rattachée :</b> « Changer d'enseignant… » au-dessus de la pièce affichée : choisissez le bon enseignant
+(ou remettez la pièce dans « Fichiers non attribués »). Le rattachement automatique ne la remettra plus dans ce
+dossier. <b>⤓</b> télécharge la pièce affichée ; <b>« Extraire les pièces… »</b> en télécharge une, plusieurs ou
+toutes (un fichier ZIP quand il y en a plusieurs). Attention : les fichiers extraits ne sont plus chiffrés.</p>
+<p><b>Nom et prénom :</b> ✎ à côté du nom. Le nom saisi est gardé : les imports SI suivants ne le remplacent plus.</p>
+<p><b>Statut par période :</b> « Statut actif / inactif par période… » : pour l'année ou un semestre (en cours ou
+passé), « Actif », « Inactif » ou « Listes » (revenir aux listes d'activité). Si une liste importée plus tard dit
+l'inverse, le conflit apparaît en haut de l'onglet Périodes et autorisations : « Garder mon choix » ou « Appliquer la
+liste ».</p>
+<img src="CAPTURE:41_statut_par_periode"/>
 
 <h2 class="newpage">9. À traiter</h2>
 <p>Les anomalies sont regroupées par type et gravité : grades non conformes, contrats non signés ou non légalisés, RIB

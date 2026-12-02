@@ -38,7 +38,8 @@ export async function render(main) {
   const count = h("span.muted");
   const gridEl = h("div#grid");
   put(main, h("h1", "Enseignants"),
-    h("div.toolbar", search, h("button", { onclick: () => chooseColumns(cols) }, "Colonnes…"),
+    h("div.toolbar", search, h("button.primary", { id: "add-teacher", onclick: addTeacher, title: "Créer un profil d'enseignant absent de l'extrait SI" }, "+ Ajouter un enseignant"),
+      h("button", { onclick: () => chooseColumns(cols) }, "Colonnes…"),
       h("button", { onclick: exportSelection }, "Exporter la sélection (format modèle OCR)"),
       h("button", { onclick: reprocessSelection }, "Relancer l'OCR de la sélection"),
       h("button", { onclick: validateSelection }, "Valider la sélection"), count),
@@ -125,4 +126,30 @@ async function reprocessSelection() {
   if (!ids) return toast("Sélectionnez d'abord des lignes (Ctrl + clic).", "error");
   try { await api("/jobs", { method: "POST", body: { scope: "sélection", teacher_ids: ids } }); toast(`${ids.length} dossier(s) envoyés au traitement.`, "ok"); }
   catch (e) { showError(e); }
+}
+
+
+// ---- profil ajouté à la main (3.5, D-095)
+async function addTeacher() {
+  const f = {};
+  const field = (k, label, attrs = {}) => { f[k] = h("input", { id: `nt-${k}`, maxlength: 120, ...attrs }); return h("label.field", { for: `nt-${k}` }, label, f[k]); };
+  let grades = [];
+  try { grades = (await api("/referentials/grades")).content || []; } catch { /* liste indisponible */ }
+  f.grade_si = h("select", { id: "nt-grade_si" }, h("option", { value: "" }, "—"), grades.map((g) => h("option", { value: g.fr }, g.fr)));
+  f.statut_si = h("select", { id: "nt-statut_si" }, ["Vacataire", "Permanent"].map((x) => h("option", { value: x }, x)));
+  const ok = await modal("Ajouter un enseignant", h("div.form-grid",
+    field("nom", "Nom *"), field("prenom", "Prénom *"), field("cin", "N° de CIN"), field("matricule", "Matricule"),
+    field("departement", "Département d'attache"), field("pole", "Pôle"),
+    h("label.field", { for: "nt-grade_si" }, "Grade (libellé de la table des grades)", f.grade_si),
+    h("label.field", { for: "nt-statut_si" }, "Statut", f.statut_si),
+    h("p.small.muted.span2", "Au moins un identifiant (CIN ou matricule). Le profil reste actif tant que l'extrait SI ne le contient pas ; ",
+      "dès qu'un extrait SI contient la même personne, il devient le profil du SI (pièces, corrections et validations conservées).")),
+  [{ label: "Annuler" }, { label: "Créer le profil", primary: true, value: true }]);
+  if (!ok) return;
+  const body = Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value]));
+  try {
+    const r = await api("/teachers", { method: "POST", body });
+    toast("Profil créé.", "ok");
+    location.hash = `#/fiche?id=${r.id}`;
+  } catch (e) { showError(e); }
 }

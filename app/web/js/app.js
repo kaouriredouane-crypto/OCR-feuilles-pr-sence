@@ -12,9 +12,11 @@ import * as atraiter from "./views/atraiter.js";
 import * as dashboard from "./views/dashboard.js";
 import * as partages from "./views/partages.js";
 import * as operations from "./views/operations.js";
+import * as accueil from "./views/accueil.js";
 
 // onglets regroupés par étape du travail (lecture plus rapide de la navigation)
 const TABS = [
+  { id: "accueil", label: "Accueil", ico: "⌂", view: accueil, group: "Pilotage" },
   { id: "tableau-de-bord", label: "Tableau de bord", ico: "▦", view: dashboard, group: "Pilotage" },
   { id: "imports", label: "Imports", ico: "⇪", view: imports, group: "Préparer" },
   { id: "traitement", label: "Traitement OCR", ico: "⚙", view: ocr, group: "Préparer" },
@@ -226,13 +228,15 @@ export const refreshFilters = () => renderFilters();
 
 let current = null;
 async function route() {
-  const id = (location.hash.replace(/^#\//, "") || "tableau-de-bord").split("?")[0];
+  const id = (location.hash.replace(/^#\//, "") || "accueil").split("?")[0];
   const tab = TABS.find((t) => t.id === id) || TABS[0];
   document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab.id));
   if (current && current.leave) current.leave();
   current = tab.view;
   document.title = `${tab.label} – Contrôle des dossiers vacataires`;
   closeNav();
+  if (filtersBar) filtersBar.classList.toggle("hidden", tab.id === "accueil");   // l'accueil n'est pas filtré
+  document.body.dataset.view = tab.id;
   clear(main);
   window.scrollTo(0, 0);
   try { await tab.view.render(main, { refreshFilters }); } catch (e) { showError(e); }

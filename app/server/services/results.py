@@ -150,6 +150,8 @@ def grid_rows(db, filters=None):
             badges.append("Modifié SI")
         if t["status"] == "sorti":
             badges.append("Sorti")
+        if t.get("origin") == "manuel":
+            badges.append("Ajouté à la main")
         val_changed = False
         if t["id"] in validated:
             snap = loads(validated[t["id"]]["snapshot_json"], {})

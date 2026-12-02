@@ -1,6 +1,7 @@
 // Fiche enseignant : valeurs (corrections historisées), validation, anomalies, autorisations, historique,
 // et visionneuse des pièces avec zones surlignées. Raccourcis : J / K (suivant / précédent), Ctrl+Entrée (valider).
-import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, STATUS_ICON, badge } from "../core.js";
+import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, STATUS_ICON, badge, teacherPicker } from "../core.js";
+import { zoomView } from "../zoomview.js";
 
 let F, tid, viewer, keyHandler;
 const ORDER_KEY = "cd-ordre-grille";
@@ -35,8 +36,8 @@ export async function render(main) {
     else if (e.key === "Enter" && e.ctrlKey) validate();
   };
   document.addEventListener("keydown", keyHandler);
-  const first = F.documents.find((d) => d.pages.length);
-  if (first) viewer.open(first.id, first.pages[0].page_no);
+  const first = F.documents.find((d) => d.pages.length) || F.documents[0];
+  if (first) viewer.open(first.id, (first.pages[0] || { page_no: 1 }).page_no);
 }
 
 async function load(left) {
@@ -50,7 +51,8 @@ function renderLeft(left) {
   const o = order(); const i = o.indexOf(tid);
   fill(left,
     h("div.card",
-      h("div.row", h("h1", { style: "margin:0;flex:1" }, `${t.nom} ${t.prenom}`),
+      h("div.row", h("h1", { style: "margin:0;flex:1" }, `${t.nom} ${t.prenom}`,
+        h("button.icon.rename", { id: "rename-teacher", title: "Modifier le nom et le prénom", "aria-label": "Modifier le nom et le prénom", onclick: renameTeacher }, "✎")),
         h("button", { onclick: () => go(-1), title: "Dossier précédent (K)", disabled: i <= 0 }, "◀"),
         h("span.muted.small", i >= 0 ? `${i + 1} / ${o.length}` : ""),
         h("button", { onclick: () => go(1), title: "Dossier suivant (J)", disabled: i < 0 || i >= o.length - 1 }, "▶")),
@@ -58,7 +60,11 @@ function renderLeft(left) {
       h("div", (F.validation ? [F.validation.changes.length ? "Validé puis modifié" : "Validé"] : []).concat(F.corrected.length ? ["Corrigé"] : []).map(badge)),
       h("p.small.muted", F.computed_at ? `Pièces analysées le ${dateTimeFR(F.computed_at)} · score de fiabilité ${F.score ?? "—"} %` : "Pas encore traité par l'OCR."),
       validationBox(),
-      qualityBanner()),
+      qualityBanner(),
+      F.unread ? h("div.notice.warn.small.unread-banner", h("b", `${F.unread} pièce(s) rattachée(s) pas encore lue(s) par l'OCR`),
+        " : les valeurs ci-dessous ne les prennent pas encore en compte. ", h("button.small.primary", { id: "read-now", onclick: readNow }, "Lire maintenant")) : null,
+      F.documents.length ? h("div.row.fiche-actions", h("button", { id: "extract-pieces", onclick: extractPieces, title: "Télécharger une, plusieurs ou toutes les pièces de ce dossier" },
+        "⤓ Extraire les pièces…")) : null),
     h("div.card", h("h2", "Valeurs"), h("p.small.muted", "🔍 affiche la pièce source avec la zone surlignée · ✎ corrige la valeur (historisé ; une relance OCR ne l'écrase jamais)."),
       valuesTable()),
     F.anomalies.length ? h("div.card", h("h2", `À traiter (${F.anomalies.length})`), anomaliesList()) : null,
@@ -71,7 +77,8 @@ function renderLeft(left) {
           h("td", a.date ? dateFR(a.date) : ""), h("td", a.encadrement ? "encadrement" : a.total_h ? `${a.total_h} h` : ""),
           h("td", h("a", { href: "#", onclick: (e) => { e.preventDefault(); openFile(a.file, a.page, "aut_verdict", a.annee); } }, `${a.file} p.${a.page}`)))))) : null,
       h("h3", "Périodes d'activité"), F.activite.length ? h("ul.small", F.activite.map((a) => h("li", `${a.annee} ${a.semestre || "(année)"}${a.pole ? " – " + a.pole : ""}${a.active ? "" : " (retiré)"}`)))
-        : h("p.muted.small", "Aucune liste ne le mentionne.")),
+        : h("p.muted.small", "Aucune liste ne le mentionne."),
+      h("button.small", { id: "period-status", onclick: periodStatus, title: "Rendre ce dossier actif ou inactif sur une période (en cours ou passée)" }, "Statut actif / inactif par période…")),
     h("details.card", h("summary", h("b", "Données SI")), h("dl.kv", Object.entries(F.si).flatMap(([k, v]) => [h("dt", k), h("dd", v || "—")]))),
     h("details.card", h("summary", h("b", `Historique (${F.history.length})`)), h("ul.small", F.history.map((e) => h("li", `${dateTimeFR(e.at)} – [${e.type}] ${e.text}`)))),
     opsCard(),
@@ -201,72 +208,71 @@ function openFile(rel, page, field, value) {
 
 // ------------------------------------------------------------------ visionneuse
 function makeViewer(box) {
-  let docs = [], labels = {}, cur = null, zoom = 1, rot = 0, sources = [], hl = null;
+  let docs = [], labels = {}, cur = null, sources = [], hl = null;
   const W = 1400;
   const docSel = h("select", { "aria-label": "Pièce" });
   const pagesBar = h("div.pages-bar");
   const reclassBar = h("div.reclass-bar");
   let pending = null;                       // choix en cours conservé si la barre est redessinée (chargement de la page)
-  const img = h("img", { alt: "Page de la pièce" });
-  const overlay = h("div.overlay");
-  const stage = h("div.stage", img, overlay);
-  const scroller = h("div.viewer-scroll", stage);
-  const info = h("div.small.muted");
+  const zv = zoomView({ fit: "width" });
+  const overlay = zv.overlay;
+  const info = h("div.small.muted.zv-info");
   const srcNav = h("span");
-  const setZoom = (z) => { zoom = Math.max(0.2, Math.min(3, z)); layout(); };
+  const unreadNote = h("div");
   put(box, h("div.card.viewer",
-    h("div.row", h("b", "Pièces"), docSel, srcNav),
-    pagesBar, reclassBar,
-    h("div.row.toolbar", h("button", { onclick: () => setZoom(zoom / 1.25), title: "Zoom arrière" }, "−"),
-      h("button", { onclick: () => setZoom(1), title: "Ajuster" }, "Ajuster"), h("button", { onclick: () => setZoom(zoom * 1.25), title: "Zoom avant" }, "+"),
-      h("button", { onclick: () => { rot = (rot + 270) % 360; layout(); }, title: "Tourner à gauche" }, "⟲"),
-      h("button", { onclick: () => { rot = (rot + 90) % 360; layout(); }, title: "Tourner à droite" }, "⟳"), info),
-    scroller));
+    h("div.row", h("b", "Pièces"), docSel, srcNav,
+      h("button.icon", { id: "piece-dl", title: "Télécharger cette pièce (fichier d'origine)", "aria-label": "Télécharger cette pièce",
+        onclick: () => cur && downloadPieces([cur.did]) }, "⤓"),
+      h("button.small", { id: "piece-move", title: "Rattacher cette pièce à un autre enseignant (erreur de rattachement)",
+        onclick: () => cur && movePiece(cur.did) }, "Changer d'enseignant…")),
+    pagesBar, reclassBar, unreadNote,
+    h("div.row.toolbar", zv.tools, info),
+    zv.scroller));
   docSel.addEventListener("change", () => { const d = docs.find((x) => x.id === Number(docSel.value)); if (d) open(d.id, (d.pages[0] || { page_no: 1 }).page_no); });
-  function layout() {
-    const base = scroller.clientWidth - 16;
-    const w = Math.round(base * zoom);
-    img.style.width = w + "px";
-    stage.style.transform = rot ? `rotate(${rot}deg)` : "";
-    stage.style.transformOrigin = "center top";
-    drawBoxes();
-  }
   function drawBoxes() {
     fill(overlay);
     if (!hl || !hl.width) return;
-    const f = img.clientWidth / hl.width;
+    const f = zv.img.clientWidth / hl.width;
     for (const b of hl.boxes) {
       overlay.append(h("div.hl.hl-" + b.kind, { style: `left:${b.x * f}px;top:${b.y * f}px;width:${b.w * f}px;height:${b.h * f}px`, title: b.label },
         h("span", b.label)));
     }
   }
-  img.addEventListener("load", () => {
-    img.style.opacity = "1";
+  zv.onLayout(() => drawBoxes());
+  zv.img.addEventListener("load", () => {
     info.textContent = info.textContent.replace(" – chargement de la page…", "");
-    layout();
     const first = overlay.firstChild;
     if (first) first.scrollIntoView({ block: "center", behavior: "smooth" });
   });
-  window.addEventListener("resize", layout);
+  // pièce rattachée mais jamais lue par l'OCR : pages comptées dans le fichier (le type pourra être imposé)
+  async function ensurePages(d) {
+    if (!d || d.pages.length) return;
+    try {
+      const r = await api(`/documents/${d.id}/pages`);
+      d.pages = r.pages.map((p) => ({ ...p, typ: p.typ || null }));
+    } catch { d.pages = [{ page_no: 1, typ: null }]; }
+  }
   async function open(did, page, field, value, srcs) {
     if (srcs) sources = srcs;
     else if (!field) sources = [];
     cur = { did, page };
     const d = docs.find((x) => x.id === did);
     docSel.value = did;
+    await ensurePages(d);
+    if (!cur || cur.did !== did) return;
     renderPages(d, page);
-    rot = 0; hl = null; fill(overlay);
+    fill(unreadNote, d && d.read === false ? h("div.notice.warn.small", "Cette pièce n'a pas encore été lue par l'OCR : elle s'affiche telle quelle (sans redressement) ",
+      "et ses valeurs ne comptent pas encore. ", h("button.small", { onclick: readNow }, "Lire maintenant")) : null);
+    hl = null; fill(overlay);
     fill(srcNav, sources.length > 1 ? [h("span.small.muted", ` source ${sources.findIndex((s) => s.document_id === did && s.page === page) + 1}/${sources.length} `),
       h("button.small", { onclick: () => stepSource(1, field, value) }, "Source suivante")] : null);
     info.textContent = d ? `${d.rel_path} – page ${page}` : "";
     if (d && d.ext === ".docx" && page === 1) {
-      img.removeAttribute("src");
       const t = await api(`/documents/${did}/pages/1/text`);
-      fill(overlay, h("pre.doc-text", t.text)); return;
+      zv.showText(t.text || "Document Word : son texte sera visible ici après la lecture par l'OCR."); return;
     }
-    img.style.opacity = "0.25";
     info.textContent += " – chargement de la page…";
-    img.src = `/api/documents/${did}/pages/${page}/image?w=${W}`;
+    zv.load(`/api/documents/${did}/pages/${page}/image?w=${W}`);
     if (field) {
       info.textContent += " – recherche de la zone…";
       try {
@@ -286,7 +292,7 @@ function makeViewer(box) {
   function renderPages(d, page) {
     fill(pagesBar, d ? d.pages.map((p) => h("button.page-btn" + (p.page_no === page ? ".active" : "") + (p.forced ? ".forced" : ""),
       { onclick: () => open(d.id, p.page_no), title: p.forced ? "Type imposé à la main" : "Type reconnu automatiquement" },
-      `p.${p.page_no} ${labels[p.typ] || p.typ || ""}${p.forced ? " ✎" : ""}`)) : null);
+      `p.${p.page_no} ${labels[p.typ] || p.typ || (d.read === false ? "non lue" : "")}${p.forced ? " ✎" : ""}`)) : null);
     renderReclass(d, page);
   }
   // reclasser la page affichée (ex. un CV reconnu comme diplôme) : le dossier est recalculé aussitôt (annulable)
@@ -301,13 +307,18 @@ function makeViewer(box) {
     (F.doc_types || []).map((t) => h("option", { value: t.typ, selected: chosen === t.typ }, t.label)));
     const all = h("input", { type: "checkbox", id: "reclass-all", checked: keep ? keep.all : false,
       onchange: () => { pending = { did: d.id, page, typ: sel.value, all: all.checked }; } });
-    fill(reclassBar, h("span.small.muted", `Page ${page} reconnue comme « ${labels[p.typ] || p.typ || "non lue"} »${p.forced ? " (imposé à la main)" : ""}. Type de la page :`),
+    fill(reclassBar, h("span.small.muted", (p.typ ? `Page ${page} reconnue comme « ${labels[p.typ] || p.typ} »` : `Page ${page} pas encore lue`) + `${p.forced ? " (type imposé à la main : " + (labels[p.forced] || p.forced) + ")" : ""}. Type de la page :`),
       sel, h("label.small", all, " toute la pièce"),
       h("button.small", { id: "reclass-go", onclick: async () => {
         try {
           const r = await api(`/documents/${d.id}/pages/${page}/type`, { method: "PUT", body: { typ: sel.value, scope: all.checked ? "document" : "page", teacher_id: tid } });
           pending = null;
-          toast(r.reanalysed ? "Pièce reclassée : dossier recalculé." : "Pièce reclassée ; le dossier sera recalculé après lecture.", "ok");
+          if (r.reanalysed) toast("Pièce reclassée : dossier recalculé.", "ok");
+          else if (r.queued) {
+            toast(`Type enregistré. ${r.unread} pièce(s) du dossier n'avaient jamais été lues : lecture en cours, puis recalcul…`, "ok");
+            await waitJob();
+            toast("Pièces lues : dossier recalculé avec le type choisi.", "ok");
+          } else toast("Type enregistré. Un traitement OCR est déjà en cours : cliquez sur « Lire maintenant » à sa fin pour recalculer ce dossier.", "ok");
           F = await api(`/teachers/${tid}/fiche`);
           renderLeft(document.querySelector(".fiche-left"));
           viewer.setDocs(F.documents, F.doc_labels);
@@ -319,9 +330,8 @@ function makeViewer(box) {
     open,
     setDocs(ds, lab) {
       docs = ds; labels = lab || {};
-      if (!ds.length) { img.removeAttribute("src"); img.style.display = "none"; fill(overlay, h("p.empty-viewer", "Aucune pièce rattachée à ce dossier.")); }
-      else img.style.display = "";
-      fill(docSel, ds.length ? ds.map((d) => h("option", { value: d.id }, d.rel_path)) : h("option", "Aucune pièce rattachée"));
+      if (!ds.length) { zv.clear(); fill(overlay); fill(pagesBar); fill(reclassBar); fill(unreadNote); info.textContent = "Aucune pièce rattachée à ce dossier."; }
+      fill(docSel, ds.length ? ds.map((d) => h("option", { value: d.id }, d.rel_path + (d.read === false ? " (pas encore lue)" : ""))) : h("option", "Aucune pièce rattachée"));
       if (cur) docSel.value = cur.did;
     },
   };
@@ -366,6 +376,127 @@ async function addPiece(field, label) {
     toast("Pièce lue : dossier recalculé.", "ok");
     reloadFiche();
   } catch (e) { showError(e); }
+}
+
+// attend la fin du traitement OCR en cours (lecture des pièces du dossier), 10 minutes au plus
+async function waitJob(maxS = 600) {
+  for (let i = 0; i < maxS; i++) {
+    await new Promise((res) => setTimeout(res, 1000));
+    let j = null;
+    try { j = await api("/jobs/current"); } catch { /* réessai */ }
+    const job = j && (j.job || j);
+    if (!job || !job.state || !["en cours", "en attente"].includes(job.state)) return;
+  }
+}
+
+async function readNow() {
+  try {
+    const r = await api(`/teachers/${tid}/read`, { method: "POST" });
+    toast(`Lecture de ${r.unread} pièce(s) en cours…`, "ok");
+    await waitJob();
+    toast("Pièces lues : dossier recalculé.", "ok");
+    await reloadFiche();
+    const d = F.documents.find((x) => x.pages.length) || F.documents[0];
+    if (d) viewer.open(d.id, (d.pages[0] || { page_no: 1 }).page_no);
+  } catch (e) { showError(e); }
+}
+
+// extraction des pièces d'origine (déchiffrées) : une → le fichier, plusieurs → un ZIP
+async function downloadPieces(ids) {
+  try {
+    const r = await api(`/teachers/${tid}/documents/export`, { method: "POST", body: { doc_ids: ids }, raw: true });
+    const cd = r.headers.get("content-disposition") || "";
+    const m = cd.match(/filename\*=utf-8''([^;]+)|filename="?([^";]+)"?/i);
+    const name = m ? decodeURIComponent(m[1] || m[2]) : "pieces.zip";
+    const blob = await r.blob();
+    const a = h("a", { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast(ids.length > 1 ? `${ids.length} pièces extraites (${name}).` : `Pièce extraite (${name}).`, "ok");
+  } catch (e) { showError(e); }
+}
+
+async function extractPieces() {
+  const boxes = F.documents.map((d) => h("label.extract-row", h("input", { type: "checkbox", checked: true, value: d.id }), " ", d.rel_path));
+  const all = h("input", { type: "checkbox", checked: true, id: "extract-all", onchange: () => boxes.forEach((b) => { b.querySelector("input").checked = all.checked; }) });
+  const ok = await modal("Extraire les pièces", h("div",
+    h("p", "Les fichiers d'origine sont copiés hors de l'application, ", h("b", "non chiffrés"), " : rangez-les en lieu sûr. ",
+      "Une seule pièce → le fichier ; plusieurs → un fichier ZIP."),
+    h("label.extract-row.extract-all", all, " ", h("b", `Toutes les pièces (${F.documents.length})`)),
+    h("div.extract-list", boxes),
+    h("p.small.muted", "L'extraction est inscrite au journal d'audit et au journal des opérations.")),
+  [{ label: "Annuler" }, { label: "Extraire", primary: true, value: true }]);
+  if (!ok) return;
+  const ids = boxes.map((b) => b.querySelector("input")).filter((i) => i.checked).map((i) => Number(i.value));
+  if (!ids.length) return toast("Cochez au moins une pièce.", "error");
+  downloadPieces(ids);
+}
+
+// ---- 3.5 : nom / prénom, pièce changée d'enseignant, statut par période
+async function renameTeacher() {
+  const t = F.teacher;
+  const nom = h("input", { id: "rn-nom", value: t.nom || "", maxlength: 120 });
+  const prenom = h("input", { id: "rn-prenom", value: t.prenom || "", maxlength: 120 });
+  const ok = await modal("Modifier le nom et le prénom", h("div",
+    h("label.field", { for: "rn-nom" }, "Nom", nom), h("label.field", { for: "rn-prenom" }, "Prénom", prenom),
+    h("p.small.muted", "Le nom saisi ici est gardé : les imports SI suivants ne le remplacent plus (les autres données SI restent à jour). ",
+      "Les fichiers sont de nouveau rapprochés avec ce nom. Annulable depuis le journal des opérations.")),
+  [{ label: "Annuler" }, { label: "Enregistrer", primary: true, value: true }]);
+  if (!ok) return;
+  try { await api(`/teachers/${tid}/identity`, { method: "PUT", body: { nom: nom.value, prenom: prenom.value } }); toast("Nom enregistré.", "ok"); await reloadFiche(); }
+  catch (e) { showError(e); }
+}
+
+async function movePiece(did) {
+  const d = F.documents.find((x) => x.id === did);
+  const pick = teacherPicker({ id: "move-to", "aria-label": "Nouvel enseignant" });
+  const none = h("input", { type: "checkbox", id: "move-none" });
+  const ok = await modal("Changer l'enseignant de cette pièce", h("div",
+    h("p", h("b", d ? d.rel_path : ""), " est retirée de ce dossier (le rattachement automatique ne la remettra plus ici)."),
+    h("label.field", "Rattacher à", pick.el),
+    h("label.small", none, " La remettre plutôt dans « Fichiers non attribués »"),
+    h("p.small.muted", "Les deux dossiers sont recalculés. Annulable depuis le journal des opérations.")),
+  [{ label: "Annuler" }, { label: "Changer d'enseignant", primary: true, value: true }]);
+  if (!ok) return;
+  const to = none.checked ? null : pick.id();
+  if (!none.checked && !to) return toast("Choisissez un enseignant dans la liste proposée.", "error");
+  try {
+    await api(`/documents/${did}/move`, { method: "POST", body: { from_teacher: tid, to_teacher: to } });
+    toast(to ? "Pièce rattachée à l'autre enseignant." : "Pièce remise dans les fichiers non attribués.", "ok");
+    await reloadFiche();
+    const n = F.documents.find((x) => x.pages.length) || F.documents[0];
+    if (n) viewer.open(n.id, (n.pages[0] || { page_no: 1 }).page_no);
+  } catch (e) { showError(e); }
+}
+
+async function periodStatus() {
+  let rows;
+  try { rows = await api(`/teachers/${tid}/periods`); } catch (e) { return showError(e); }
+  const yes = (b) => (b ? "Actif" : "Inactif");
+  const body = h("div");
+  const draw = () => fill(body,
+    h("p.small.muted", "Le statut imposé ici l'emporte sur les listes d'activité. Si une liste importée plus tard dit l'inverse, ",
+      "le conflit vous est signalé (onglet Périodes et autorisations) pour trancher."),
+    h("div.scroll", h("table.simple.period-table", h("thead", h("tr", ["Période", "Listes", "Statut retenu", ""].map((x) => h("th", x)))),
+      h("tbody", rows.map((r) => h("tr" + (r.en_cours ? ".en-cours" : ""),
+        h("td", r.label, r.en_cours ? h("span.small.muted", " (en cours)") : null),
+        h("td.small", yes(r.liste)),
+        h("td", h("b", yes(r.retenu)), r.manuel !== null ? h("span.small", " ✎ imposé") : null, r.conflit ? h("span.badge.conflit", "conflit") : null,
+          r.motif ? h("div.small.muted", r.motif) : null),
+        h("td.nowrap",
+          h("button.small" + (r.manuel === true ? ".primary" : ""), { onclick: () => setP(r, true) }, "Actif"), " ",
+          h("button.small" + (r.manuel === false ? ".primary" : ""), { onclick: () => setP(r, false) }, "Inactif"), " ",
+          r.manuel !== null ? h("button.small", { onclick: () => setP(r, null), title: "Revenir au statut des listes d'activité" }, "Listes") : null)))))));
+  async function setP(r, val) {
+    try {
+      await api(`/teachers/${tid}/periods`, { method: "PUT", body: { annee: r.annee, semestre: r.semestre, is_active: val } });
+      rows = await api(`/teachers/${tid}/periods`); draw();
+      toast(`${r.label} : ${val === null ? "statut des listes" : yes(val).toLowerCase()}.`, "ok");
+    } catch (e) { showError(e); }
+  }
+  draw();
+  await modal("Statut actif / inactif par période", body);
+  reloadFiche();
 }
 
 async function reloadFiche() {

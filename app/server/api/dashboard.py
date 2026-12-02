@@ -66,3 +66,42 @@ def pdf(body: PdfIn):
     audit(db, "export PDF du tableau de bord", None, None, {"filtre": body.filter_label or "aucun"})
     name = f"Tableau_de_bord_{dt.date.today().strftime('%Y-%m-%d')}.pdf"
     return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# ---- rubrique Accueil (3.5, D-098) : situation en un coup d'œil, ce qui reste à faire, activité récente
+@router.get("/home")
+def home():
+    from ..services import activity as A
+    from ..services import bundles as B
+    from ..services import ocr_queue as Q
+    from ..services import operations as OPS
+    st = get_state()
+    db = st.db
+    d = D.compute(db, {"status": "actif", "segment": "vacataires"})
+    hero = {x["kpi"]: x for x in d["hero"]}
+    cov = hero.get("non_traites", {})
+    val = hero.get("valides", {})
+    job = Q.job_status(st)
+    last_si = db.one("SELECT committed_at FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
+    todo = [
+        {"key": "non_attribues", "n": len(B.unassigned(db)), "label": "fichier(s) non attribué(s)", "href": "#/imports",
+         "action": "Rattacher ou mettre en réserve"},
+        {"key": "reserve", "n": db.val("SELECT count(*) FROM reserve_match m JOIN teacher t ON t.id=m.teacher_id "
+                                       "WHERE m.state='proposé' AND t.status='actif'") or 0,
+         "label": "correspondance(s) de la réserve à vérifier", "href": "#/imports", "action": "Confirmer ou rejeter"},
+        {"key": "bloquants", "n": hero.get("bloquants", {}).get("value", 0), "label": "dossier(s) avec anomalie bloquante",
+         "href": "#/a-traiter", "action": "Traiter les anomalies"},
+        {"key": "a_valider", "n": max(0, (cov.get("num") or 0) - (val.get("num") or 0)),
+         "label": "dossier(s) lu(s) à valider", "href": "#/enseignants", "action": "Vérifier et valider"},
+        {"key": "conflits", "n": len(A.conflicts(db)), "label": "statut(s) par période à trancher", "href": "#/periodes",
+         "action": "Trancher"},
+        {"key": "non_traites", "n": max(0, (cov.get("den") or 0) - (cov.get("num") or 0)),
+         "label": "dossier(s) pas encore lu(s) par l'OCR", "href": "#/traitement", "action": "Lancer le traitement"},
+    ]
+    ops = [{"at": o["at"], "label": o["label"], "kind": OPS.KIND_LABELS.get(o["kind"], o["kind"]), "state": o["state"]}
+           for o in db.q("SELECT at, kind, label, state FROM operation ORDER BY id DESC LIMIT 6")]
+    return {"total": d["total"], "hero": d["hero"], "insights": d["insights"][:3], "todo": todo,
+            "job": ({k: job.get(k) for k in ("state", "total", "done", "files_total", "files_done", "eta_seconds")}
+                    if job and job.get("state") in ("en cours", "en pause", "en attente") else None),
+            "last_si": last_si["committed_at"] if last_si else None, "last_backup": db.get_setting("last_backup"),
+            "recent": ops, "fraicheur": d["fraicheur"]}

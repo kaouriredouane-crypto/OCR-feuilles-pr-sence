@@ -1,5 +1,6 @@
 """Onglet Enseignants (grille) et détail d'un enseignant."""
 from fastapi import APIRouter, Request
+from pydantic import BaseModel
 
 from ..db import loads
 from ..services import bundles as B
@@ -77,3 +78,69 @@ def detail(tid: int):
             "documents": [{"id": d["id"], "rel_path": d["rel_path"], "size": d["size"]} for d in docs],
             "possible": B.teacher_possible(db, tid), "changes": changes,
             "detail": loads(res["detail_json"], []) if res else []}
+
+
+# ---- profils gérés à la main (3.5, D-095, D-096)
+class ProfileIn(BaseModel):
+    nom: str
+    prenom: str
+    cin: str = ""
+    matricule: str = ""
+    passeport: str = ""
+    departement: str = ""
+    pole: str = ""
+    grade_si: str = ""
+    statut_si: str = "Vacataire"
+
+
+class RenameIn(BaseModel):
+    nom: str
+    prenom: str
+
+
+class MoveIn(BaseModel):
+    from_teacher: int
+    to_teacher: int | None = None
+
+
+@router.post("/teachers")
+def create_teacher(body: ProfileIn):
+    from ..logs import audit
+    from ..services import operations as OPS
+    from ..services import profiles as PR
+    st = get_state()
+    with OPS.operation(st.db, "profil", f"Profil ajouté à la main : {body.nom.strip().upper()} {body.prenom.strip()}") as op:
+        tid = PR.create(st.db, body.model_dump())
+        op["details"]["teacher_id"] = tid
+    audit(st.db, "profil ajouté à la main", "teacher", tid, {"nom": f"{body.nom} {body.prenom}"})
+    return {"id": tid}
+
+
+@router.put("/teachers/{tid}/identity")
+def rename_teacher(tid: int, body: RenameIn):
+    from ..logs import audit
+    from ..services import operations as OPS
+    from ..services import profiles as PR
+    st = get_state()
+    old = OPS.tname(st.db, tid)
+    with OPS.operation(st.db, "profil", f"Nom modifié : {old} → {body.nom.strip()} {body.prenom.strip()}", {"teacher_id": tid}):
+        PR.rename(st.db, tid, body.nom, body.prenom)
+    audit(st.db, "nom et prénom modifiés", "teacher", tid, {"avant": old, "après": f"{body.nom} {body.prenom}"})
+    return {"ok": True}
+
+
+@router.post("/documents/{did}/move")
+def move_document(did: int, body: MoveIn):
+    import os
+
+    from ..logs import audit
+    from ..services import operations as OPS
+    from ..services import profiles as PR
+    st = get_state()
+    f = os.path.basename(st.db.val("SELECT rel_path FROM document WHERE id=?", (did,)) or "")
+    dest = OPS.tname(st.db, body.to_teacher) if body.to_teacher else "fichiers non attribués"
+    with OPS.operation(st.db, "deplacement_piece", f"« {f} » : {OPS.tname(st.db, body.from_teacher)} → {dest}",
+                       {"document_id": did, "teacher_id": body.from_teacher}):
+        done = PR.move_document(st, did, body.from_teacher, body.to_teacher)
+    audit(st.db, "pièce changée d'enseignant", "document", did, {"de": body.from_teacher, "vers": body.to_teacher or "aucun"})
+    return {"ok": True, "recalculated": {str(k): v for k, v in done.items()}}

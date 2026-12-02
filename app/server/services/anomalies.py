@@ -196,7 +196,7 @@ def _found(db, tid, si, res, ovs, aut_hist, cur_year, is_new, quality_ok=False):
 def compute(db, teacher_ids=None):
     """Recalcule les anomalies (tous les enseignants actifs hors permanents, ou la liste donnée)."""
     from .authorizations import all_by_teacher
-    teachers = db.q("SELECT id, statut_si, status, first_import_id, quality_ok FROM teacher")
+    teachers = db.q("SELECT id, statut_si, status, first_import_id, quality_ok, origin FROM teacher")
     last_imp = db.val("SELECT max(id) FROM si_import WHERE state='validé'")
     scope = {t["id"] for t in teachers if t["status"] == "actif" and not is_permanent(t["statut_si"])}
     todo = scope if teacher_ids is None else (set(teacher_ids) & scope)
@@ -208,7 +208,8 @@ def compute(db, teacher_ids=None):
     aut = all_by_teacher(db)
     cur_year = P.current_year(db)
     first = {t["id"]: t["first_import_id"] for t in teachers}
-    qok = {t["id"]: bool(t["quality_ok"]) for t in teachers}
+    # profil ajouté à la main (3.5) : pas de ligne SI à contrôler
+    qok = {t["id"]: bool(t["quality_ok"]) or t["origin"] == "manuel" for t in teachers}
     found = {}
     for tid in todo:
         found.update(_found(db, tid, si.get(tid, {}), results.get(tid), ovs.get(tid, []), aut.get(tid), cur_year,

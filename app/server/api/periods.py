@@ -99,7 +99,8 @@ def act_commit(iid: int):
         summary = A.commit(db, iid)
     audit(db, "liste d'activité validée", "activity_import", iid, {"périodes": "; ".join(
         f"{x['periode']} +{x['ajoutes']} -{x['retires']}" for x in summary)})
-    return {"periodes": summary}
+    n_conf = db.val("SELECT count(*) FROM activity_override WHERE enabled=1 AND conflict_import_id=?", (iid,)) or 0
+    return {"periodes": summary, "conflits": n_conf}
 
 
 @router.post("/activity-imports/{iid}/cancel")
@@ -155,3 +156,53 @@ def aut_year(annee: str, perimetre: str = "actifs_si"):
         raise ValueError("Année universitaire invalide.")
     ids = A.active_ids(db, y) if perimetre == "actifs_liste" else None
     return AU.year_report(db, y, ids)
+
+
+# ---- statut actif / inactif imposé à la main par période (3.5, D-097)
+class PeriodStatusIn(BaseModel):
+    annee: str
+    semestre: str = ""
+    is_active: bool | None = None          # None : revenir aux listes d'activité
+    motif: str = ""
+
+
+@router.get("/teachers/{tid}/periods")
+def teacher_periods(tid: int):
+    return A.teacher_periods(get_state().db, tid)
+
+
+@router.put("/teachers/{tid}/periods")
+def set_teacher_period(tid: int, body: PeriodStatusIn):
+    db = get_state().db
+    from ..services import operations as OPS
+    what = "liste d'activité" if body.is_active is None else ("actif" if body.is_active else "inactif")
+    with OPS.operation(db, "statut_periode", f"{OPS.tname(db, tid)} : {P.period_label(body.annee, body.semestre)} → {what}",
+                       {"teacher_id": tid, "annee": body.annee, "semestre": body.semestre}):
+        A.set_override(db, tid, body.annee, body.semestre, body.is_active, body.motif)
+    audit(db, "statut par période", "teacher", tid, {"période": P.period_label(body.annee, body.semestre), "statut": what})
+    return {"ok": True}
+
+
+@router.get("/activity/conflicts")
+def activity_conflicts():
+    return A.conflicts(get_state().db)
+
+
+class ConflictIn(BaseModel):
+    keep: bool
+
+
+@router.post("/activity/conflicts/{oid}")
+def resolve_activity_conflict(oid: int, body: ConflictIn):
+    db = get_state().db
+    from ..services import operations as OPS
+    o = db.one("SELECT o.teacher_id, p.annee, p.semestre FROM activity_override o JOIN period p ON p.id=o.period_id "
+               "WHERE o.id=?", (oid,))
+    if not o:
+        raise ValueError("Conflit introuvable.")
+    lab = "choix manuel gardé" if body.keep else "liste d'activité appliquée"
+    with OPS.operation(db, "statut_periode", f"{OPS.tname(db, o['teacher_id'])} : {P.period_label(o['annee'], o['semestre'])} "
+                       f"– conflit tranché ({lab})", {"override_id": oid}):
+        A.resolve_conflict(db, oid, body.keep)
+    audit(db, "conflit de statut tranché", "teacher", o["teacher_id"], {"décision": lab})
+    return {"ok": True}

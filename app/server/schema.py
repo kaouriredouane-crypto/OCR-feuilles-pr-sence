@@ -192,4 +192,16 @@ CREATE INDEX ix_reserve_match_state ON reserve_match(state, document_id);
 CREATE TABLE reserve_read_error (document_id INTEGER PRIMARY KEY, error TEXT, at TEXT)
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8)]
+# Version 3.5 : profils ajoutés à la main (gardés puis fusionnés au SI), nom / prénom saisis à la main (protégés des
+# imports SI), statut actif / inactif imposé par période (conflit signalé si une liste importée dit l'inverse).
+M9 = """
+ALTER TABLE teacher ADD COLUMN origin TEXT;
+ALTER TABLE teacher ADD COLUMN name_manual INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE activity_override (
+  id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES teacher(id), period_id INTEGER NOT NULL
+  REFERENCES period(id), is_active INTEGER NOT NULL, motif TEXT, created_at TEXT, enabled INTEGER NOT NULL DEFAULT 1,
+  conflict_import_id INTEGER, UNIQUE(teacher_id, period_id));
+CREATE INDEX ix_activity_override ON activity_override(period_id, enabled)
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8), (9, M9)]

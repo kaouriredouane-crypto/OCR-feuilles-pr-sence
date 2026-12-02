@@ -8,10 +8,11 @@ const cards = {};
 export async function render(main, context) {
   ctx = context;
   S = await api("/periods/settings");
-  for (const k of ["params", "imp", "hist", "unm", "suivi", "aut"]) cards[k] = h("div.card");
+  for (const k of ["params", "imp", "hist", "unm", "suivi", "aut", "conf"]) cards[k] = h("div.card");
   put(main, h("h1", "Périodes et autorisations"),
     h("p.muted", "Les listes d'activité sont facultatives : si vous n'en importez pas, l'application fonctionne comme avant."),
-    h("div.grid2", cards.suivi, cards.aut), h("div.grid2", cards.imp, cards.params), cards.hist, cards.unm);
+    cards.conf, h("div.grid2", cards.suivi, cards.aut), h("div.grid2", cards.imp, cards.params), cards.hist, cards.unm);
+  renderConflicts();
   renderParams(); renderImportStart(); renderHistory(); renderUnmatched(); renderSuivi(S.annee_courante);
   renderAut(S.annee_courante, "actifs_si");
 }
@@ -119,8 +120,10 @@ function renderPreview(info, pv) {
       h("button", { onclick: () => renderOptions(info) }, "Revenir aux réglages"),
       h("button.primary", { onclick: async () => {
         try {
-          await api(`/activity-imports/${info.id}/commit`, { method: "POST" });
+          const r = await api(`/activity-imports/${info.id}/commit`, { method: "POST" });
           toast("Liste enregistrée.", "ok"); S = await api("/periods/settings");
+          if (r.conflits) toast(`${r.conflits} statut(s) imposé(s) à la main contredit(s) par cette liste : à trancher en haut de la page.`, "error");
+          renderConflicts();
           renderImportStart(); renderHistory(); renderUnmatched(); renderSuivi(S.annee_courante); renderAut(S.annee_courante, "actifs_si"); ctx.refreshFilters();
         } catch (e) { showError(e); }
       } }, "Valider la liste")));
@@ -206,3 +209,30 @@ async function renderAut(annee, perimetre) {
     q, h("div.scroll", { style: "margin-top:.4rem" }, h("table.simple", h("thead", h("tr", ["Enseignant", "Département", `Autorisation ${annee}`, "Années trouvées", "Pièces"].map((t) => h("th", t)))), tbody)));
 }
 
+
+
+// ------------------------------------------------------------------ conflits : statut imposé à la main ↔ liste importée (3.5)
+async function renderConflicts() {
+  let rows = [];
+  try { rows = await api("/activity/conflicts"); } catch { /* rien */ }
+  cards.conf.classList.toggle("hidden", !rows.length);
+  if (!rows.length) return fill(cards.conf);
+  const lbl = (r) => `${r.annee}${r.semestre ? " " + r.semestre : " (année)"}`;
+  fill(cards.conf, h("h2", `Statuts à trancher (${rows.length})`),
+    h("p", "Ces statuts actif / inactif, imposés à la main, sont contredits par une liste d'activité importée ensuite. ",
+      "Votre choix reste appliqué tant que vous n'avez pas tranché."),
+    h("div.scroll", h("table.simple", h("thead", h("tr", ["Enseignant", "Période", "Votre choix", "Liste importée", ""].map((x) => h("th", x)))),
+      h("tbody", rows.map((r) => h("tr",
+        h("td", h("a", { href: `#/fiche?id=${r.teacher_id}` }, `${r.nom} ${r.prenom}`), r.departement ? h("span.small.muted", ` – ${r.departement}`) : null),
+        h("td", lbl(r)), h("td", h("b", r.is_active ? "Actif" : "Inactif"), r.motif ? h("div.small.muted", r.motif) : null),
+        h("td.small", `${r.is_active ? "Inactif" : "Actif"} selon « ${r.filename || "liste"} »`),
+        h("td.nowrap", h("button.small.primary", { onclick: () => decide(r, true) }, "Garder mon choix"), " ",
+          h("button.small", { onclick: () => decide(r, false) }, "Appliquer la liste"))))))));
+  async function decide(r, keep) {
+    try {
+      await api(`/activity/conflicts/${r.id}`, { method: "POST", body: { keep } });
+      toast(keep ? "Votre choix est gardé." : "La liste d'activité est appliquée.", "ok");
+      renderConflicts(); renderSuivi(S.annee_courante);
+    } catch (e) { showError(e); }
+  }
+}

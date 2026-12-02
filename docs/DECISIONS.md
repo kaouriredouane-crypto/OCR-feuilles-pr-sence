@@ -646,3 +646,58 @@ qu'après validation de l'utilisateur.
   de retour (comme avant), ajout d'**une sauvegarde par heure sur 24 heures**. Paliers jour (30 j) et semaine (6 mois)
   inchangés. Le palier ajouté ne fait que **garder plus** de fichiers (environ 128 au plus au lieu de 104) ; il ne
   supprime rien de plus qu'avant.
+
+## Version 3.5.0 — anomalies de la fiche, extraction, profils et statuts manuels, Accueil, finition premium (02/12/2026)
+
+### D-093 — Pièce rattachée mais jamais lue (anomalies signalées)
+- Cause commune des deux anomalies : un fichier rattaché à la main n'avait jamais été lu par l'OCR. Il n'avait pas de
+  pages (ni boutons de page, ni « Type de cette page »), et tout reclassement dans ce dossier ne pouvait pas être
+  recalculé (une pièce non lue) : rien ne changeait à l'écran.
+- Correction : pages comptées dans le fichier (pièce affichée telle quelle, marquée « non lue ») ; le type peut être
+  imposé ; si le dossier contient une pièce non lue, le reclassement lance aussitôt la lecture de ce dossier et le
+  recalcule à la fin. Bandeau « N pièce(s) pas encore lue(s) » et bouton « Lire maintenant » sur la fiche.
+
+### D-094 — Visionneuse : rotation centrée et zoom ergonomique
+- Composant commun (fiche et aperçu) : la page tourne autour de son centre et reste entière à l'écran (boîte de la
+  page tournée recalculée) ; « Largeur » / « Page » ; zoom par boutons, Ctrl + molette ou pincement ancré sous le
+  curseur, double-clic, pourcentage affiché (clic = revenir à l'ajustement) ; glisser pour se déplacer ; raccourcis
+  + − 0 R. Les zones surlignées tournent et zooment avec la page.
+
+### D-095 — Profil ajouté à la main (choix validé : « garder, puis fusionner »)
+- « + Ajouter un enseignant » (onglet Enseignants) : nom, prénom, au moins un identifiant (CIN ou matricule),
+  département, pôle, grade (libellé exact de la table), statut. Colonne `teacher.origin='manuel'` (migration 9).
+- Jamais marqué « sorti » par un import SI qui l'ignore ; dès qu'un extrait contient la même personne (identifiant ou
+  nom), il devient le profil du SI (pièces, corrections, validations conservées). Badge « Ajouté à la main ».
+
+### D-096 — Nom / prénom modifiables ; pièce changée d'enseignant
+- ✎ à côté du nom sur la fiche : nom et prénom saisis à la main (`teacher.name_manual`), gardés par les imports SI
+  suivants (les autres données SI restent à jour ; l'identité de rapprochement avec le SI ne change pas). Les fichiers
+  sont de nouveau rapprochés avec ce nom.
+- « Changer d'enseignant… » sur la pièce affichée (cas signalé : AMINE Mohamed a reçu les fichiers de personnes dont
+  le prénom composé est « Mohamed Amine ») : la pièce est retirée (lien « retiré » : le rattachement automatique ne la
+  remet plus) et rattachée à l'autre enseignant, ou remise dans « Fichiers non attribués ». Règle A1 inchangée.
+
+### D-097 — Statut actif / inactif imposé par période (choix : « me le signaler pour statuer »)
+- Fiche › « Statut actif / inactif par période… » : pour chaque année connue (et l'année précédente) × année / S1 / S2,
+  « Actif », « Inactif » ou « Listes » (revenir aux listes d'activité). Table `activity_override` (migration 9).
+- Le statut imposé l'emporte sur les listes pour sa période. Si une liste importée ensuite pour la même période dit
+  l'inverse, le conflit est signalé (message après l'import, carte « Statuts à trancher » dans Périodes et
+  autorisations) : « Garder mon choix » ou « Appliquer la liste ». Tant que vous n'avez pas tranché, votre choix reste
+  appliqué.
+
+### D-098 — Rubrique « Accueil » (choix : une rubrique de l'application, la connexion restant sur sa page)
+- Premier écran après connexion : message principal (part des dossiers prêts pour paiement), anneaux de progression
+  animés (couverture OCR, complets, validés, prêts pour paiement → liste exacte au clic), « À faire maintenant »
+  (fichiers non attribués, réserve, anomalies bloquantes, dossiers à valider, statuts à trancher, dossiers non lus),
+  traitement OCR en direct, messages clés, activité récente, raccourcis.
+
+### D-099 — Finition premium de l'interface
+- Entrées de vue en fondu montant et cascade, silhouette de chargement, barre du haut en verre dépoli, retours
+  tactiles des boutons, fenêtres / notifications / panneaux à apparition élastique, survols en relief, compteurs
+  animés. Courbes douces, 0,2 à 0,5 s ; tout est coupé quand Windows demande de réduire les animations. Aucune
+  bibliothèque ajoutée.
+
+### D-100 — Extraction des pièces
+- Fiche › « ⤓ Extraire les pièces… » (cases à cocher, toutes par défaut) et ⤓ sur la pièce affichée : fichiers
+  d'origine déchiffrés ; une pièce → le fichier, plusieurs → ZIP « Pieces - NOM Prénom.zip ». Inscrit au journal d'audit
+  et au journal des opérations (action sans retour possible).

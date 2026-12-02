@@ -456,7 +456,8 @@ def _resolve(db, headers, rows, row_numbers, mapping):
                 entry["kind"], entry["changes"] = ("modifié", ch) if ch else ("inchangé", [])
         plan["rows"].append(entry)
     matched = {e["teacher"]["id"] for e in plan["rows"] if e["teacher"]}
-    plan["exited"] = [t for t in teachers if t["status"] == "actif" and t["id"] not in matched]
+    plan["exited"] = [t for t in teachers if t["status"] == "actif" and t["id"] not in matched
+                      and t.get("origin") != "manuel"]       # profil ajouté à la main : gardé tant que le SI l'ignore
     return plan
 
 
@@ -543,6 +544,9 @@ def commit(db, iid):
                 for k in ("cin_si", "passeport", "matricule"):       # un identifiant n'est jamais effacé
                     if f[k] is None:
                         f[k] = t[k]
+                if t.get("name_manual"):                              # nom / prénom saisis à la main (3.5) : gardés
+                    f.pop("nom"); f.pop("prenom")
+                f["origin"] = None                                    # profil ajouté à la main : devient celui du SI
                 c.execute("UPDATE teacher SET " + ", ".join(f"{k}=?" for k in f) + ", updated_at=? WHERE id=?",
                           [f[k] for k in f] + [ts, tid])
                 if e["kind"] == "réintégré":

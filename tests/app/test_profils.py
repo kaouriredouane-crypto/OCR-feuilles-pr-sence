@@ -1,0 +1,168 @@
+"""Version 3.5 : profil ajouté à la main (gardé puis fusionné au SI), nom / prénom saisis à la main, pièce changée
+d'enseignant, extraction des pièces, statut actif / inactif imposé par période (conflit signalé), reclassement d'une
+pièce jamais lue (lecture lancée). Données fictives."""
+import io
+import zipfile
+
+from .conftest import login_client, make_si_xlsx, si_row
+
+
+def _si(client, hd, tmp_path, rows, name="si.xlsx"):
+    with open(make_si_xlsx(tmp_path / name, rows), "rb") as fh:
+        iid = client.post("/api/si-imports", files={"file": (name, fh.read())}, headers=hd).json()["id"]
+    r = client.post(f"/api/si-imports/{iid}/commit", headers=hd)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _tid(db, nom):
+    return db.val("SELECT id FROM teacher WHERE nom=?", (nom,))
+
+
+def _piece(st, tid, name, data, typ="auto"):
+    from server.services import reclass as RC
+    return RC.add_document(st, tid, name, data, typ)
+
+
+def test_profil_manuel_garde_puis_fusionne_au_si(client, tmp_path):
+    hd = login_client(client)
+    from server.state import get_state
+    db = get_state().db
+    _si(client, hd, tmp_path, [si_row("FICTIF", "Present", "ZZ700001")])
+    r = client.post("/api/teachers", json={"nom": "manuel", "prenom": "Ajoute", "cin": "zz 700002",
+                                           "departement": "Médecine", "statut_si": "Vacataire"}, headers=hd)
+    assert r.status_code == 200, r.text
+    tid = r.json()["id"]
+    t = db.one("SELECT * FROM teacher WHERE id=?", (tid,))
+    assert t["nom"] == "MANUEL" and t["cin_si"] == "ZZ700002" and t["origin"] == "manuel" and t["status"] == "actif"
+    row = next(x for x in client.get("/api/teachers").json() if x["id"] == tid)
+    assert "Ajouté à la main" in row["badges"]
+    from server.services import anomalies as AN
+    AN.compute(db)
+    assert not db.val("SELECT count(*) FROM anomaly WHERE teacher_id=? AND type='si_suspect' AND state='ouverte'", (tid,))
+    # même CIN refusé, identifiant obligatoire
+    assert client.post("/api/teachers", json={"nom": "AUTRE", "prenom": "X", "cin": "ZZ700002"}, headers=hd).status_code == 400
+    assert client.post("/api/teachers", json={"nom": "AUTRE", "prenom": "X"}, headers=hd).status_code == 400
+    # import SI qui l'ignore : gardé actif (pas « sorti »)
+    _si(client, hd, tmp_path, [si_row("FICTIF", "Present", "ZZ700001")], "si2.xlsx")
+    assert db.val("SELECT status FROM teacher WHERE id=?", (tid,)) == "actif"
+    # import SI qui le contient (même CIN) : même fiche, devient celle du SI
+    _si(client, hd, tmp_path, [si_row("FICTIF", "Present", "ZZ700001"),
+                               si_row("MANUEL", "Ajoute", "ZZ700002", dep="Pharmacie")], "si3.xlsx")
+    t = db.one("SELECT * FROM teacher WHERE id=?", (tid,))
+    assert t["origin"] is None and t["departement"] == "Pharmacie" and t["status"] == "actif"
+    assert db.val("SELECT count(*) FROM teacher WHERE cin_si='ZZ700002'") == 1
+    # annulable par le journal
+    op = next(o for o in client.get("/api/operations").json()["rows"] if o["kind"] == "profil")
+    assert "MANUEL Ajoute" in op["label"]
+
+
+def test_nom_saisi_a_la_main_protege_des_imports_si(client, tmp_path):
+    hd = login_client(client)
+    from server.state import get_state
+    db = get_state().db
+    _si(client, hd, tmp_path, [si_row("AMINE", "Mohamed", "ZZ700010")])
+    tid = _tid(db, "AMINE")
+    assert client.put(f"/api/teachers/{tid}/identity", json={"nom": "AMINE", "prenom": "Mohammed"}, headers=hd).status_code == 200
+    _si(client, hd, tmp_path, [si_row("AMINE", "Mohamed", "ZZ700010", dep="Pharmacie")], "si2.xlsx")
+    t = db.one("SELECT * FROM teacher WHERE id=?", (tid,))
+    assert (t["nom"], t["prenom"], t["name_manual"], t["departement"]) == ("AMINE", "Mohammed", 1, "Pharmacie")
+    assert client.put(f"/api/teachers/{tid}/identity", json={"nom": "", "prenom": "X"}, headers=hd).status_code == 400
+
+
+def test_piece_changee_d_enseignant_et_extraction(client, tmp_path):
+    hd = login_client(client)
+    from server.services import bundles
+    from server.state import get_state
+    st = get_state()
+    db = st.db
+    _si(client, hd, tmp_path, [si_row("AMINE", "Mohamed", "ZZ700020"), si_row("LAKMICHI", "Mohamed Amine", "ZZ700021")])
+    # le fichier du second enseignant a été rattaché au premier par son nom (« Mohamed Amine » contient AMINE Mohamed)
+    with db.tx() as c:
+        bid = c.execute("INSERT INTO source_bundle(imported_at, filename, state) VALUES ('2026-12-01', 'f.zip', 'terminé')").lastrowid
+        did = c.execute("INSERT INTO document(bundle_id, rel_path, cache_key, sha256, size, ext, created_at) VALUES "
+                        "(?, 'RIB/LAKMICHI Mohamed Amine.pdf', 'ck-move', 'sha-move', 10, '.pdf', '2026-12-01')", (bid,)).lastrowid
+    bundles.rematch(db)
+    a, b = _tid(db, "AMINE"), _tid(db, "LAKMICHI")
+    assert did in {d["id"] for d in bundles.teacher_documents(db, a)}
+    r = client.post(f"/api/documents/{did}/move", json={"from_teacher": a, "to_teacher": b}, headers=hd)
+    assert r.status_code == 200, r.text
+    assert did not in {d["id"] for d in bundles.teacher_documents(db, a)}
+    assert did in {d["id"] for d in bundles.teacher_documents(db, b)}
+    bundles.rematch(db)                                    # le rattachement automatique ne le refait pas
+    assert did not in {d["id"] for d in bundles.teacher_documents(db, a)}
+    op = client.get("/api/operations").json()["rows"][0]
+    assert op["kind"] == "deplacement_piece" and "AMINE Mohamed" in op["label"] and "LAKMICHI" in op["label"]
+    # extraction : une pièce → le fichier d'origine ; plusieurs → ZIP
+    d1 = _piece(st, b, "CV fictif.pdf", b"%PDF-1.4 cv fictif")
+    d2 = _piece(st, b, "Diplome fictif.pdf", b"%PDF-1.4 diplome fictif")
+    r = client.post(f"/api/teachers/{b}/documents/export", json={"doc_ids": [d1]}, headers=hd)
+    assert r.status_code == 200 and r.content == b"%PDF-1.4 cv fictif" and "CV%20fictif.pdf" in r.headers["content-disposition"]
+    r = client.post(f"/api/teachers/{b}/documents/export", json={"doc_ids": [d1, d2]}, headers=hd)
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert sorted(z.namelist()) == ["LAKMICHI Mohamed Amine/CV fictif.pdf", "LAKMICHI Mohamed Amine/Diplome fictif.pdf"]
+    assert z.read("LAKMICHI Mohamed Amine/Diplome fictif.pdf") == b"%PDF-1.4 diplome fictif"
+    assert client.post(f"/api/teachers/{a}/documents/export", json={"doc_ids": [d1]}, headers=hd).status_code == 400
+    assert client.get("/api/operations").json()["rows"][0]["kind"] == "export"
+
+
+def test_statut_par_periode_et_conflit_signale(client, tmp_path):
+    hd = login_client(client)
+    from server.services import activity as A
+    from server.services import periods as P
+    from server.state import get_state
+    db = get_state().db
+    _si(client, hd, tmp_path, [si_row("FICTIF", "Un", "ZZ700031"), si_row("FICTIF", "Deux", "ZZ700032")])
+    un, deux = (db.val("SELECT id FROM teacher WHERE prenom=?", (p,)) for p in ("Un", "Deux"))
+    year = P.current_year(db)
+    # aucune liste : « Un » imposé actif sur S1 d'une année passée et sur l'année en cours
+    past = f"{int(year[:4]) - 1}-{year[:4]}"
+    for annee in (past, year):
+        r = client.put(f"/api/teachers/{un}/periods", json={"annee": annee, "semestre": "S1", "is_active": True,
+                                                            "motif": "vacations confirmées (fictif)"}, headers=hd)
+        assert r.status_code == 200, r.text
+    assert un in A.active_ids(db, past, "S1") and un in A.active_ids(db, past) and un not in A.active_ids(db, past, "S2")
+    rows = {(x["annee"], x["semestre"]): x for x in client.get(f"/api/teachers/{un}/periods").json()}
+    assert rows[(past, "S1")]["manuel"] is True and rows[(past, "S1")]["liste"] is False and rows[(past, "S1")]["retenu"]
+    # liste importée pour S1 de l'année en cours avec « Deux » seulement : le choix manuel contredit → signalé
+    liste = make_si_xlsx(tmp_path / "liste.xlsx", [{"N° CIN": "ZZ700032", "Semestre": "S1"}], ["N° CIN", "Semestre"])
+    with open(liste, "rb") as fh:
+        info = client.post("/api/activity-imports", files={"file": ("liste.xlsx", fh.read())}, headers=hd).json()
+    iid = info["id"]
+    client.put(f"/api/activity-imports/{iid}/options", json={"mapping": info["mapping"], "mode": "compléter",
+                                                            "annee": year, "semestre": "S1"}, headers=hd)
+    # « Deux » imposé inactif avant l'import (la liste le dira actif → conflit)
+    client.put(f"/api/teachers/{deux}/periods", json={"annee": year, "semestre": "S1", "is_active": False}, headers=hd)
+    r = client.post(f"/api/activity-imports/{iid}/commit", headers=hd)
+    assert r.status_code == 200, r.text
+    assert r.json()["conflits"] == 2                    # « Un » imposé actif mais absent de la liste ; « Deux » l'inverse
+    conf = client.get("/api/activity/conflicts").json()
+    assert sorted(c["prenom"] for c in conf) == ["Deux", "Un"]
+    assert un in A.active_ids(db, year, "S1")                             # « Un » : le choix manuel reste appliqué
+    conf = [c for c in conf if c["prenom"] == "Deux"]
+    assert deux not in A.active_ids(db, year, "S1")                       # le choix manuel reste appliqué
+    # trancher : appliquer la liste → actif ; le conflit disparaît
+    assert client.post(f"/api/activity/conflicts/{conf[0]['id']}", json={"keep": False}, headers=hd).status_code == 200
+    assert deux in A.active_ids(db, year, "S1") and [c["prenom"] for c in client.get("/api/activity/conflicts").json()] == ["Un"]
+    # revenir aux listes pour « Un »
+    client.put(f"/api/teachers/{un}/periods", json={"annee": past, "semestre": "S1", "is_active": None}, headers=hd)
+    assert un not in A.active_ids(db, past, "S1")
+
+
+def test_reclasser_une_piece_jamais_lue_lance_la_lecture(client, tmp_path):
+    hd = login_client(client)
+    from server.state import get_state
+    st = get_state()
+    db = st.db
+    _si(client, hd, tmp_path, [si_row("FICTIF", "Nonlu", "ZZ700040")])
+    tid = _tid(db, "FICTIF")
+    did = _piece(st, tid, "scan.pdf", b"%PDF-1.4 jamais lue")
+    f = client.get(f"/api/teachers/{tid}/fiche").json()
+    assert f["unread"] == 1 and f["documents"][0]["read"] is False
+    r = client.put(f"/api/documents/{did}/pages/1/type", json={"typ": "CV", "scope": "document", "teacher_id": tid}, headers=hd)
+    assert r.status_code == 200 and r.json()["reanalysed"] is False and r.json()["queued"] is True and r.json()["unread"] == 1
+    assert db.val("SELECT count(*) FROM ocr_task t JOIN ocr_job j ON j.id=t.job_id WHERE t.teacher_id=? "
+                  "AND j.state='en cours'", (tid,)) == 1
+    # un traitement est en cours : « Lire maintenant » l'explique
+    r = client.post(f"/api/teachers/{tid}/read", headers=hd)
+    assert r.status_code == 400 and "déjà en cours" in r.json()["detail"]

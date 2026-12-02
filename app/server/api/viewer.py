@@ -97,6 +97,16 @@ def set_page_type(did: int, n: int, body: PageTypeIn):
                        f"{OPS.tname(st.db, body.teacher_id)}", {"teacher_id": body.teacher_id, "document_id": did}):
         RC.set_page_type(st.db, did, None if body.scope == "document" else n, body.typ)
         done = RC.reanalyse_now(st, body.teacher_id)
+    queued, unread = False, 0
+    if not done:          # 3.5 : des pièces du dossier n'ont jamais été lues → lecture lancée, recalcul à la fin
+        from ..services import ocr_queue as Q
+        from .fiche import unread_count
+        unread = unread_count(st, body.teacher_id)
+        try:
+            Q.create_job(st, "sélection", [body.teacher_id])
+            queued = True
+        except ValueError:
+            queued = False
     audit(st.db, "pièce reclassée", "document", did, {"page": where, "type": lab})
-    return {"ok": True, "reanalysed": done}
+    return {"ok": True, "reanalysed": done, "queued": queued, "unread": unread}
 

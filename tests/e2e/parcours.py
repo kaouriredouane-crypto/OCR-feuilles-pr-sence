@@ -98,6 +98,13 @@ def main(url, work, zip_for_server=None, legacy=False):
     os.makedirs(os.path.join(work, "captures"), exist_ok=True)
     si, z, liste = fixtures(work)
     z2, si2 = fixtures_reserve(work)
+    import zipfile
+    cv = _pdf_texte(os.path.join(work, "_cv35.pdf"), ["CURRICULUM VITAE", "Nom : NOUVEAU", "Prenom : Profil",
+                                                    "Experience professionnelle", "Formation", "Langues"])
+    z3 = os.path.join(work, "piece_non_lue_fictive.zip")
+    with zipfile.ZipFile(z3, "w") as zf:
+        zf.write(cv, "Divers/E100099.pdf")
+    os.remove(cv)
     problems = []
     shots = []
 
@@ -133,7 +140,9 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".code-box")).to_be_visible()
         shot(page, "02_code_de_secours")
         page.click("text=J'ai noté mon code")
-        # phase 3 : le tableau de bord est l'écran d'accueil (vide tant que rien n'est importé)
+        # 3.5 : la rubrique Accueil est le premier écran (invite à importer l'extrait SI tant que rien n'est importé)
+        expect(page.locator("h1.home-title", has_text="Commençons par l'extrait SI")).to_be_visible()
+        page.click("a[data-tab=tableau-de-bord]")
         expect(page.locator("h1", has_text="Tableau de bord")).to_be_visible()
         expect(page.locator(".notice", has_text="Aucun enseignant pour ce filtre")).to_be_visible()
         page.click("a[data-tab=imports]")
@@ -599,6 +608,84 @@ def main(url, work, zip_for_server=None, legacy=False):
         res.locator(".res-recent summary").click()
         expect(res.locator(".res-recent")).to_contain_text("ABSENT Futur")
         expect(res.locator(".res-recent")).to_contain_text("nom ET prénom dans le nom du fichier")
+
+        # 3.5 : accueil, profil ajouté à la main, nom modifié, statut par période, pièce changée d'enseignant,
+        # extraction, pièce jamais lue (pages, type imposé → lecture puis recalcul), rotation centrée
+        page.click("a[data-tab=accueil]")
+        expect(page.locator(".home-ring")).to_have_count(4)
+        expect(page.locator(".home-section h2", has_text="À faire maintenant")).to_be_visible()
+        shot(page, "39_accueil")
+        page.click("a[data-tab=enseignants]")
+        page.click("#add-teacher")
+        page.fill("#nt-nom", "NOUVEAU"); page.fill("#nt-prenom", "Profil"); page.fill("#nt-cin", "ZZ100099")
+        page.fill("#nt-departement", "Médecine")
+        shot(page, "40_ajout_enseignant")
+        page.locator(".modal button", has_text="Créer le profil").click()
+        expect(page.locator("h1", has_text="NOUVEAU Profil")).to_be_visible()
+        page.click("#rename-teacher"); page.fill("#rn-prenom", "Profil-Modifié")
+        page.locator(".modal button", has_text="Enregistrer").click()
+        expect(page.locator("h1", has_text="NOUVEAU Profil-Modifié")).to_be_visible()
+        page.click("#period-status")
+        row = page.locator(".period-table tbody tr.en-cours").first
+        row.get_by_role("button", name="Actif", exact=True).click()
+        expect(row).to_contain_text("imposé")
+        shot(page, "41_statut_par_periode")
+        page.locator(".modal button", has_text="Fermer").click()
+        youssef = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=Youssef')).json())[0].id")
+        page.evaluate(f"() => {{ location.hash = '#/fiche?id={youssef}'; }}")
+        expect(page.locator("#piece-move")).to_be_visible()
+        page.wait_for_timeout(600)
+        page.click("#extract-pieces")
+        with page.expect_download() as dl:
+            page.locator(".modal button", has_text="Extraire").click()
+        assert dl.value.suggested_filename == "Pieces - FICTIF Youssef.zip", dl.value.suggested_filename
+        n0 = page.locator(".viewer select option").count()
+        page.click("#piece-move")
+        page.fill("#move-to", "NOUVEAU")
+        page.wait_for_function("() => [...document.querySelectorAll('.modal datalist option')].some(o => o.value.startsWith('NOUVEAU'))")
+        page.fill("#move-to", page.evaluate("() => [...document.querySelectorAll('.modal datalist option')].map(o => o.value).find(x => x.startsWith('NOUVEAU'))"))
+        page.wait_for_timeout(300)
+        page.locator(".modal button", has_text="Changer d'enseignant").click()
+        expect(page.locator(".toast.ok", has_text="Pièce rattachée à l'autre enseignant")).to_be_visible()
+        expect(page.locator(".viewer select option")).to_have_count(n0 - 1)
+        # pièce jamais lue rattachée au nouveau profil : pages visibles, type imposé → lecture lancée puis recalcul
+        nid = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=NOUVEAU')).json())[0].id")
+        page.click("a[data-tab=imports]")
+        un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))
+        with page.expect_file_chooser() as fc:
+            page.click("text=Choisir un fichier ZIP…")
+        fc.value.set_files(z3)
+        expect(un.locator("tbody tr", has_text="E100099")).to_be_visible(timeout=60_000)
+        try:
+            page.locator(".modal h2", has_text="Lancer le traitement").wait_for(timeout=8_000)
+            page.locator(".modal button", has_text="Annuler").click()
+        except Exception:
+            pass
+        r = un.locator("tbody tr", has_text="E100099")
+        r.locator(".tpicker input").fill("NOUVEAU")
+        page.wait_for_function("() => [...document.querySelectorAll('.tpicker datalist option')].some(o => o.value.startsWith('NOUVEAU'))")
+        r.locator(".tpicker input").fill(page.evaluate("() => [...document.querySelectorAll('.tpicker datalist option')].map(o => o.value).find(x => x.startsWith('NOUVEAU'))"))
+        page.wait_for_timeout(300)
+        r.locator("button", has_text="Rattacher").click()
+        expect(page.locator(".toast.ok", has_text="Fichier rattaché")).to_be_visible()
+        page.evaluate(f"() => {{ location.hash = '#/fiche?id={nid}'; }}")
+        expect(page.locator(".unread-banner")).to_be_visible()
+        page.select_option(".viewer select", label="Divers/E100099.pdf (pas encore lue)")
+        expect(page.locator(".page-btn", has_text="non lue").first).to_be_visible()
+        page.wait_for_function("() => { const i = document.querySelector('.viewer .zv-rot img'); return i && i.complete && i.naturalWidth > 0; }")
+        page.locator(".viewer .zv-tools button[title^='Tourner à droite']").click()
+        page.wait_for_timeout(400)
+        fit = page.evaluate("""() => { const sc = document.querySelector('.viewer .zv-scroll'); const s = sc.getBoundingClientRect();
+            const i = document.querySelector('.viewer .zv-rot img').getBoundingClientRect();
+            return i.left >= s.left - 1 && i.right <= s.right + 1 && sc.scrollWidth <= sc.clientWidth + 1; }""")
+        assert fit, "page tournée hors du cadre"
+        shot(page, "42_piece_non_lue_rotation")
+        page.select_option("#reclass-type", "CV")
+        page.click("#reclass-go")
+        expect(page.locator(".toast.ok", has_text="lecture en cours")).to_be_visible(timeout=20_000)
+        expect(page.locator(".toast.ok", has_text="Pièces lues")).to_be_visible(timeout=300_000)
+        expect(page.locator(".unread-banner")).to_have_count(0)
+        expect(page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first).to_contain_text("Oui")
 
         # 8. journal d'audit
         page.click("a[data-tab=journal]")

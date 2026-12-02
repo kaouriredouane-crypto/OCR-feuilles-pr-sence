@@ -130,7 +130,7 @@ export function filterQuery(f = getFilters()) {
 
 export const STATUS_ICON = { ok: "✓", ko: "✗", av: "⚠", absent: "✗", corrige: "✎" };
 export const BADGE_CLASS = { "Nouveau": "nouveau", "Modifié SI": "modifie", "Sorti": "sorti", "Validé": "valide", "Corrigé": "corrige",
-  "Validé puis modifié": "valide-modifie", "Actif période en cours": "periode" };
+  "Validé puis modifié": "valide-modifie", "Actif période en cours": "periode", "Ajouté à la main": "manuel" };
 export const badge = (b) => h("span.badge." + (BADGE_CLASS[b] || "sorti"), b);
 
 // envoi d'un fichier en flux (PUT, corps brut) avec suivi de progression
@@ -202,4 +202,18 @@ export function teacherPicker(attrs = {}) {
   // choisir un enseignant donné (suggestion cliquée) : libellé affiché + identifiant retenu
   const set = (t) => { const l = label(t); known.set(l, t.id); input.value = l; input.dataset.id = t.id; };
   return { el: h("span.tpicker", input, dl), input, set, id: () => Number(input.dataset.id || known.get(input.value) || 0) || null };
+}
+
+// ---- compteur animé (3.5) : les chiffres « montent » jusqu'à leur valeur ; immédiat si le mouvement réduit est demandé
+export const reducedMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+export function countUp(el, to, ms = 900) {
+  const n = Number(to);
+  if (reducedMotion() || !Number.isFinite(n) || n === 0) { el.textContent = String(to); return; }
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = String(Math.round(n * e));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
