@@ -269,6 +269,8 @@ exacte des enseignants comptés (même définition côté grille).
 - **Nom / prénom saisis à la main** : prioritaires sur ceux du SI ; la colonne grade du SI et le département d'attache
   ne sont jamais modifiés par cette saisie.
 - **Pièce changée d'enseignant** : le lien retiré n'est plus refait par le rattachement automatique (A1).
+- **Rattachement automatique à vérifier** (v3.5.1) : lien seulement automatique dont le chemin place le prénom avant
+  le nom, ou fichier rattaché à plusieurs enseignants → signalé ; confirmé à la main, il ne l'est plus. Règle A1 inchangée.
 - **Statut par période** : statut imposé > listes d'activité, pour sa période (semestre ; à défaut l'année) ; une liste
   importée qui le contredit est signalée comme conflit, le statut imposé restant appliqué jusqu'à la décision.
 

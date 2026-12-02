@@ -61,6 +61,12 @@ function renderLeft(left) {
       h("p.small.muted", F.computed_at ? `Pièces analysées le ${dateTimeFR(F.computed_at)} · score de fiabilité ${F.score ?? "—"} %` : "Pas encore traité par l'OCR."),
       validationBox(),
       qualityBanner(),
+      (F.doubtful || []).length ? h("div.notice.warn.small.doubt-banner", h("b", `Rattachement(s) automatique(s) à vérifier (${F.doubtful.length})`),
+        h("ul.doubt-list", F.doubtful.map((x) => h("li",
+          h("a", { href: "#", onclick: (e) => { e.preventDefault(); const d = F.documents.find((y) => y.id === x.document_id); if (d) viewer.open(d.id, (d.pages[0] || { page_no: 1 }).page_no); } }, x.rel_path),
+          h("span.muted", ` – ${x.reason}`), h("div.row",
+            h("button.small.primary", { onclick: () => confirmLink(x.document_id) }, "C'est bien lui"),
+            h("button.small", { onclick: () => movePiece(x.document_id) }, "Changer d'enseignant…")))))) : null,
       F.unread ? h("div.notice.warn.small.unread-banner", h("b", `${F.unread} pièce(s) rattachée(s) pas encore lue(s) par l'OCR`),
         " : les valeurs ci-dessous ne les prennent pas encore en compte. ", h("button.small.primary", { id: "read-now", onclick: readNow }, "Lire maintenant")) : null,
       F.documents.length ? h("div.row.fiche-actions", h("button", { id: "extract-pieces", onclick: extractPieces, title: "Télécharger une, plusieurs ou toutes les pièces de ce dossier" },
@@ -433,6 +439,14 @@ async function extractPieces() {
 }
 
 // ---- 3.5 : nom / prénom, pièce changée d'enseignant, statut par période
+async function confirmLink(did) {
+  try {
+    await api(`/documents/${did}/confirm`, { method: "POST", body: { teacher_id: tid } });
+    toast("Rattachement confirmé : il ne sera plus signalé.", "ok");
+    await reloadFiche();
+  } catch (e) { showError(e); }
+}
+
 async function renameTeacher() {
   const t = F.teacher;
   const nom = h("input", { id: "rn-nom", value: t.nom || "", maxlength: 120 });

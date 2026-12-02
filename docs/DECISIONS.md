@@ -701,3 +701,16 @@ qu'après validation de l'utilisateur.
 - Fiche › « ⤓ Extraire les pièces… » (cases à cocher, toutes par défaut) et ⤓ sur la pièce affichée : fichiers
   d'origine déchiffrés ; une pièce → le fichier, plusieurs → ZIP « Pieces - NOM Prénom.zip ». Inscrit au journal d'audit
   et au journal des opérations (action sans retour possible).
+
+## Version 3.5.1 — rattachements automatiques douteux signalés (demande du 02/12/2026)
+
+### D-101 — Règle de rattachement inchangée, cas douteux signalés pour décision
+- Choix de l'utilisateur : la règle A1 (nom ET prénom présents dans le chemin du fichier, dans n'importe quel ordre)
+  reste telle quelle ; les cas comme « LAKMICHI Mohamed Amine » rattaché à AMINE Mohamed doivent lui être signalés.
+- Un lien **seulement automatique** (ni confirmé, ni retiré) est signalé quand : le prénom précède le nom dans le chemin
+  du fichier (aucune occurrence du nom suivie du prénom), ou le même fichier est rattaché automatiquement à plusieurs
+  enseignants.
+- Signalement : anomalie « Rattachement automatique à vérifier » (À traiter, gravité « à vérifier »), bandeau sur la
+  fiche avec « C'est bien lui » (le lien devient un rattachement confirmé, plus jamais signalé) ou « Changer
+  d'enseignant… », compteur dans « À faire maintenant » de l'Accueil. Calculé après chaque import de pièces, import SI,
+  traitement et action sur la pièce. Annulable depuis le journal des opérations.

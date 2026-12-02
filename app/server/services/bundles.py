@@ -69,6 +69,8 @@ def _run_import(state, bid, path, delete_after):
                 c.execute("UPDATE source_bundle SET state='en cours' WHERE id=?", (bid,))
             import_into(state, bid, path)
             rematch(db)
+            from . import anomalies                 # 3.5.1 : rattachements automatiques douteux signalés
+            anomalies.compute(db)
             with db.tx() as c:
                 c.execute("UPDATE source_bundle SET state='terminé' WHERE id=?", (bid,))
             b = db.one("SELECT n_files, n_new_files FROM source_bundle WHERE id=?", (bid,))
@@ -274,3 +276,56 @@ def unassign(db, doc_id, teacher_id):
                   (doc_id, teacher_id))
         c.execute("INSERT INTO document_link(document_id, teacher_id, kind, created_at) VALUES (?,?, 'retiré', ?) "
                   "ON CONFLICT(document_id, teacher_id, kind) DO UPDATE SET active=1", (doc_id, teacher_id, now_iso()))
+
+
+# ---- rattachements automatiques à vérifier (3.5.1, D-101) : la règle (nom ET prénom présents, dans n'importe quel ordre)
+# ne change pas ; les cas douteux sont signalés pour décision (anomalie « Rattachement automatique à vérifier »).
+R_ORDER = ("prénom avant nom dans le nom du fichier (ex. prénom composé d'une autre personne : « NOM Mohamed Amine » "
+           "pour AMINE Mohamed)")
+R_MULTI = "le même fichier est aussi rattaché automatiquement à"
+
+
+def _reversed(rel_path, nom, prenom):
+    """Vrai si aucune occurrence du nom n'est suivie d'une occurrence du prénom dans le chemin du fichier."""
+    toks = engine.tokens(rel_path)
+    nt, pt = engine.tokens(nom or ""), engine.tokens(prenom or "")
+    if not nt or not pt:
+        return False
+    ni = [i for i, t in enumerate(toks) if any(engine._tok_match(n, t) for n in nt)]
+    pi = [i for i, t in enumerate(toks) if any(engine._tok_match(q, t) for q in pt)]
+    if not ni or not pi:
+        return False
+    return not any(p > n for n in ni for p in pi)
+
+
+def doubtful_links(db, teacher_ids=None):
+    """{teacher_id: [(document_id, rel_path, raison)]} pour les liens seulement automatiques (ni confirmés à la main,
+    ni retirés) dont le nom de fichier est ambigu."""
+    rows = db.q("""SELECT l.document_id, l.teacher_id, d.rel_path, t.nom, t.prenom FROM document_link l
+        JOIN document d ON d.id=l.document_id JOIN teacher t ON t.id=l.teacher_id
+        WHERE l.kind='auto' AND l.active=1 AND d.replaced_by IS NULL AND t.status='actif'
+        AND NOT EXISTS (SELECT 1 FROM document_link m WHERE m.document_id=l.document_id AND m.teacher_id=l.teacher_id
+                        AND m.kind IN ('manuel','retiré') AND m.active=1)""")
+    by_doc = {}
+    for r in rows:
+        by_doc.setdefault(r["document_id"], []).append(r)
+    out = {}
+    for r in rows:
+        if teacher_ids is not None and r["teacher_id"] not in teacher_ids:
+            continue
+        others = [f"{o['nom']} {o['prenom']}" for o in by_doc[r["document_id"]] if o["teacher_id"] != r["teacher_id"]]
+        why = None
+        if others:
+            why = f"{R_MULTI} {', '.join(others[:3])}"
+        elif _reversed(r["rel_path"], r["nom"], r["prenom"]):
+            why = R_ORDER
+        if why:
+            out.setdefault(r["teacher_id"], []).append((r["document_id"], r["rel_path"], why))
+    return out
+
+
+def confirm_link(db, doc_id, teacher_id):
+    """« C'est bien lui » : le lien automatique devient un rattachement confirmé (plus signalé)."""
+    if doc_id not in {d["id"] for d in teacher_documents(db, teacher_id)}:
+        raise ValueError("Cette pièce n'est plus rattachée à ce dossier : rechargez la fiche.")
+    assign(db, doc_id, teacher_id)

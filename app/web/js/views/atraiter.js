@@ -6,6 +6,8 @@ let sel = { type: "", state: "ouverte" };
 let listCard, sumCard;
 
 export async function render(main) {
+  const t = new URLSearchParams(location.hash.split("?")[1] || "").get("type");   // lien depuis l'Accueil (3.5.1)
+  if (t) sel = { type: t, state: "ouverte" };
   sumCard = h("div.card"); listCard = h("div.card");
   put(main, h("h1", "À traiter"), h("p.muted", "Anomalies calculées après chaque traitement, import ou correction. Le filtre global (département, pôle, période) s'applique."),
     sumCard, listCard);

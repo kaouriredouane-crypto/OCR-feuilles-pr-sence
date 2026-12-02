@@ -142,5 +142,30 @@ def move_document(did: int, body: MoveIn):
     with OPS.operation(st.db, "deplacement_piece", f"« {f} » : {OPS.tname(st.db, body.from_teacher)} → {dest}",
                        {"document_id": did, "teacher_id": body.from_teacher}):
         done = PR.move_document(st, did, body.from_teacher, body.to_teacher)
+        from ..services import anomalies as AN
+        AN.compute(st.db, [t for t in (body.from_teacher, body.to_teacher) if t])
     audit(st.db, "pièce changée d'enseignant", "document", did, {"de": body.from_teacher, "vers": body.to_teacher or "aucun"})
     return {"ok": True, "recalculated": {str(k): v for k, v in done.items()}}
+
+
+
+class ConfirmIn(BaseModel):
+    teacher_id: int
+
+
+@router.post("/documents/{did}/confirm")
+def confirm_document(did: int, body: ConfirmIn):
+    """Rattachement automatique signalé comme douteux : « C'est bien lui » (3.5.1, D-101)."""
+    import os
+
+    from ..logs import audit
+    from ..services import anomalies as AN
+    from ..services import operations as OPS
+    st = get_state()
+    f = os.path.basename(st.db.val("SELECT rel_path FROM document WHERE id=?", (did,)) or "")
+    with OPS.operation(st.db, "rattachement", f"Rattachement confirmé : « {f} » → {OPS.tname(st.db, body.teacher_id)}",
+                       {"document_id": did, "teacher_id": body.teacher_id}):
+        B.confirm_link(st.db, did, body.teacher_id)
+        AN.compute(st.db, [body.teacher_id])
+    audit(st.db, "rattachement automatique confirmé", "document", did, {"enseignant": body.teacher_id})
+    return {"ok": True}

@@ -166,3 +166,40 @@ def test_reclasser_une_piece_jamais_lue_lance_la_lecture(client, tmp_path):
     # un traitement est en cours : « Lire maintenant » l'explique
     r = client.post(f"/api/teachers/{tid}/read", headers=hd)
     assert r.status_code == 400 and "déjà en cours" in r.json()["detail"]
+
+
+def test_rattachement_automatique_douteux_signale_puis_tranche(client, tmp_path):
+    """3.5.1 : la règle (nom ET prénom présents, dans n'importe quel ordre) ne change pas ; un fichier où le prénom
+    précède le nom (prénom composé d'une autre personne) est signalé « Rattachement automatique à vérifier »."""
+    hd = login_client(client)
+    from server.services import anomalies as AN
+    from server.services import bundles
+    from server.state import get_state
+    db = get_state().db
+    _si(client, hd, tmp_path, [si_row("AMINE", "Mohamed", "ZZ700050"), si_row("FICTIF", "Normal", "ZZ700051")])
+    a, n = _tid(db, "AMINE"), _tid(db, "FICTIF")
+    with db.tx() as c:
+        bid = c.execute("INSERT INTO source_bundle(imported_at, filename, state) VALUES ('2026-12-01', 'f.zip', 'terminé')").lastrowid
+        for k, path in enumerate(["RIB/LAKMICHI Mohamed Amine.pdf", "AMINE Mohamed/Contrat.pdf", "Contrat_FICTIF_Normal.pdf"]):
+            c.execute("INSERT INTO document(bundle_id, rel_path, cache_key, sha256, size, ext, created_at) VALUES "
+                      "(?,?,?,?, 10, '.pdf', '2026-12-01')", (bid, path, f"ck-d{k}", f"sha-d{k}"))
+    bundles.rematch(db)
+    AN.compute(db)
+    rows = db.q("SELECT teacher_id, field, message FROM anomaly WHERE type='rattachement' AND state='ouverte'")
+    assert len(rows) == 1 and rows[0]["teacher_id"] == a and "LAKMICHI Mohamed Amine.pdf" in rows[0]["message"]
+    f = client.get(f"/api/teachers/{a}/fiche").json()
+    assert [x["rel_path"] for x in f["doubtful"]] == ["RIB/LAKMICHI Mohamed Amine.pdf"]
+    home = {x["key"]: x["n"] for x in client.get("/api/home").json()["todo"]}
+    assert home["rattachements"] == 1
+    did = f["doubtful"][0]["document_id"]
+    # « C'est bien lui » : plus signalé, même après un nouveau rapprochement
+    assert client.post(f"/api/documents/{did}/confirm", json={"teacher_id": a}, headers=hd).status_code == 200
+    bundles.rematch(db); AN.compute(db)
+    assert client.get(f"/api/teachers/{a}/fiche").json()["doubtful"] == []
+    assert db.val("SELECT state FROM anomaly WHERE type='rattachement'") == "résolue automatiquement"
+    # annuler la confirmation → de nouveau signalé
+    op = client.get("/api/operations").json()["rows"][0]
+    p = client.get(f"/api/operations/{op['id']}/plan").json()
+    client.post(f"/api/operations/{op['id']}/undo", json={"ids": p["ids"]}, headers=hd)
+    AN.compute(db)
+    assert len(client.get(f"/api/teachers/{a}/fiche").json()["doubtful"]) == 1

@@ -34,6 +34,7 @@ TYPES = {
     "contradiction": ("Correction contredite par une relance OCR", "à vérifier"),
     "autorisation": ("Autorisation de l'année en cours", "information"),
     "si_suspect": ("Fiche SI suspecte (vide, test, incomplète)", "à vérifier"),
+    "rattachement": ("Rattachement automatique à vérifier", "à vérifier"),
 }
 STATES = ("ouverte", "traitée", "ignorée", "résolue automatiquement")
 
@@ -214,6 +215,14 @@ def compute(db, teacher_ids=None):
     for tid in todo:
         found.update(_found(db, tid, si.get(tid, {}), results.get(tid), ovs.get(tid, []), aut.get(tid), cur_year,
                             first.get(tid) == last_imp, qok.get(tid, False)))
+    from .bundles import doubtful_links           # 3.5.1 : rattachements automatiques à vérifier (D-101)
+    import os as _os
+    for tid, items in doubtful_links(db, todo).items():
+        for did, rel, why in items:
+            found[f"{tid}|rattachement|{did}"] = ("rattachement", str(did),
+                                                 f"« {_os.path.basename(rel)} » rattaché automatiquement : {why}. "
+                                                 "Vérifiez qu'il s'agit bien de cet enseignant (fiche : « C'est bien lui » "
+                                                 "ou « Changer d'enseignant »).", TYPES["rattachement"][1])
     ts = now_iso()
     q_ids = list(todo) if teacher_ids is not None else None
     existing = {a["fingerprint"]: a for a in (

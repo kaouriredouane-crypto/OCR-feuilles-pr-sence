@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.5.1 — rattachements automatiques à vérifier
+- La règle de rattachement automatique ne change pas, mais les cas douteux vous sont signalés : prénom avant le nom
+  dans le nom du fichier (ex. « NOM Mohamed Amine » rattaché à AMINE Mohamed), ou fichier rattaché à plusieurs
+  enseignants. Où : À traiter (« Rattachement automatique à vérifier »), bandeau sur la fiche, Accueil.
+- Sur la fiche : « C'est bien lui » (plus jamais signalé) ou « Changer d'enseignant… ».
+
 ## 3.5.0 — fiche corrigée, extraction, profils et statuts manuels, Accueil, interface premium
 **Corrections**
 - « Appliquer » le type d'une page fonctionne aussi quand le dossier contient une pièce jamais lue : la lecture est

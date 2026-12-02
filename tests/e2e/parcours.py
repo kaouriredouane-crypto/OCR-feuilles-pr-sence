@@ -102,9 +102,11 @@ def main(url, work, zip_for_server=None, legacy=False):
     cv = _pdf_texte(os.path.join(work, "_cv35.pdf"), ["CURRICULUM VITAE", "Nom : NOUVEAU", "Prenom : Profil",
                                                     "Experience professionnelle", "Formation", "Langues"])
     z3 = os.path.join(work, "piece_non_lue_fictive.zip")
+    rib = _pdf_texte(os.path.join(work, "_rib35.pdf"), ["RELEVE D'IDENTITE BANCAIRE (FICTIF)", "Titulaire : PROFIL-MODIFIE NOUVEAU"])
     with zipfile.ZipFile(z3, "w") as zf:
         zf.write(cv, "Divers/E100099.pdf")
-    os.remove(cv)
+        zf.write(rib, "RIB/Profil-Modifie NOUVEAU.pdf")         # prénom avant nom : rattachement signalé (3.5.1)
+    os.remove(cv); os.remove(rib)
     problems = []
     shots = []
 
@@ -670,6 +672,14 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".toast.ok", has_text="Fichier rattaché")).to_be_visible()
         page.evaluate(f"() => {{ location.hash = '#/fiche?id={nid}'; }}")
         expect(page.locator(".unread-banner")).to_be_visible()
+        # 3.5.1 : rattachement automatique douteux (prénom avant nom) signalé sur la fiche, à l'accueil, puis confirmé
+        db_ = page.locator(".doubt-banner")
+        expect(db_).to_contain_text("Profil-Modifie NOUVEAU.pdf")
+        expect(db_).to_contain_text("prénom avant nom")
+        shot(page, "43_rattachement_a_verifier")
+        db_.locator("button", has_text="C'est bien lui").click()
+        expect(page.locator(".toast.ok", has_text="Rattachement confirmé")).to_be_visible()
+        expect(page.locator(".doubt-banner")).to_have_count(0)
         page.select_option(".viewer select", label="Divers/E100099.pdf (pas encore lue)")
         expect(page.locator(".page-btn", has_text="non lue").first).to_be_visible()
         page.wait_for_function("() => { const i = document.querySelector('.viewer .zv-rot img'); return i && i.complete && i.naturalWidth > 0; }")

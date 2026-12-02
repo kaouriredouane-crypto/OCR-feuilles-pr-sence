@@ -89,6 +89,10 @@ def home():
         {"key": "reserve", "n": db.val("SELECT count(*) FROM reserve_match m JOIN teacher t ON t.id=m.teacher_id "
                                        "WHERE m.state='proposé' AND t.status='actif'") or 0,
          "label": "correspondance(s) de la réserve à vérifier", "href": "#/imports", "action": "Confirmer ou rejeter"},
+        {"key": "rattachements", "n": db.val("SELECT count(*) FROM anomaly a JOIN teacher t ON t.id=a.teacher_id "
+                                             "WHERE a.type='rattachement' AND a.state='ouverte' AND t.status='actif'") or 0,
+         "label": "rattachement(s) automatique(s) à vérifier", "href": "#/a-traiter?type=rattachement",
+         "action": "Vérifier et décider"},
         {"key": "bloquants", "n": hero.get("bloquants", {}).get("value", 0), "label": "dossier(s) avec anomalie bloquante",
          "href": "#/a-traiter", "action": "Traiter les anomalies"},
         {"key": "a_valider", "n": max(0, (cov.get("num") or 0) - (val.get("num") or 0)),
