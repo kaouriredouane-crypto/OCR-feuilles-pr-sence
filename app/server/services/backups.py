@@ -159,7 +159,26 @@ class BackupRunner:
 
 
 # ----------------------------------------------------------------------- sauvegarde complète
-def export_full(state, out_path, with_pieces=False):
+def _pieces_files():
+    base = os.path.join(paths.data_dir(), "pieces")
+    out = []
+    for dp, _ds, fs in os.walk(base):
+        for f in fs:
+            full = os.path.join(dp, f)
+            out.append((full, "pieces/" + os.path.relpath(full, base).replace(os.sep, "/")))
+    return out
+
+
+def export_size(state, with_pieces):
+    """Taille approximative du fichier .cdsave (base + pièces)."""
+    db_size = sum(os.path.getsize(p) for p in (state.db.path, state.db.path + "-wal") if os.path.exists(p)) \
+        if getattr(state.db, "path", None) else 0
+    pieces = sum(os.path.getsize(f) for f, _a in _pieces_files()) if with_pieces else 0
+    return db_size + pieces
+
+
+def export_full(state, out_path, with_pieces=False, progress=None):
+    """progress(done, total, bytes_done) appelé pendant l'écriture (3.5.2 : export en arrière-plan)."""
     tmpdb = out_path + ".db"
     _backup_to(state, tmpdb)
     db = state.db
@@ -171,13 +190,65 @@ def export_full(state, out_path, with_pieces=False):
         z.write(state.keystore.path, "keystore.json")
         z.write(tmpdb, "data/app.db")
         if with_pieces:
-            base = os.path.join(paths.data_dir(), "pieces")
-            for dp, _ds, fs in os.walk(base):
-                for f in fs:
-                    full = os.path.join(dp, f)
-                    z.write(full, "pieces/" + os.path.relpath(full, base).replace(os.sep, "/"))
+            files = _pieces_files()
+            done_b = 0
+            for i, (full, arc) in enumerate(files):
+                z.write(full, arc)
+                done_b += os.path.getsize(full)
+                if progress and (i % 20 == 0 or i == len(files) - 1):
+                    progress(i + 1, len(files), done_b)
     os.remove(tmpdb)
     return manifest
+
+
+# ---- export en arrière-plan (3.5.2, D-102) : gros volumes de pièces (plusieurs Go) sans bloquer ni saturer le navigateur
+_EXPORTS = {}
+_EX_LOCK = threading.Lock()
+
+
+def start_export(state, with_pieces):
+    import shutil as _sh
+    d = backup_dir(state.db)
+    need = export_size(state, with_pieces)
+    free = _sh.disk_usage(d).free
+    if need * 1.05 + 50e6 > free:
+        raise ValueError(f"Espace disque insuffisant dans le dossier des sauvegardes ({d}) : il faut environ "
+                         f"{need / 1e9:.1f} Go, il reste {free / 1e9:.1f} Go. Choisissez un autre dossier (disque externe) "
+                         "plus bas, ou décochez « Inclure les pièces ».")
+    with _EX_LOCK:
+        if any(j["state"] == "en cours" for j in _EXPORTS.values()):
+            raise ValueError("Une sauvegarde complète est déjà en cours de préparation.")
+        tok = os.urandom(8).hex()
+        name = f"Sauvegarde_ControleDossiers_{dt.datetime.now().strftime('%Y-%m-%d_%Hh%M')}{'_avec_pieces' if with_pieces else ''}.cdsave"
+        job = {"state": "en cours", "done": 0, "total": 0, "bytes": 0, "size": need, "name": name,
+               "path": os.path.join(d, name), "error": None, "with_pieces": bool(with_pieces)}
+        _EXPORTS[tok] = job
+
+    def run():
+        part = job["path"] + ".partiel"
+        try:
+            export_full(state, part, with_pieces,
+                        progress=lambda i, n, b: job.update(done=i, total=n, bytes=b))
+            os.replace(part, job["path"])
+            job["size"] = os.path.getsize(job["path"])
+            job["state"] = "terminé"
+        except Exception as e:  # message lisible ; fichier partiel supprimé
+            log.exception("sauvegarde complète")
+            job["state"], job["error"] = "erreur", (str(e) or type(e).__name__)
+            for f in (part, part + ".db"):
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
+    threading.Thread(target=run, name="export-cdsave", daemon=True).start()
+    return tok
+
+
+def export_status(tok):
+    j = _EXPORTS.get(tok)
+    if not j:
+        raise ValueError("Sauvegarde introuvable : relancez l'export.")
+    return dict(j)
 
 
 def inspect(path):

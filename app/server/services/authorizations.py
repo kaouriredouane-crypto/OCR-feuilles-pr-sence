@@ -161,10 +161,23 @@ def backfill(state):
     return n
 
 
+_BG = []                     # fils de rattrapage en cours (attendus avant de fermer la base : voir state.lock)
+
+
 def start_backfill(state):
     t = threading.Thread(target=backfill, args=(state,), name="autorisations", daemon=True)
+    _BG.append(t)
     t.start()
     return t
+
+
+def wait_background(timeout=60):
+    """Attend la fin des fils de rattrapage avant de fermer la base (évite une lecture sur une base fermée)."""
+    for t in list(_BG):
+        if t.is_alive() and t is not threading.current_thread():
+            t.join(timeout)
+        if not t.is_alive():
+            _BG.remove(t)
 
 
 def current_year(db):

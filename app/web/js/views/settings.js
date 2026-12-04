@@ -277,6 +277,7 @@ async function renderBackups() {
   const withPieces = h("input", { type: "checkbox", id: "bk-pieces" });
   const file = h("input", { type: "file", accept: ".cdsave", id: "bk-file" });
   const secret = h("input", { type: "password", id: "bk-secret", placeholder: "Mot de passe ou code de secours de la sauvegarde", style: "width:100%" });
+  const exportBox = h("div.export-box");
   const dir = h("input", { id: "bk-dir", value: b.custom_dir || "", placeholder: b.dir, style: "width:100%" });
   fill(backupsCard, h("h2", "Sauvegardes"),
     h("p", `Automatiques toutes les ${b.interval_minutes} minutes, seulement si des données ont changé. On garde les 48 dernières, une par heure sur 24 heures, une par jour sur 30 jours et une par semaine sur 6 mois.`),
@@ -288,10 +289,16 @@ async function renderBackups() {
     h("h3", "Sauvegarde complète (à garder hors du PC)"),
     h("p.small", "Un fichier .cdsave, chiffré, restaurable avec votre mot de passe ou votre code de secours, y compris sur un autre PC."),
     h("label", withPieces, " Inclure les pièces (fichier plus gros, mais indispensable sur un autre PC)"),
-    h("div.row", { style: "margin-top:.4rem" }, h("button.primary", { onclick: async () => {
-      try { toast("Préparation de la sauvegarde complète…"); const n = await download("/backups/export", { with_pieces: withPieces.checked }); toast(`« ${n} » téléchargé. Rangez-le hors du PC.`, "ok"); }
-      catch (e) { showError(e); }
+    h("div.row", { style: "margin-top:.4rem" }, h("button.primary", { id: "bk-export", onclick: async (ev) => {
+      const btn = ev.currentTarget;
+      try {
+        const { token } = await api("/backups/export/start", { method: "POST", body: { with_pieces: withPieces.checked } });
+        btn.disabled = true;
+        await followExport(token, exportBox);
+      } catch (e) { showError(e); }
+      btn.disabled = false;
     } }, "Exporter une sauvegarde complète")),
+    exportBox,
     h("h3", "Restaurer une sauvegarde complète"),
     h("div.notice.warn.small", "L'état actuel est d'abord sauvegardé automatiquement. Ensuite, reconnectez-vous avec le mot de passe valable à la date de la sauvegarde."),
     h("label.field", { for: "bk-file" }, "Fichier .cdsave", file), h("label.field", { for: "bk-secret" }, "Mot de passe ou code de secours", secret),
@@ -310,5 +317,29 @@ async function renderBackups() {
     const fd = new FormData(); fd.append("file", file.files[0]); fd.append("secret", secret.value);
     try { await api("/backups/restore-full", { method: "POST", form: fd }); SESSION.csrf = null; toast("Sauvegarde restaurée : reconnectez-vous.", "ok"); setTimeout(() => location.reload(), 1200); }
     catch (e) { showError(e); }
+  }
+}
+
+
+// sauvegarde complète préparée en arrière-plan (3.5.2) : progression, emplacement du fichier, téléchargement en flux
+async function followExport(token, box) {
+  for (;;) {
+    let j;
+    try { j = await api(`/backups/export/${token}`); } catch (e) { showError(e); return; }
+    if (j.state === "en cours") {
+      const pc = j.total ? Math.round((100 * j.done) / j.total) : 3;
+      fill(box, h("p.small", `Préparation de la sauvegarde complète… ${j.total ? `${j.done} / ${j.total} pièce(s), ${sizeFR(j.bytes)} sur ${sizeFR(j.size)}` : "copie de la base"}`),
+        h("div.progress", h("div", { style: `width:${pc}%` })));
+      await new Promise((r) => setTimeout(r, 1000));
+      continue;
+    }
+    if (j.state === "erreur") { fill(box, h("div.notice.warn", "La sauvegarde complète a échoué : " + j.error)); return; }
+    fill(box, h("div.notice.ok-notice",
+      h("p", h("b", "Sauvegarde complète prête "), `(${sizeFR(j.size)}). Elle est enregistrée ici :`),
+      h("p", h("code.bk-path", j.path)),
+      h("p.small", "Copiez ce fichier sur une clé USB ou un disque externe, ou téléchargez-le :"),
+      h("a.btn.primary", { href: `/api/backups/export/${token}/file`, download: j.name, id: "bk-download" }, "Télécharger " + j.name)));
+    toast("Sauvegarde complète prête.", "ok");
+    return;
   }
 }

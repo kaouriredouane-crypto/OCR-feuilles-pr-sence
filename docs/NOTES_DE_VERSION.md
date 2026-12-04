@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.5.2 — sauvegarde complète corrigée
+- « Exporter une sauvegarde complète » fonctionne avec de gros volumes de pièces : préparation en arrière-plan avec
+  barre de progression, fichier enregistré dans le dossier des sauvegardes (emplacement affiché) puis bouton
+  « Télécharger ». L'espace disque est vérifié avant de commencer.
+- Fermeture plus sûre (Quitter, restauration) quand un calcul de démarrage est encore en cours.
+
 ## 3.5.1 — rattachements automatiques à vérifier
 - La règle de rattachement automatique ne change pas, mais les cas douteux vous sont signalés : prénom avant le nom
   dans le nom du fichier (ex. « NOM Mohamed Amine » rattaché à AMINE Mohamed), ou fichier rattaché à plusieurs

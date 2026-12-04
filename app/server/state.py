@@ -91,6 +91,8 @@ class AppState:
             self.share.stop()
         self.keys = {}
         if self.db:
+            from .services.authorizations import wait_background
+            wait_background()
             self.db.close()
             self.db = None
 
@@ -113,6 +115,8 @@ def reset_state():
     if STATE and STATE.share:
         STATE.share.stop()
     if STATE and STATE.db:
+        from .services.authorizations import wait_background
+        wait_background()
         STATE.db.close()
     STATE = None
 

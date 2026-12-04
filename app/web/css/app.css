@@ -716,3 +716,8 @@ button.hero-kpi:hover, button.kpi.clic:hover { transform: translateY(-2px); }
 .doubt-banner { margin-top: .6rem; }
 .doubt-list { margin: .35rem 0 0; padding-left: 1.1rem; display: grid; gap: .45rem; }
 .doubt-list .row { margin-top: .25rem; gap: .4rem; }
+.export-box { margin-top: .6rem; }
+.ok-notice { background: #eaf6ee; border: 1px solid #b7dfc4; border-left: 4px solid #2e7d32; border-radius: var(--radius-sm); padding: .6rem .8rem; }
+.ok-notice p { margin: .2rem 0; }
+.bk-path { overflow-wrap: anywhere; user-select: all; }
+[data-theme="sombre"] .ok-notice { background: #15281b; border-color: #2b5a37; }

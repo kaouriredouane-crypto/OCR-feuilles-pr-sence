@@ -135,3 +135,38 @@ def test_intervalle_3_minutes_et_palier_horaire(unlocked):
     assert len(hours) >= 24                                       # au moins une par heure sur 24 heures
     assert {BK._when(n).date() for n in keep} >= {now.date() - dt.timedelta(days=d) for d in range(3)}
     assert len(keep) <= 48 + 25 + 3                               # pas d'accumulation : ~75 fichiers au plus ici
+
+
+def test_export_complet_en_arriere_plan_avec_pieces(client, monkeypatch):
+    """3.5.2 : la sauvegarde complète est préparée en arrière-plan dans le dossier des sauvegardes (progression),
+    puis téléchargée en flux (GET) ; l'espace disque est vérifié avant de commencer."""
+    import io
+    import zipfile
+
+    from .conftest import login_client
+    from server.services import backups as BK
+    from server.services import reclass as RC
+    from server.state import get_state
+    h = login_client(client)
+    st = get_state()
+    with st.db.tx() as c:
+        tid = c.execute("INSERT INTO teacher(nom, prenom, status, origin) VALUES ('FICTIF','Export','actif','manuel')").lastrowid
+    for i in range(3):
+        RC.add_document(st, tid, f"piece{i}.pdf", b"%PDF fictif " + bytes([65 + i]) * 5000, "auto")
+    tok = client.post("/api/backups/export/start", json={"with_pieces": True}, headers=h).json()["token"]
+    for _ in range(100):
+        j = client.get(f"/api/backups/export/{tok}").json()
+        if j["state"] != "en cours":
+            break
+        time.sleep(0.1)
+    assert j["state"] == "terminé" and j["total"] == 3 and j["done"] == 3, j
+    assert os.path.dirname(j["path"]) == BK.backup_dir(st.db) and os.path.exists(j["path"])
+    r = client.get(f"/api/backups/export/{tok}/file")
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert "manifest.json" in z.namelist() and len([n for n in z.namelist() if n.startswith("pieces/")]) == 3
+    assert BK.inspect(j["path"])["with_pieces"] is True
+    # espace disque insuffisant : refus clair, rien n'est écrit
+    import shutil
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(100, 100, 10))
+    r = client.post("/api/backups/export/start", json={"with_pieces": True}, headers=h)
+    assert r.status_code == 400 and "Espace disque insuffisant" in r.json()["detail"]

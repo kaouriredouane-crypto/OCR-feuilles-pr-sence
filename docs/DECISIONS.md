@@ -714,3 +714,19 @@ qu'après validation de l'utilisateur.
   fiche avec « C'est bien lui » (le lien devient un rattachement confirmé, plus jamais signalé) ou « Changer
   d'enseignant… », compteur dans « À faire maintenant » de l'Accueil. Calculé après chaque import de pièces, import SI,
   traitement et action sur la pièce. Annulable depuis le journal des opérations.
+
+## Version 3.5.2 — sauvegarde complète qui ne s'exécutait pas (signalé le 04/12/2026)
+
+### D-102 — Export de la sauvegarde complète en arrière-plan
+- Cause : avec les pièces réelles (plusieurs Go), le fichier était fabriqué en un seul bloc pendant la requête, puis
+  le navigateur devait le garder entièrement en mémoire avant de l'enregistrer : échec silencieux ; et le fichier
+  occupait deux fois l'espace disque (copie temporaire + téléchargement).
+- Désormais : préparation en arrière-plan avec barre de progression, écriture directe dans le dossier des sauvegardes
+  (emplacement affiché, à copier sur une clé USB ou un disque externe), téléchargement en flux par le navigateur (lien
+  direct, sans passage en mémoire), espace disque vérifié avant de commencer (message clair sinon). Format .cdsave
+  inchangé. Mesure : 1,2 Go prêt en 3 s, téléchargé en 9 s.
+
+### D-103 — Fermeture de la base sans lecture concurrente
+- Constat en testant la 3.5.2 : le rattrapage lancé au démarrage (historique des autorisations, recalcul des
+  anomalies) pouvait encore lire la base au moment où elle était fermée (déconnexion, « Quitter », restauration) :
+  arrêt brutal possible. La fermeture attend désormais la fin de ce rattrapage (60 s au plus).

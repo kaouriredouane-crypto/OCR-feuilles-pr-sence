@@ -431,6 +431,14 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator("p", has_text="Automatiques toutes les 3 minutes")).to_be_visible()      # v3.4.1
         page.click("text=Sauvegarder maintenant")
         expect(page.locator(".toast.ok", has_text="Sauvegarde faite")).to_be_visible()
+        # 3.5.2 : sauvegarde complète avec les pièces, préparée en arrière-plan, puis téléchargée en flux
+        page.check("#bk-pieces")
+        page.click("#bk-export")
+        expect(page.locator("#bk-download")).to_be_visible(timeout=120_000)
+        expect(page.locator(".export-box code")).to_contain_text("_avec_pieces.cdsave")
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("#bk-download")
+        assert dl.value.suggested_filename.endswith("_avec_pieces.cdsave"), dl.value.suggested_filename
         shot(page, "17_sauvegardes")
 
         # paramètres (phase 4) : référentiel des grades (ajout, version, retour à l'origine), apparence

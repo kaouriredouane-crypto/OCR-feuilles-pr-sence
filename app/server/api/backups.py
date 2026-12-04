@@ -101,3 +101,28 @@ def settings(body: DirIn):
         db.set_setting("backup_dir", d or None)
     audit(db, "dossier des sauvegardes modifié", "settings", "backup_dir", {"dossier": d or "(par défaut)"})
     return list_backups()
+
+
+# ---- export en arrière-plan (3.5.2, D-102)
+@router.post("/backups/export/start")
+def export_start(body: ExportIn):
+    st = get_state()
+    tok = BK.start_export(st, body.with_pieces)
+    from ..services import operations as OPS
+    OPS.log(st.db, "sauvegarde", "Sauvegarde complète préparée" + (" (avec les pièces)" if body.with_pieces else ""),
+            reason="fichier de sauvegarde hors de l'application")
+    audit(st.db, "sauvegarde complète préparée", None, None, {"avec pièces": "oui" if body.with_pieces else "non"})
+    return {"token": tok}
+
+
+@router.get("/backups/export/{tok}")
+def export_status(tok: str):
+    return BK.export_status(tok)
+
+
+@router.get("/backups/export/{tok}/file")
+def export_file(tok: str):
+    j = BK.export_status(tok)
+    if j["state"] != "terminé" or not os.path.exists(j["path"]):
+        raise ValueError("La sauvegarde n'est pas encore prête.")
+    return FileResponse(j["path"], filename=j["name"], media_type="application/octet-stream")
