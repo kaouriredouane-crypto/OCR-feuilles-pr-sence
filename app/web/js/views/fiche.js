@@ -68,9 +68,13 @@ function renderLeft(left) {
             h("button.small.primary", { onclick: () => confirmLink(x.document_id) }, "C'est bien lui"),
             h("button.small", { onclick: () => movePiece(x.document_id) }, "Changer d'enseignant…")))))) : null,
       F.unread ? h("div.notice.warn.small.unread-banner", h("b", `${F.unread} pièce(s) rattachée(s) pas encore lue(s) par l'OCR`),
-        " : les valeurs ci-dessous ne les prennent pas encore en compte. ", h("button.small.primary", { id: "read-now", onclick: readNow }, "Lire maintenant")) : null,
-      F.documents.length ? h("div.row.fiche-actions", h("button", { id: "extract-pieces", onclick: extractPieces, title: "Télécharger une, plusieurs ou toutes les pièces de ce dossier" },
-        "⤓ Extraire les pièces…")) : null),
+        " : les valeurs ci-dessous ne les prennent pas encore en compte. ", h("button.small.primary", { id: "read-now", onclick: readNow }, "Lire maintenant"),
+        F.documents.some((d) => d.read_error) ? h("ul.read-errors", F.documents.filter((d) => d.read_error).map((d) =>
+          h("li", h("b", d.rel_path.split("/").pop()), ` : lecture impossible – ${d.read_error}. Ouvrez-le pour vérifier, `,
+            "reclassez-le à la main ou supprimez-le s'il est inutile."))) : null) : null,
+      h("div.row.fiche-actions", F.documents.length ? h("button", { id: "extract-pieces", onclick: extractPieces, title: "Télécharger une, plusieurs ou toutes les pièces de ce dossier" },
+        "⤓ Extraire les pièces…") : null, h("span.spacer"),
+      h("button.danger-soft", { id: "delete-teacher", onclick: deleteTeacher, title: "Supprimer ce profil (annulable depuis le journal des opérations)" }, "Supprimer le profil…"))),
     h("div.card", h("h2", "Valeurs"), h("p.small.muted", "🔍 affiche la pièce source avec la zone surlignée · ✎ corrige la valeur (historisé ; une relance OCR ne l'écrase jamais)."),
       valuesTable()),
     F.anomalies.length ? h("div.card", h("h2", `À traiter (${F.anomalies.length})`), anomaliesList()) : null,
@@ -230,7 +234,9 @@ function makeViewer(box) {
       h("button.icon", { id: "piece-dl", title: "Télécharger cette pièce (fichier d'origine)", "aria-label": "Télécharger cette pièce",
         onclick: () => cur && downloadPieces([cur.did]) }, "⤓"),
       h("button.small", { id: "piece-move", title: "Rattacher cette pièce à un autre enseignant (erreur de rattachement)",
-        onclick: () => cur && movePiece(cur.did) }, "Changer d'enseignant…")),
+        onclick: () => cur && movePiece(cur.did) }, "Changer d'enseignant…"),
+      h("button.small.danger-soft", { id: "piece-delete", title: "Supprimer cette pièce (annulable depuis le journal des opérations)",
+        onclick: () => cur && deletePiece(cur.did) }, "Supprimer")),
     pagesBar, reclassBar, unreadNote,
     h("div.row.toolbar", zv.tools, info),
     zv.scroller));
@@ -400,8 +406,9 @@ async function readNow() {
     const r = await api(`/teachers/${tid}/read`, { method: "POST" });
     toast(`Lecture de ${r.unread} pièce(s) en cours…`, "ok");
     await waitJob();
-    toast("Pièces lues : dossier recalculé.", "ok");
     await reloadFiche();
+    if (F.unread) toast(`${F.unread} pièce(s) n'ont pas pu être lues : la raison est indiquée sur la fiche.`, "error");
+    else toast("Pièces lues : dossier recalculé.", "ok");
     const d = F.documents.find((x) => x.pages.length) || F.documents[0];
     if (d) viewer.open(d.id, (d.pages[0] || { page_no: 1 }).page_no);
   } catch (e) { showError(e); }
@@ -439,6 +446,41 @@ async function extractPieces() {
 }
 
 // ---- 3.5 : nom / prénom, pièce changée d'enseignant, statut par période
+async function deletePiece(did) {
+  const d = F.documents.find((x) => x.id === did);
+  if (!await confirmBox("Supprimer cette pièce", `« ${d ? d.rel_path : ""} » sera retirée de l'application (de ce dossier et de toutes les listes). ` +
+    "Le dossier est recalculé. Vous pourrez l'annuler depuis le Journal des opérations.", "Supprimer", true)) return;
+  try {
+    await api(`/documents/${did}/delete`, { method: "POST" });
+    toast("Pièce supprimée.", "ok");
+    await reloadFiche();
+    const n = F.documents.find((x) => x.pages.length) || F.documents[0];
+    if (n) viewer.open(n.id, (n.pages[0] || { page_no: 1 }).page_no);
+  } catch (e) { showError(e); }
+}
+
+async function deleteTeacher() {
+  const t = F.teacher;
+  const keep = h("input", { type: "radio", name: "del-pieces", value: "detacher", checked: true });
+  const del = h("input", { type: "radio", name: "del-pieces", value: "supprimer" });
+  const motif = h("input", { id: "del-motif", maxlength: 300, placeholder: "ex. : doublon, profil créé par erreur" });
+  const ok = await modal(`Supprimer le profil ${t.nom} ${t.prenom}`, h("div",
+    h("p", "Le profil disparaît des listes, du tableau de bord et des exports. Vous pourrez l'annuler depuis le Journal des opérations."),
+    t.origin !== "manuel" ? h("div.notice.warn.small", "Cette personne figure dans l'extrait SI : elle est aussi écartée des prochains imports SI ",
+      "(comme « Exclure définitivement »), réintégrable depuis Imports › Qualité de l'extrait SI.") : null,
+    h("p", h("b", `Ses pièces (${F.documents.length}) :`)),
+    h("label.radio-row", keep, " Les remettre dans « Fichiers non attribués »"),
+    h("label.radio-row", del, " Les supprimer aussi"),
+    h("label.field", { for: "del-motif" }, "Motif (facultatif)", motif)),
+  [{ label: "Annuler" }, { label: "Supprimer le profil", danger: true, value: true }]);
+  if (!ok) return;
+  try {
+    await api(`/teachers/${tid}/delete`, { method: "POST", body: { pieces: del.checked ? "supprimer" : "detacher", motif: motif.value } });
+    toast("Profil supprimé.", "ok");
+    location.hash = "#/enseignants";
+  } catch (e) { showError(e); }
+}
+
 async function confirmLink(did) {
   try {
     await api(`/documents/${did}/confirm`, { method: "POST", body: { teacher_id: tid } });

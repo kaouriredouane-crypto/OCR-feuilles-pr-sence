@@ -144,7 +144,7 @@ def save(body: SettingsIn):
 
 
 # ----------------------------------------------------------------------- apparence et port (phase 4)
-APPEARANCE_DEFAULT = {"primary": "#1f4e79", "theme": "clair", "logo": None, "title": ""}
+APPEARANCE_DEFAULT = {"primary": "#1f4e79", "theme": "clair", "logo": None, "title": "", "background": "image"}
 
 
 def _contrast_white(hexcolor):
@@ -167,6 +167,7 @@ class AppearanceIn(BaseModel):
     theme: str | None = None
     title: str | None = None
     logo: str | None = None          # data:image/png;base64,… ; "" = retirer
+    background: str | None = None    # « image » (fond photographique, 3.5.3) ou « uni »
 
 
 @router.put("/appearance")
@@ -186,6 +187,10 @@ def set_appearance(body: AppearanceIn):
         if body.theme not in ("clair", "sombre"):
             raise ValueError("Thème inconnu.")
         cur["theme"] = body.theme
+    if body.background is not None:
+        if body.background not in ("image", "uni"):
+            raise ValueError("Fond inconnu.")
+        cur["background"] = body.background
     if body.title is not None:
         cur["title"] = re.sub(r"\s+", " ", body.title).strip()[:80]
     if body.logo is not None:

@@ -704,6 +704,17 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".toast.ok", has_text="Pièces lues")).to_be_visible(timeout=300_000)
         expect(page.locator(".unread-banner")).to_have_count(0)
         expect(page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first).to_contain_text("Oui")
+        # 3.5.3 : supprimer une pièce puis le profil (pièces remises dans les non attribués)
+        n1 = page.locator(".viewer select option").count()
+        page.click("#piece-delete")
+        page.locator(".modal button", has_text="Supprimer").click()
+        expect(page.locator(".toast.ok", has_text="Pièce supprimée")).to_be_visible()
+        expect(page.locator(".viewer select option")).to_have_count(n1 - 1)
+        page.click("#delete-teacher")
+        page.fill("#del-motif", "profil d'essai (fictif)")
+        page.locator(".modal button", has_text="Supprimer le profil").click()
+        expect(page.locator(".toast.ok", has_text="Profil supprimé")).to_be_visible()
+        expect(page.locator("h1", has_text="Enseignants")).to_be_visible()
 
         # 8. journal d'audit
         page.click("a[data-tab=journal]")

@@ -36,6 +36,7 @@ KIND_LABELS = {
     "reserve": "Mise en réserve", "reserve_retour": "Retour de la réserve", "reserve_decision": "Réserve : correspondance",
     "reserve_auto": "Réserve : rattachement automatique",
     "profil": "Profil enseignant", "statut_periode": "Statut par période", "deplacement_piece": "Pièce changée d'enseignant",
+    "suppression": "Suppression",
 }
 
 

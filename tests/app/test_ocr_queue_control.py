@@ -154,3 +154,51 @@ def test_tesseract_un_seul_fil_par_processus(unlocked, monkeypatch):
         assert pool.submit(os.getenv, "OMP_THREAD_LIMIT").result(timeout=60) == "1"
     finally:
         r.stop()
+
+
+def test_processus_de_lecture_arrete_reserve_reconstruite(client, tmp_path, monkeypatch):
+    """3.5.3 : un processus de lecture qui s'arrête brutalement ne casse plus toutes les lectures suivantes : la réserve
+    de processus est reconstruite et le fichier relu ; un second arrêt marque le fichier « illisible » (raison affichée)."""
+    import concurrent.futures as cf
+    from concurrent.futures.process import BrokenProcessPool
+
+    from .conftest import login_client, make_si_xlsx, si_row
+    from server.services import ocr_queue as Q
+    from server.services import reclass as RC
+    from server.state import get_state
+    hd = login_client(client)
+    st = get_state()
+    with open(make_si_xlsx(tmp_path / "si.xlsx", [si_row("FICTIF", "Arret", "ZZ800001")]), "rb") as fh:
+        iid = client.post("/api/si-imports", files={"file": ("si.xlsx", fh.read())}, headers=hd).json()["id"]
+    client.post(f"/api/si-imports/{iid}/commit", headers=hd)
+    tid = st.db.val("SELECT id FROM teacher")
+    d1 = RC.add_document(st, tid, "bon.pdf", b"%PDF fictif bon", "auto")
+    d2 = RC.add_document(st, tid, "difficile.pdf", b"%PDF fictif difficile", "auto")
+    calls = {"bon.pdf": 0, "difficile.pdf": 0}
+    pools = []
+
+    class Pool:
+        def __init__(self):
+            pools.append(self)
+
+        def submit(self, fn, name, data):
+            base = name.split("/")[-1]
+            calls[base] += 1
+            f = cf.Future()
+            if base == "difficile.pdf" or (base == "bon.pdf" and calls[base] == 1):
+                f.set_exception(BrokenProcessPool("arrêt brutal"))     # le premier arrêt casse aussi « bon.pdf »
+            else:
+                f.set_result([{"page": 1, "text": "CURRICULUM VITAE fictif", "method": "texte", "conf": 100.0}])
+            return f
+
+        def shutdown(self, **k):
+            pass
+    runner = Q.OcrRunner(st, tessdata=None, workers=1)
+    monkeypatch.setattr(runner, "_get_pool", lambda: runner._pool or setattr(runner, "_pool", Pool()) or runner._pool)
+    jid = Q.create_job(st, "sélection", [tid])
+    runner._run_job(jid)
+    assert calls == {"bon.pdf": 2, "difficile.pdf": 2} and len(pools) >= 2      # relu une fois sur une réserve neuve
+    f = client.get(f"/api/teachers/{tid}/fiche").json()
+    by = {d["rel_path"].split("/")[-1]: d for d in f["documents"]}
+    assert by["bon.pdf"]["read"] is True and by["difficile.pdf"]["read"] is False
+    assert "arrêté" in by["difficile.pdf"]["read_error"] and f["unread"] == 1

@@ -36,7 +36,7 @@ def prepare(db, filename, data: bytes):
         col = excel_io.resolve_columns(ws)
     except ValueError as e:
         raise ValueError(f"Ce fichier ne ressemble pas au fichier de l'ancienne version : {e}") from None
-    teachers = db.q("SELECT id, name_key, cin_si FROM teacher WHERE status NOT IN ('fusionné','exclu')")
+    teachers = db.q("SELECT id, name_key, cin_si FROM teacher WHERE status NOT IN ('fusionné','exclu','supprimé')")
     by_name, by_cin = {}, {}
     for t in teachers:
         by_name.setdefault(t["name_key"], []).append(t["id"])

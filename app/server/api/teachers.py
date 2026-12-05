@@ -38,7 +38,7 @@ def lookup(q: str = ""):
     db = get_state().db
     q = q.split(" – ")[0].strip()          # libellé complet d'une suggestion (« NOM Prénom – Département »)
     like = f"%{q}%"
-    return db.q("SELECT id, nom, prenom, departement, status FROM teacher WHERE status NOT IN ('fusionné','exclu') "
+    return db.q("SELECT id, nom, prenom, departement, status FROM teacher WHERE status NOT IN ('fusionné','exclu','supprimé') "
                 "AND (nom LIKE ? OR prenom LIKE ? OR "
                 "(nom || ' ' || prenom) LIKE ?) ORDER BY status, nom, prenom LIMIT 30", (like, like, like))
 
@@ -168,4 +168,42 @@ def confirm_document(did: int, body: ConfirmIn):
         B.confirm_link(st.db, did, body.teacher_id)
         AN.compute(st.db, [body.teacher_id])
     audit(st.db, "rattachement automatique confirmé", "document", did, {"enseignant": body.teacher_id})
+    return {"ok": True}
+
+
+
+class DeleteTeacherIn(BaseModel):
+    pieces: str = "detacher"
+    motif: str = ""
+
+
+@router.post("/documents/{did}/delete")
+def delete_document(did: int):
+    import os
+
+    from ..logs import audit
+    from ..services import anomalies as AN
+    from ..services import operations as OPS
+    from ..services import profiles as PR
+    st = get_state()
+    f = os.path.basename(st.db.val("SELECT rel_path FROM document WHERE id=?", (did,)) or "")
+    with OPS.operation(st.db, "suppression", f"Pièce supprimée : « {f} »", {"document_id": did}):
+        owners = PR.delete_document(st, did)
+        if owners:
+            AN.compute(st.db, owners)
+    audit(st.db, "pièce supprimée", "document", did, {"fichier": f})
+    return {"ok": True}
+
+
+@router.post("/teachers/{tid}/delete")
+def delete_teacher(tid: int, body: DeleteTeacherIn):
+    from ..logs import audit
+    from ..services import operations as OPS
+    from ..services import profiles as PR
+    st = get_state()
+    name = OPS.tname(st.db, tid)
+    with OPS.operation(st.db, "suppression", f"Profil supprimé : {name}" + (" (avec ses pièces)" if body.pieces == "supprimer" else ""),
+                       {"teacher_id": tid}):
+        n = PR.delete_teacher(st, tid, body.pieces, body.motif)
+    audit(st.db, "profil supprimé", "teacher", tid, {"nom": name, "pièces": body.pieces, "nombre": n})
     return {"ok": True}

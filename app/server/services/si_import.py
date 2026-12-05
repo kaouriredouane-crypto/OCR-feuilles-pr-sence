@@ -357,7 +357,7 @@ def _label(key):
 
 
 def _resolve(db, headers, rows, row_numbers, mapping):
-    teachers = db.q("SELECT * FROM teacher WHERE status NOT IN ('fusionné','exclu')")
+    teachers = db.q("SELECT * FROM teacher WHERE status NOT IN ('fusionné','exclu','supprimé')")
     from .si_quality import load_exclusions, match_exclusion
     excl = load_exclusions(db)
     by_mat, by_cin, by_pass, by_name = {}, {}, {}, {}

@@ -165,6 +165,7 @@ export function applyAppearance(a) {
   const p = /^#[0-9a-f]{6}$/i.test(a.primary || "") ? a.primary : "#1f4e79";
   root.style.setProperty("--primary", p);
   root.style.setProperty("--primary-dark", shade(p, -0.25));
+  root.dataset.bg = a.background === "uni" ? "uni" : "image";            // fond d'écran (3.5.3)
   if (a.theme === "sombre") { root.dataset.theme = "sombre"; root.style.removeProperty("--primary-light"); }
   else { delete root.dataset.theme; root.style.setProperty("--primary-light", shade(p, 0.9)); }
   const logo = document.getElementById("brand-logo");

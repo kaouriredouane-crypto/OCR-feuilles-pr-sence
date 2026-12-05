@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.5.3 — lecture des pièces fiabilisée, suppression, fonds d'écran
+- « Lire maintenant » : si la lecture d'un fichier fait tomber un processus, l'application le relance et relit le
+  fichier ; un fichier vraiment illisible est signalé avec la raison sur la fiche.
+- **Supprimer** une pièce ou un profil d'enseignant (annulable depuis le Journal des opérations).
+- **Fonds d'écran** en thème clair et sombre (Paramètres › Apparence : Image ou Uni).
+
 ## 3.5.2 — sauvegarde complète corrigée
 - « Exporter une sauvegarde complète » fonctionne avec de gros volumes de pièces : préparation en arrière-plan avec
   barre de progression, fichier enregistré dans le dossier des sauvegardes (emplacement affiché) puis bouton

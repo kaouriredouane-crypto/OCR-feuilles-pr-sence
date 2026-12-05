@@ -730,3 +730,24 @@ qu'après validation de l'utilisateur.
 - Constat en testant la 3.5.2 : le rattrapage lancé au démarrage (historique des autorisations, recalcul des
   anomalies) pouvait encore lire la base au moment où elle était fermée (déconnexion, « Quitter », restauration) :
   arrêt brutal possible. La fermeture attend désormais la fin de ce rattrapage (60 s au plus).
+
+## Version 3.5.3 — lecture bloquée, suppression, fonds d'écran (05/12/2026)
+
+### D-104 — Processus de lecture arrêté : réserve reconstruite, fichier relu, raison affichée
+- Constat (« Lire maintenant » tourne sans effet) : si un processus de lecture s'arrête brutalement sur un fichier
+  difficile, toute la réserve de processus devient inutilisable ; ensuite chaque lecture échouait en silence jusqu'au
+  redémarrage (la lecture de fond de la réserve, plusieurs centaines de scans, rend ce cas plus probable).
+- Correction : réserve reconstruite automatiquement, fichier relu une fois ; au second échec il est marqué illisible
+  et la raison est affichée sur la fiche (bandeau « pas encore lue(s) ») ; après « Lire maintenant », un message dit
+  si des pièces n'ont pas pu être lues au lieu d'annoncer « Pièces lues ».
+
+### D-105 — Supprimer une pièce ou un profil (réversible)
+- Pièce : « Supprimer » au-dessus de la pièce affichée ; retirée de tous les dossiers et listes (le fichier chiffré reste
+  sur le disque pour pouvoir annuler). Profil : « Supprimer le profil… » sur la fiche, ses pièces remises dans « Fichiers
+  non attribués » ou supprimées aussi ; s'il figure dans l'extrait SI, il est aussi écarté des imports suivants
+  (exclusion définitive, réintégrable). Tout s'annule depuis le Journal des opérations.
+
+### D-106 — Fonds d'écran choisis par l'utilisateur
+- Photo « feuilles de papier » en clair, « lignes et cadre » en sombre, voilées (62 % / 52 %) pour garder les
+  contrastes ; cartes opaques (données et pièces lisibles comme avant) ; menu et filtres en verre dépoli. Choix
+  « Image » / « Uni » dans Paramètres › Apparence. Images copiées dans l'application (aucun appel réseau).

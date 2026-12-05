@@ -34,7 +34,7 @@ def create(db, data):
         raise ValueError("Indiquez au moins un identifiant : n° de CIN, matricule ou passeport.")
     for col, v, lab in (("cin_si", cin, "ce n° de CIN"), ("matricule", mat, "ce matricule"), ("passeport", pas, "ce passeport")):
         if v:
-            t = db.one(f"SELECT nom, prenom FROM teacher WHERE {col}=? AND status NOT IN ('fusionné','exclu')", (v,))
+            t = db.one(f"SELECT nom, prenom FROM teacher WHERE {col}=? AND status NOT IN ('fusionné','exclu','supprimé')", (v,))
             if t:
                 raise ValueError(f"Un enseignant avec {lab} existe déjà : {t['nom']} {t['prenom']}.")
     if d["grade_si"]:
@@ -92,3 +92,57 @@ def move_document(state, did, from_tid, to_tid):
         if t is not None:
             done[t] = reanalyse_now(state, t)
     return done
+
+
+# ---- suppression (3.5.3, D-105) : réversible par le journal des opérations (rien n'est effacé du disque)
+DELETED = 0                    # document.replaced_by = 0 : pièce supprimée par l'utilisateur (masquée partout)
+
+
+def delete_document(state, did):
+    db = state.db
+    d = db.one("SELECT * FROM document WHERE id=? AND replaced_by IS NULL", (did,))
+    if not d:
+        raise ValueError("Pièce introuvable (déjà supprimée ?) : rechargez la page.")
+    owners = [r["teacher_id"] for r in db.q(f"SELECT DISTINCT teacher_id FROM ({bundles.EFFECTIVE_LINKS}) e "
+                                              "WHERE e.document_id=?", (did,))]
+    with db.tx() as c:
+        c.execute("UPDATE document_link SET active=0 WHERE document_id=? AND active=1", (did,))
+        c.execute("UPDATE document_reserve SET active=0 WHERE document_id=? AND active=1", (did,))
+        c.execute("UPDATE document SET replaced_by=? WHERE id=?", (DELETED, did))
+    from .reclass import reanalyse_now
+    for t in owners:
+        reanalyse_now(state, t)
+    return owners
+
+
+def delete_teacher(state, tid, pieces="detacher", motif=""):
+    """pieces : « detacher » (ses pièces reviennent dans « Fichiers non attribués ») ou « supprimer »."""
+    db = state.db
+    t = db.one("SELECT * FROM teacher WHERE id=?", (tid,))
+    if not t or t["status"] in ("supprimé", "exclu", "fusionné"):
+        raise ValueError("Profil introuvable ou déjà supprimé.")
+    if pieces not in ("detacher", "supprimer"):
+        raise ValueError("Choix des pièces inconnu.")
+    docs = bundles.teacher_documents(db, tid)
+    ts = now_iso()
+    motif = (motif or "").strip() or "supprimé par l'utilisateur"
+    for d in docs:
+        others = {r["teacher_id"] for r in db.q(f"SELECT DISTINCT teacher_id FROM ({bundles.EFFECTIVE_LINKS}) e "
+                                                 "WHERE e.document_id=?", (d["id"],))} - {tid}
+        if pieces == "supprimer" and not others:
+            with db.tx() as c:
+                c.execute("UPDATE document_link SET active=0 WHERE document_id=? AND active=1", (d["id"],))
+                c.execute("UPDATE document SET replaced_by=? WHERE id=?", (DELETED, d["id"]))
+        else:
+            bundles.unassign(db, d["id"], tid)
+    has_si = db.val("SELECT count(*) FROM si_record WHERE teacher_id=?", (tid,))
+    if has_si:                 # présent dans l'extrait SI : écarté aussi des imports suivants (exclusion définitive)
+        from . import si_quality
+        si_quality.exclude(db, tid, motif)
+    else:
+        with db.tx() as c:
+            c.execute("UPDATE teacher SET status='supprimé', updated_at=? WHERE id=?", (ts, tid))
+            c.execute("DELETE FROM anomaly WHERE teacher_id=?", (tid,))
+    with db.tx() as c:
+        c.execute("UPDATE activity_override SET enabled=0 WHERE teacher_id=?", (tid,))
+    return len(docs)

@@ -242,6 +242,8 @@ async function renderAppearance(body) {
   const title = h("input", { id: "ap-title", value: a.title || "", maxlength: 80, placeholder: "ex. Faculté de médecine (affiché en haut de l'écran)", style: "width:100%" });
   const themes = ["clair", "sombre"].map((t) => h("label", { style: "margin-right:1rem" }, h("input", { type: "radio", name: "ap-theme", value: t, checked: a.theme === t }), " ",
     t === "clair" ? "Clair (conseillé)" : "Sombre"));
+  const bgs = [["image", "Image (papier en clair, lignes en sombre)"], ["uni", "Uni"]].map(([v, l]) => h("label", { style: "margin-right:1rem" },
+    h("input", { type: "radio", name: "ap-bg", value: v, checked: (a.background || "image") === v, onchange: () => { document.documentElement.dataset.bg = v; } }), " ", l));
   const preview = h("div.row");
   const drawLogo = () => fill(preview, logo ? h("img", { src: logo, alt: "Logo", style: "height:48px;background:#fff;border:1px solid var(--border);border-radius:4px;padding:2px" }) : h("span.muted", "Aucun logo."),
     logo ? h("button", { onclick: () => { logo = ""; drawLogo(); } }, "Retirer le logo") : null);
@@ -257,6 +259,7 @@ async function renderAppearance(body) {
   fill(body, h("div.card", h("h2", "Apparence"),
     h("p", "Thème", h("br"), themes),
     h("p.small.muted", "Le thème sombre garde les couleurs des statuts de l'Excel ; le thème clair reste conseillé pour un travail prolongé sur les pièces."),
+    h("p", "Fond d'écran", h("br"), bgs),
     h("label.field", { for: "ap-color" }, "Couleur principale", h("small", "Liseré du bandeau, onglet actif, page d'accueil et boutons principaux. Une couleur trop claire est refusée (texte blanc illisible)."),
       h("div.row", color, h("button", { type: "button", onclick: () => { color.value = "#1f4e79"; } }, "Couleur d'origine"))),
     h("label.field", { for: "ap-title" }, "Nom affiché (facultatif)", title),
@@ -264,7 +267,8 @@ async function renderAppearance(body) {
     h("div.row", { style: "margin-top:1rem" }, h("button.primary", { id: "ap-save", onclick: async () => {
       const theme = themes.map((l) => l.querySelector("input")).find((i) => i.checked).value;
       try {
-        const r = await api("/appearance", { method: "PUT", body: { primary: color.value, theme, title: title.value, logo: logo || "" } });
+        const background = bgs.map((l) => l.querySelector("input")).find((i) => i.checked).value;
+        const r = await api("/appearance", { method: "PUT", body: { primary: color.value, theme, title: title.value, logo: logo || "", background } });
         applyAppearance(r); toast("Apparence enregistrée.", "ok");
       } catch (e) { showError(e); }
     } }, "Enregistrer"))));

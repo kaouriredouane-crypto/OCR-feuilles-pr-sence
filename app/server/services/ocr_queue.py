@@ -5,6 +5,7 @@ Reproduit la boucle de `engine.read_all` avec les mêmes briques du moteur (`_ca
 après coupure. L'analyse d'un enseignant est faite par `engine.analyse_teacher`, telle quelle.
 """
 import concurrent.futures as cf
+from concurrent.futures.process import BrokenProcessPool
 import datetime as dt
 import json
 import logging
@@ -48,6 +49,19 @@ def cached_pages(state, ck):
     if pages is None or engine._needs_sig(pages):
         return None
     return pages
+
+
+def _set_read_error(db, ck, why):
+    """Erreur de lecture mémorisée pour chaque pièce de ce contenu (affichée sur la fiche, 3.5.3)."""
+    with db.tx() as c:
+        for r in c.execute("SELECT id FROM document WHERE cache_key=?", (ck,)).fetchall():
+            c.execute("INSERT INTO reserve_read_error(document_id, error, at) VALUES (?,?,?) ON CONFLICT(document_id) "
+                      "DO UPDATE SET error=excluded.error, at=excluded.at", (r["id"], why, now_iso()))
+
+
+def _clear_read_error(db, ck):
+    with db.tx() as c:
+        c.execute("DELETE FROM reserve_read_error WHERE document_id IN (SELECT id FROM document WHERE cache_key=?)", (ck,))
 
 
 # ----------------------------------------------------------------------- périmètre
@@ -184,6 +198,17 @@ class OcrRunner:
                                                 initargs=(self.tessdata,), mp_context=mp.get_context("spawn"))
         return self._pool
 
+    def _reset_pool(self):
+        """Un processus de lecture s'est arrêté brutalement (fichier difficile, mémoire) : toute la réserve de processus
+        est alors inutilisable. On la reconstruit (3.5.3, D-104) au lieu d'échouer sur toutes les lectures suivantes."""
+        log.warning("processus de lecture arrêté : réserve de processus reconstruite")
+        try:
+            if self._pool:
+                self._pool.shutdown(wait=False, cancel_futures=True)
+        except Exception:
+            pass
+        self._pool = None
+
     def _grade_table(self):
         from . import referentials  # table courante (Paramètres), versionnée
         return referentials.grade_table(self.state.db)
@@ -264,7 +289,10 @@ class OcrRunner:
                     read.append(d)
                 except Exception as e:
                     log.warning("réserve : lecture impossible (%s)", type(e).__name__)
-                    reserve.mark_read_error(self.state.db, d["id"], f"fichier illisible ({type(e).__name__})")
+                    if isinstance(e, BrokenProcessPool):
+                        self._reset_pool()          # 3.5.3 : ne casse plus les lectures suivantes
+                    reserve.mark_read_error(self.state.db, d["id"], "le processus de lecture s'est arrêté sur ce fichier"
+                                            if isinstance(e, BrokenProcessPool) else f"fichier illisible ({type(e).__name__})")
         if read:
             try:
                 with OPS.operation(self.state.db, "reserve_auto",
@@ -283,6 +311,7 @@ class OcrRunner:
         if not db.val("SELECT started_at FROM ocr_job WHERE id=?", (jid,)):
             with db.tx() as c:
                 c.execute("UPDATE ocr_job SET started_at=? WHERE id=?", (now_iso(), jid))
+        retried = {}          # cache_key -> relectures après arrêt d'un processus (3.5.3)
         open_tasks = {}       # task_id -> {"teacher", "docs", "pages": {doc_id: pages}}
         inflight = {}         # future -> (cache_key, doc_name, t0)
         waiting = {}          # cache_key -> [(task_id, doc_id)]
@@ -314,17 +343,42 @@ class OcrRunner:
                     self._evt.clear()
                 continue
             done, _ = cf.wait(list(inflight), timeout=0.5, return_when=cf.FIRST_COMPLETED)
+            for fut in [f for f in done if not f.cancelled() and isinstance(f.exception(), BrokenProcessPool)]:
+                # 3.5.3 : un processus s'est arrêté → réserve reconstruite, le fichier est relu une fois
+                ck, name, t0 = inflight[fut]
+                if self._pool is not None and getattr(fut, "_cd_pool", None) is self._pool:
+                    self._reset_pool()
+                if retried.get(ck, 0) >= 1:
+                    continue                     # second échec : traité plus bas comme fichier illisible
+                retried[ck] = retried.get(ck, 0) + 1
+                doc = db.one("SELECT * FROM document WHERE cache_key=? AND replaced_by IS NULL LIMIT 1", (ck,))
+                try:
+                    from . import ocr_worker
+                    nf = self._get_pool().submit(ocr_worker.read_job, name, bundles.read_piece(self.state, doc))
+                    nf._cd_pool = self._pool
+                    inflight.pop(fut)
+                    inflight[nf] = (ck, name, time.time())
+                except Exception:
+                    log.exception("relecture après arrêt d'un processus")
             for fut in done:
+                if fut not in inflight:
+                    continue
                 ck, name, t0 = inflight.pop(fut)
                 try:
                     pages = fut.result()
                     cache_put(self.state, ck, pages)
                     self.done_times = (self.done_times + [time.time()])[-40:]
+                    _clear_read_error(db, ck)
                 except cf.CancelledError:
                     pages = {"erreur": "lecture annulée"}
                 except Exception as e:
                     log.warning("lecture impossible : %s (%s)", name, type(e).__name__)
-                    pages = {"erreur": f"fichier illisible ({type(e).__name__})"}
+                    why = ("le processus de lecture s'est arrêté sur ce fichier (deux essais)" if isinstance(e, BrokenProcessPool)
+                           else f"fichier illisible ({type(e).__name__}{': ' + str(e)[:120] if str(e) else ''})")
+                    pages = {"erreur": why}
+                    _set_read_error(db, ck, why)
+                    if isinstance(e, BrokenProcessPool) and getattr(fut, "_cd_pool", None) is self._pool:
+                        self._reset_pool()
                 for task_id, doc_id in waiting.pop(ck, []):
                     if task_id in open_tasks:
                         open_tasks[task_id]["pages"][doc_id] = pages
@@ -368,6 +422,7 @@ class OcrRunner:
             waiting[ck] = [(task_id, d["id"])]
             from . import ocr_worker
             fut = self._get_pool().submit(ocr_worker.read_job, d["rel_path"], data)
+            fut._cd_pool = self._pool
             inflight[fut] = (ck, d["rel_path"], time.time())
 
     def _finish_ready(self, jid, open_tasks):

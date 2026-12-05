@@ -203,3 +203,44 @@ def test_rattachement_automatique_douteux_signale_puis_tranche(client, tmp_path)
     client.post(f"/api/operations/{op['id']}/undo", json={"ids": p["ids"]}, headers=hd)
     AN.compute(db)
     assert len(client.get(f"/api/teachers/{a}/fiche").json()["doubtful"]) == 1
+
+
+def test_suppression_piece_et_profil_annulables(client, tmp_path):
+    """3.5.3 : supprimer une pièce ou un profil ; réversible depuis le journal des opérations."""
+    hd = login_client(client)
+    from server.services import bundles
+    from server.state import get_state
+    st = get_state()
+    db = st.db
+    _si(client, hd, tmp_path, [si_row("FICTIF", "Sup", "ZZ700060")])
+    tid = _tid(db, "FICTIF")
+    d1 = _piece(st, tid, "a.pdf", b"%PDF a")
+    d2 = _piece(st, tid, "b.pdf", b"%PDF b")
+    # pièce supprimée : absente de la fiche et des non attribués ; annulation → revient
+    assert client.post(f"/api/documents/{d1}/delete", headers=hd).status_code == 200
+    assert [d["id"] for d in client.get(f"/api/teachers/{tid}/fiche").json()["documents"]] == [d2]
+    assert d1 not in {d["id"] for d in client.get("/api/documents/unassigned").json()}
+    op = client.get("/api/operations").json()["rows"][0]
+    assert op["kind"] == "suppression" and "a.pdf" in op["label"]
+    p = client.get(f"/api/operations/{op['id']}/plan").json()
+    client.post(f"/api/operations/{op['id']}/undo", json={"ids": p["ids"]}, headers=hd)
+    assert sorted(d["id"] for d in client.get(f"/api/teachers/{tid}/fiche").json()["documents"]) == sorted([d1, d2])
+    # profil (présent dans le SI) supprimé, pièces remises dans les non attribués ; écarté du SI suivant
+    r = client.post(f"/api/teachers/{tid}/delete", json={"pieces": "detacher", "motif": "doublon (fictif)"}, headers=hd)
+    assert r.status_code == 200, r.text
+    assert tid not in {t["id"] for t in client.get("/api/teachers?status=tous").json()}
+    assert {d1, d2} <= {d["id"] for d in client.get("/api/documents/unassigned").json()}
+    _si(client, hd, tmp_path, [si_row("FICTIF", "Sup", "ZZ700060")], "si2.xlsx")
+    assert db.val("SELECT count(*) FROM teacher WHERE cin_si='ZZ700060' AND status='actif'") == 0
+    # profil ajouté à la main supprimé avec ses pièces
+    m = client.post("/api/teachers", json={"nom": "MANUEL", "prenom": "Sup", "cin": "ZZ700061"}, headers=hd).json()["id"]
+    d3 = _piece(st, m, "c.pdf", b"%PDF c")
+    client.post(f"/api/teachers/{m}/delete", json={"pieces": "supprimer"}, headers=hd)
+    assert db.val("SELECT status FROM teacher WHERE id=?", (m,)) == "supprimé"
+    assert db.val("SELECT replaced_by FROM document WHERE id=?", (d3,)) == 0
+    assert d3 not in {d["id"] for d in client.get("/api/documents/unassigned").json()}
+    op = client.get("/api/operations").json()["rows"][0]
+    p = client.get(f"/api/operations/{op['id']}/plan").json()
+    client.post(f"/api/operations/{op['id']}/undo", json={"ids": p["ids"]}, headers=hd)
+    assert db.val("SELECT status FROM teacher WHERE id=?", (m,)) == "actif"
+    assert d3 in {d["id"] for d in bundles.teacher_documents(db, m)}
