@@ -169,7 +169,13 @@ def test_dictionnaires_tesseract_chemin_sans_accent(tmp_path, monkeypatch):
     importlib.reload(paths)
     td = paths.tessdata_dir()
     td.encode("ascii")                                                   # chemin sans accent
-    assert td == str(data / "tessdata")
-    assert (data / "tessdata" / "fra.traineddata").read_bytes() == b"dictionnaire fictif fra.traineddata"
-    assert paths.tessdata_dir() == td                                    # copie faite une seule fois
+    import os
+    with open(os.path.join(td, "fra.traineddata"), "rb") as fh:          # dictionnaires accessibles
+        assert fh.read() == b"dictionnaire fictif fra.traineddata"
+    if paths._short_path(str(src)) is None:                              # pas de nom court (Linux) : copie locale
+        assert td == str(data / "tessdata")
+    assert paths.tessdata_dir() == td                                    # décidé une seule fois
+    paths._short_path = lambda p: None                                   # Windows sans nom court : copie locale
+    paths._TESS.clear()
+    assert paths.tessdata_dir() == str(data / "tessdata")
     importlib.reload(paths)
