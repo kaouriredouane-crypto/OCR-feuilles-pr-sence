@@ -751,3 +751,14 @@ qu'après validation de l'utilisateur.
 - Photo « feuilles de papier » en clair, « lignes et cadre » en sombre, voilées (62 % / 52 %) pour garder les
   contrastes ; cartes opaques (données et pièces lisibles comme avant) ; menu et filtres en verre dépoli. Choix
   « Image » / « Uni » dans Paramètres › Apparence. Images copiées dans l'application (aucun appel réseau).
+
+## Version 3.5.4 — lecture impossible quand l'application est dans un dossier au nom accentué (05/12/2026)
+
+### D-107 — Chemin des dictionnaires Tesseract sans accent
+- Message reçu : « RuntimeError: Failed to init API, possibly an invalid tessdata path » ; le dossier de l'application est
+  dans un OneDrive dont le nom contient des accents. Sous Windows, Tesseract n'accepte pas ce chemin : toutes les
+  lectures échouaient (Wine n'a pas cette limite, d'où un défaut invisible en test).
+- Correction : si le chemin contient des accents, nom court Windows du dossier, sinon copie des dictionnaires (≈ 50 Mo,
+  une fois) dans le dossier des données locales (%LOCALAPPDATA%\ControleDossiers\tessdata), sinon dossier public.
+  Le dossier de l'application n'est toujours pas modifié. Au démarrage, les fichiers marqués illisibles pour cette
+  raison sont remis en lecture.

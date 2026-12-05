@@ -1,5 +1,9 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.5.4 — lecture OCR dans un dossier au nom accentué
+- Correction : l'application placée dans un dossier dont le nom contient des accents (ex. OneDrive « Université
+  Privé… ») ne pouvait plus lire les pièces (« Failed to init API… tessdata »). Les fichiers concernés sont relus.
+
 ## 3.5.3 — lecture des pièces fiabilisée, suppression, fonds d'écran
 - « Lire maintenant » : si la lecture d'un fichier fait tomber un processus, l'application le relance et relit le
   fichier ; un fichier vraiment illisible est signalé avec la raison sur la fiche.

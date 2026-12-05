@@ -3,7 +3,7 @@ import os
 import sys
 
 APP_NAME = "ControleDossiers"
-VERSION = "3.5.3"
+VERSION = "3.5.4"
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # .../app
 ROOT_DIR = os.path.dirname(APP_DIR)                                        # dossier portable (ou dépôt)
@@ -22,11 +22,72 @@ def engine_dir():
     return _first_existing(APP_DIR, os.path.join(ROOT_DIR, "moteur"), marker="ocr_dossiers") or APP_DIR
 
 
+def _ascii(p):
+    try:
+        p.encode("ascii")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+_TESS = {}
+
+
 def tessdata_dir():
+    """Dictionnaires de Tesseract. Sous Windows, Tesseract refuse un chemin contenant des accents (ex. dossier OneDrive
+    « Université Privé… ») : « Failed to init API, possibly an invalid tessdata path » (signalé le 05/12/2026). On utilise
+    alors le nom court Windows du dossier, sinon une copie des dictionnaires dans un dossier au chemin sans accent
+    (données locales de l'application), faite une seule fois (3.5.4, D-107)."""
     env = os.environ.get("CD_TESSDATA")
-    return _first_existing(*(c for c in (env, os.path.join(ROOT_DIR, "tessdata"),
-                                         os.path.join(ROOT_DIR, "moteur", "tessdata")) if c),
-                           marker="fra.traineddata")
+    src = _first_existing(*(c for c in (env, os.path.join(ROOT_DIR, "tessdata"),
+                                        os.path.join(ROOT_DIR, "moteur", "tessdata")) if c),
+                          marker="fra.traineddata")
+    if src is None or _ascii(src):
+        return src
+    if src in _TESS:
+        return _TESS[src]
+    out = _short_path(src) or _ascii_copy(src) or src
+    _TESS[src] = out
+    return out
+
+
+def _short_path(p):
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(1024)
+        n = ctypes.windll.kernel32.GetShortPathNameW(p, buf, 1024)
+        if n and _ascii(buf.value) and os.path.isfile(os.path.join(buf.value, "fra.traineddata")):
+            return buf.value
+    except Exception:
+        pass
+    return None
+
+
+def _ascii_copy(src):
+    import shutil
+    bases = [os.path.join(data_dir(), "tessdata")]
+    if sys.platform == "win32":
+        bases.append(os.path.join(os.environ.get("PUBLIC") or r"C:\Users\Public", "ControleDossiers", "tessdata"))
+        bases.append(os.path.join((os.environ.get("SystemDrive") or "C:") + "\\", "ProgramData", "ControleDossiers", "tessdata"))
+    for dst in bases:
+        if not _ascii(dst):
+            continue
+        try:
+            os.makedirs(dst, exist_ok=True)
+            for name in os.listdir(src):
+                a, b = os.path.join(src, name), os.path.join(dst, name)
+                if not os.path.isfile(a) or (os.path.exists(b) and os.path.getsize(b) == os.path.getsize(a)):
+                    continue
+                with open(a, "rb") as fa, open(b + ".tmp", "wb") as fb:      # copyfileobj (CopyFile2 absent sous Wine)
+                    shutil.copyfileobj(fa, fb, 1 << 20)
+                os.replace(b + ".tmp", b)
+            if os.path.isfile(os.path.join(dst, "fra.traineddata")):
+                return dst
+        except OSError:
+            continue
+    return None
 
 
 def referentiels_dir():

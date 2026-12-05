@@ -163,6 +163,8 @@ class OcrRunner:
         db = self.state.db
         with db.tx() as c:                 # reprise après coupure : rien n'est perdu
             c.execute("UPDATE ocr_task SET state='en attente' WHERE state IN ('lecture','analyse')")
+            # 3.5.4 : échecs dus au chemin des dictionnaires (accents) → ces fichiers seront relus
+            c.execute("DELETE FROM reserve_read_error WHERE error LIKE '%tessdata%' OR error LIKE '%Failed to init API%'")
         try:                               # fichiers restant à lire, à jour (ex. lectures v1.8 reprises entre-temps)
             recount(self.state)
         except Exception:

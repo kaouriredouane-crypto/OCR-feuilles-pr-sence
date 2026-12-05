@@ -151,3 +151,25 @@ def test_journaux_sans_cin_ni_rib(client, tmp_path):
     for secret in ("ZZ712345", "007450000012345678901234"):
         assert secret not in audit
         assert secret not in txt
+
+
+def test_dictionnaires_tesseract_chemin_sans_accent(tmp_path, monkeypatch):
+    """3.5.4 : application placée dans un dossier dont le chemin a des accents (OneDrive « Université Privé… ») :
+    Tesseract (Windows) refuse ce chemin ; les dictionnaires sont utilisés depuis un dossier au chemin sans accent."""
+    import importlib
+
+    src = tmp_path / "OneDrive - Université Privé (essai)" / "tessdata"
+    src.mkdir(parents=True)
+    for n in ("fra.traineddata", "ara.traineddata", "osd.traineddata"):
+        (src / n).write_bytes(b"dictionnaire fictif " + n.encode())
+    data = tmp_path / "donnees"
+    monkeypatch.setenv("CD_TESSDATA", str(src))
+    monkeypatch.setenv("CD_DATA_DIR", str(data))
+    from server import paths
+    importlib.reload(paths)
+    td = paths.tessdata_dir()
+    td.encode("ascii")                                                   # chemin sans accent
+    assert td == str(data / "tessdata")
+    assert (data / "tessdata" / "fra.traineddata").read_bytes() == b"dictionnaire fictif fra.traineddata"
+    assert paths.tessdata_dir() == td                                    # copie faite une seule fois
+    importlib.reload(paths)
