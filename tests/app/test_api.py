@@ -206,3 +206,17 @@ def test_ecrans_servis_sous_la_version(client):
     pre = f"/v/{paths.VERSION}/"
     assert f'src="{pre}js/app.js"' in html and f'href="{pre}css/app.css"' in html
     assert client.get(pre + "js/views/imports.js").status_code == 200
+
+
+def test_recherche_rapide_par_nom_cin_ou_matricule(client, tmp_path):
+    """Recherche rapide Ctrl K (3.7) : nom, ou CIN à partir de 4 caractères ; seuls les 4 derniers du CIN sont renvoyés."""
+    h = login_client(client)
+    with open(make_si_xlsx(tmp_path / "si.xlsx", [si_row("RAPIDE", "Fictive", "ZZ914273"), si_row("AUTRE", "Fictif", "ZZ100001")]), "rb") as fh:
+        iid = client.post("/api/si-imports", files={"file": ("si.xlsx", fh.read())}, headers=h).json()["id"]
+    assert client.post(f"/api/si-imports/{iid}/commit", headers=h).status_code == 200
+    r = client.get("/api/teachers/lookup?q=rapide").json()
+    assert [x["nom"] for x in r] == ["RAPIDE"] and r[0]["cin_tail"] == "4273"
+    assert all("cin_si" not in x for x in r)
+    r = client.get("/api/teachers/lookup?q=914273").json()
+    assert [x["nom"] for x in r] == ["RAPIDE"]
+    assert client.get("/api/teachers/lookup?q=ZZ9").json() == []          # moins de 4 caractères : pas de recherche par CIN

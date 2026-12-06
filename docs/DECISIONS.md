@@ -798,3 +798,35 @@ qu'après validation de l'utilisateur.
 - Parcours de bout en bout : un clic au centre d'une ligne de la grille pouvait tomber sur la poignée de
   redimensionnement d'une colonne (géométrie modifiée par le rail) ; le parcours clique désormais sur la cellule du nom.
   Ajouts : choix de Merzouga puis Tadelakt dans le parcours, deux tests de l'API (`test_themes_*`).
+
+## Version 3.7.0 — animations et touches signature (demande du 06/12/2026)
+
+### D-110 — Trois animations et six touches signature (validées par l'utilisateur sur démonstration)
+- **Aucune bibliothèque ajoutée** : la maquette utilisait Motion ; l'application utilise directement les API du
+  navigateur (Web Animations, View Transitions de Edge/Chrome), suffisantes ici. Rien à copier dans `web/vendor/`, aucun
+  appel réseau. Code dans `js/motion.js` et `css/motion.css`. Tout est coupé quand Windows demande de réduire les
+  animations : l'état final s'affiche directement. Aucune règle métier touchée ; palette des statuts Excel inchangée.
+- **A1 · Liste → fiche** : le nom cliqué (Enseignants, À traiter, priorités du tableau de bord) glisse jusqu'au titre de
+  la fiche ; J / K et « dossier suivant » font glisser la fiche latéralement. Navigateur sans View Transitions : affichage
+  direct, comme avant.
+- **A2 · Lecture en direct** (Traitement OCR et « Lire maintenant » de la fiche) : page balayée et fil des événements
+  réellement envoyés par la file (dossier en cours, fichier lu, dossier analysé, pause). Le moteur ne publie pas la
+  position des zones page par page : les cadres qui s'allument marquent un fichier lu, sans prétendre montrer sa position
+  (le publier demanderait de modifier le moteur, hors de cette demande).
+- **A3 · Valider** : un tampon « Validé » se pose sur la fiche, puis **le dossier suivant de la liste s'ouvre** (première
+  validation seulement, s'il existe un suivant ; la fenêtre de validation l'annonce). La validation elle-même ne change pas.
+- **S1 · Compteurs à ressort** (Accueil, Tableau de bord) : le chiffre monte avec un léger dépassement, puis l'écart avec
+  le calcul précédent apparaît (donnée déjà calculée par le serveur, avec sa date en infobulle).
+- **S2 · Zone source** : au clic sur 🔍, le cadre de la zone se trace puis son étiquette apparaît (au premier affichage
+  seulement, pas à chaque zoom).
+- **S3 · États vides illustrés** : À traiter, Fichiers non attribués, Partages, File d'attente OCR et Accueil « Tout est
+  à jour » (dessins SVG au trait aux couleurs du thème, phrase qui dit quoi faire ensuite).
+- **S4 · Liseré actif** : un trait lumineux fait le tour de la carte du traitement (Accueil, Traitement OCR) tant que
+  l'OCR travaille ; il s'arrête en pause et à la fin.
+- **S5 · Recherche rapide Ctrl K** (et bouton « Rechercher » en haut) : fiches par nom, prénom, CIN ou matricule (CIN et
+  matricule à partir de 4 caractères) et écrans. `/api/teachers/lookup` cherche aussi dans le CIN et le matricule et
+  renvoie seulement les 4 derniers caractères du CIN (`cin_tail`), jamais le CIN complet. Test : `test_recherche_rapide_*`.
+- **S6 · RIB vérifié en tapant** (correction manuelle du RIB) : chiffres rangés par blocs banque / ville / compte / clé,
+  clé modulo 97 confirmée d'une coche dès le 24ᵉ chiffre. Affichage seulement : le serveur refait le même contrôle à
+  l'enregistrement, comme avant.
+- Parcours de bout en bout adapté à A3 (tampon, ouverture du dossier suivant, retour avec K, validation vérifiée).

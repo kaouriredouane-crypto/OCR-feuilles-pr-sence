@@ -1,5 +1,6 @@
 // Onglet Partages : lien réseau local en lecture seule (révocable) et instantané protégé par mot de passe.
 import { api, h, put, fill, toast, showError, modal, confirmBox, getFilters, dateFR, dateTimeFR } from "../core.js";
+import { emptyState } from "../motion.js";
 import { filterLabel } from "./dashboard.js";
 
 const STATUS_CLASS = { actif: "valide", "expiré": "sorti", "révoqué": "sorti" };
@@ -91,7 +92,7 @@ function drawList(box, d, main) {
       } }, "Révoquer") : null)));
   fill(box, h("div.card", h("h2", `Liens créés (${d.shares.length})`),
     d.shares.length ? h("div.scroll", h("table.simple", h("thead", h("tr", ["Destinataire", "Rubriques", "Périmètre", "Créé le", "Expire le", "Dernier accès", "Statut", ""].map((t) => h("th", t)))), h("tbody", rows)))
-      : h("p.muted", "Aucun lien pour l'instant.")));
+      : emptyState("link", "Aucun lien pour l'instant.", "Créez un lien ci-dessus : vos collègues consultent en lecture seule, CIN et RIB masqués, tant que le partage est actif.")));
 }
 
 function filtersText(f) {

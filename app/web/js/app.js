@@ -13,6 +13,7 @@ import * as dashboard from "./views/dashboard.js";
 import * as partages from "./views/partages.js";
 import * as operations from "./views/operations.js";
 import * as accueil from "./views/accueil.js";
+import { viewTransition, commandPalette } from "./motion.js";
 
 // onglets regroupés par étape du travail (lecture plus rapide de la navigation)
 const TABS = [
@@ -33,6 +34,7 @@ const TABS = [
 const BRAND = "Contrôle des dossiers vacataires";
 
 restoreLook();
+const palette = commandPalette(TABS);
 const app = document.getElementById("app");
 S.onAuthLost = () => { if (S.csrf) { S.csrf = null; toast("Session expirée : reconnectez-vous.", "error"); boot(); } };
 
@@ -178,6 +180,8 @@ function renderShell() {
     h("header.topbar", menuBtn,
       h("span.brand-mark", { "aria-hidden": "true" }, icon("check")), h("img.logo.hidden#brand-logo", { alt: "Logo" }),
       h("span.brand", h("span.brand-name", BRAND), h("span#brand-title")), h("span.spacer"),
+      h("button.top-action.top-search", { onclick: () => palette.open(), title: "Recherche rapide : fiche ou écran (Ctrl K)", "aria-keyshortcuts": "Control+K" },
+        icon("search"), h("span", "Rechercher"), h("kbd", "Ctrl K")),
       h("button.top-action", { onclick: logout, title: "Fermer la session" }, icon("logout"), h("span", "Se déconnecter")),
       h("button.top-action", { onclick: quitApp, title: "Arrêter l'application (les traitements en cours reprendront au prochain lancement)" },
         icon("power"), h("span", "Quitter l'application"))),
@@ -239,10 +243,15 @@ async function route() {
   document.title = `${tab.label} – Contrôle des dossiers vacataires`;
   closeNav();
   if (filtersBar) filtersBar.classList.toggle("hidden", tab.id === "accueil");   // l'accueil n'est pas filtré
-  document.body.dataset.view = tab.id;
-  clear(main);
-  window.scrollTo(0, 0);
-  try { await tab.view.render(main, { refreshFilters }); } catch (e) { showError(e); }
+  const from = document.body.dataset.view;
+  // A1 (3.7) : liste → fiche et dossier suivant / précédent animés par les View Transitions du navigateur
+  const kind = tab.id === "fiche" && ["enseignants", "a-traiter", "tableau-de-bord", "fiche"].includes(from) ? (from === "fiche" ? null : "open") : null;
+  await viewTransition(async () => {
+    document.body.dataset.view = tab.id;
+    clear(main);
+    window.scrollTo(0, 0);
+    try { await tab.view.render(main, { refreshFilters }); } catch (e) { showError(e); }
+  }, kind);
 }
 
 async function logout() {

@@ -2,6 +2,7 @@
 // message en tête (« Messages clés »), indicateurs phares avec écart et tendance, graphiques étiquetés sans axes inutiles,
 // une couleur d'accent, la couleur réservée au sens (bon / à surveiller / problème), matrice des départements.
 import { api, h, put, toast, showError, getFilters, setFilters, filterQuery, modal } from "../core.js";
+import { markShared, springCount, showDelta } from "../motion.js";
 
 let charts = [];
 export function leave() { charts.forEach((c) => c.destroy()); charts = []; }
@@ -88,10 +89,13 @@ function heroCard(x) {
   const delta = x.delta === null ? h("span.delta.none", "première mesure") : x.delta === 0 ? h("span.delta.flat", "= stable")
     : h("span.delta." + (better ? "good" : "bad"), `${x.delta > 0 ? "▲" : "▼"} ${x.delta > 0 ? "+" : "−"}${Math.abs(x.delta)}${x.unit ? " pts" : ""}`);
   const pct = x.unit ? Math.max(0, Math.min(100, x.value)) : null;
+  // S1 (3.7) : le chiffre monte avec un léger ressort, puis l'écart avec le calcul précédent apparaît
+  const num = h("span.hk-num", "0");
+  requestAnimationFrame(() => requestAnimationFrame(() => showDelta(delta, springCount(num, x.value))));
   return h("button.hero-kpi", { type: "button", "data-hero": x.kpi, title: "Voir la liste de ces enseignants",
     onclick: () => { location.hash = `#/enseignants?kpi=${x.kpi === "non_traites" ? "non_traites" : x.kpi}`; } },
   h("span.hk-label", x.label),
-  h("span.hk-row", h("span.hk-value", String(x.value), x.unit ? h("span.hk-unit", " %") : null), sparkline(x.trend, css("--primary", "#1f4e79"))),
+  h("span.hk-row", h("span.hk-value", num, x.unit ? h("span.hk-unit", " %") : null), sparkline(x.trend, css("--primary", "#1f4e79"))),
   h("span.hk-sub", x.den !== null ? `${x.num} sur ${x.den}` : x.hint),
   pct !== null ? h("span.hk-bar", h("i", { style: `width:${pct}%` })) : null,
   h("span.hk-foot", delta, x.delta_ref && x.delta !== null ? h("span.muted", { title: `par rapport au calcul du ${x.delta_ref}` }, `vs ${String(x.delta_ref).slice(0, 5)}`) : null));
@@ -194,7 +198,7 @@ export async function render(main, ctx = {}) {
   for (const [key, k] of Object.entries(d.kpis)) (groups[k.group] ||= []).push(kpiCard(key, k));
   const prioBody = d.priorites.length ? h("table.simple",
     h("thead", h("tr", h("th", "Enseignant"), h("th", "Département"), h("th", "Raisons"))),
-    h("tbody", d.priorites.map((p) => h("tr.clic", { tabindex: "0", onclick: () => { location.hash = `#/fiche?id=${p.id}`; },
+    h("tbody", d.priorites.map((p) => h("tr.clic", { tabindex: "0", onclick: (e) => { markShared(e.currentTarget.querySelector("td")); location.hash = `#/fiche?id=${p.id}`; },
       onkeydown: (e) => { if (e.key === "Enter") location.hash = `#/fiche?id=${p.id}`; } },
     h("td", `${p.nom || ""} ${p.prenom || ""}`), h("td", p.departement || ""), h("td", p.raisons.join(" · "))))))
     : h("p.muted", "Aucun dossier ne correspond aux critères de priorité.");

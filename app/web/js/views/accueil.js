@@ -1,6 +1,7 @@
 // Rubrique Accueil (3.5, D-098) : la situation en un coup d'œil, façon page produit — message principal, anneaux de
 // progression animés, « À faire maintenant » (liens directs), traitement en cours, raccourcis, activité récente.
-import { api, h, put, dateFR, dateTimeFR, duration, countUp, icon } from "../core.js";
+import { api, h, put, dateFR, dateTimeFR, duration, icon } from "../core.js";
+import { springCount, deltaChip, showDelta, emptyState } from "../motion.js";
 
 let timer;
 export function leave() { clearTimeout(timer); }
@@ -32,11 +33,12 @@ function ring(x, i) {
   const full = x.den && x.den <= 12 ? x.num : Math.round((v / 100) * n);
   const segs = Array.from({ length: n }, (_, k) => h("i" + (k < full ? ".f" : ""), { style: `--k:${k}` }));
   const num = h("b.ring-num", "0");
+  const chip = deltaChip(x);                                     // S1 (3.7) : écart avec le calcul précédent
   const el = h("a.home-ring", { href: `#/enseignants?kpi=${x.kpi}`, style: `--i:${i}`, title: "Voir la liste exacte des enseignants" },
     h("div.ring-label", x.label), h("div.ring-wrap", num, h("span", "%")),
     h("div.ring-segs", { "aria-hidden": "true" }, segs),
-    h("div.ring-sub", x.den !== null ? `${x.num} sur ${x.den}` : ""));
-  requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("on"); countUp(num, v); }));
+    h("div.ring-sub", x.den !== null ? `${x.num} sur ${x.den}` : "", chip));
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("on"); showDelta(chip, springCount(num, v)); }));
   return el;
 }
 
@@ -79,7 +81,7 @@ export async function render(main) {
   const drawJob = (j) => {
     if (!j) { live.replaceChildren(); return; }
     const pc = j.files_total ? Math.round((100 * (j.files_done || 0)) / j.files_total) : (j.total ? Math.round((100 * (j.done || 0)) / j.total) : 0);
-    live.replaceChildren(h("a.home-live", { href: "#/traitement" },
+    live.replaceChildren(h("a.home-live" + (j.state === "en cours" ? ".beam" : ""), { href: "#/traitement" },
       h("span.live-dot"), h("b", j.state === "en pause" ? "Lecture OCR en pause" : "Lecture OCR en cours"),
       h("span.muted", ` · ${j.done || 0} / ${j.total || 0} dossier(s)${j.eta_seconds ? " · reste " + duration(j.eta_seconds) : ""}`),
       h("div.live-bar", h("i", { style: `width:${pc}%` }))));
@@ -93,7 +95,8 @@ export async function render(main) {
     h("h2.home-h2", "À faire maintenant"),
     todo.length ? h("div.home-todo", todo.map((t, i) => h("a.todo-card." + t.key, { href: t.href, style: `--i:${i}` },
       h("b.todo-n", String(t.n)), h("span.todo-label", t.label), h("span.todo-action", t.action, icon("arrow")))))
-      : h("div.home-done", h("span.done-check", icon("check")), h("div", h("b", "Tout est à jour."), h("p.muted", d.total ? "Aucune action en attente." : "Importez l'extrait SI pour commencer."))));
+      : d.total ? emptyState("done", "Tout est à jour.", "Aucune action en attente. Le prochain import d'extrait SI ou de pièces fera apparaître ici ce qu'il reste à faire.")
+        : emptyState("inbox", "Rien à traiter pour l'instant.", "Importez l'extrait SI pour commencer.", h("a.btn.primary", { href: "#/imports" }, "Importer l'extrait SI →")));
 
   const insightsEl = d.insights.length ? h("section.home-section",
     h("h2.home-h2", "Messages clés"),
