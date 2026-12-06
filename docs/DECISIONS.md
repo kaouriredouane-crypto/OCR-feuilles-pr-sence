@@ -772,3 +772,29 @@ qu'après validation de l'utilisateur.
   focus bleu clair ; chiffre clé de l'Accueil sans l'ombre qui délavait le dégradé ; piste des anneaux visible à 0 % ;
   tuiles « Aller à » alignées en haut. Palette des statuts Excel, comportement et logique inchangés.
 - Captures avant/après : `docs/captures/audit_d108/`.
+
+## Version 3.6.0 — trois thèmes au choix (demande du 06/12/2026)
+
+### D-109 — Thèmes Majorelle, Merzouga et Tadelakt (choix de l'utilisateur sur maquettes)
+- Choix validé par l'utilisateur sur la page de comparaison des directions visuelles : Majorelle (direction C), puis
+  Merzouga et Tadelakt parmi quatre candidats. Chaque thème existe en clair et en sombre (Paramètres › Apparence).
+- **Une structure commune** pour que changer de thème ne demande rien de réapprendre : rail d'icônes à gauche (libellés
+  courts sous l'icône, libellé complet au survol ; menu escamotable à libellés complets sous 900 px), panneaux arrondis
+  sans contour, boutons en pastille, bandeau de l'Accueil en aplat avec le motif du thème en filigrane (fichiers SVG
+  locaux `img/motif-*.svg`), indicateurs de l'Accueil en chiffres et barres segmentées (un segment par dossier jusqu'à
+  12 ; les anneaux vides à 0 % ne disaient rien). Les thèmes ne changent que des jetons (`css/themes.css`).
+- **Icônes** : un jeu SVG unique embarqué dans `index.html` (`icon()` dans `core.js`) remplace les caractères Unicode
+  (⌂ ▦ ⚙ ☰ 🗎 …) dont la taille et la graisse variaient selon la police Windows.
+- **Palette des statuts Excel inchangée** dans les six variantes ; aucun accent ne ressemble à un statut (bleu
+  Majorelle profond, prune, brun espresso). Contrastes AA mesurés pour chaque variante (texte, texte secondaire, liens,
+  texte blanc des boutons et du bandeau, repères graphiques à 3:1).
+- **Couleur principale** (cahier des charges § 11) : par défaut celle du thème ; « Choisir ma propre couleur » la
+  remplace (accent et bandeau). Reprise des réglages existants : l'ancienne couleur d'origine `#1f4e79` est traitée comme
+  « couleur du thème », toute autre couleur enregistrée reste un choix de l'utilisateur. Réglage `appearance` : ajout
+  des clés `skin` et `primary_custom` (aucune migration de base).
+- Police système conservée (Segoe UI Variable sous Windows 11, Segoe UI sinon) : aucun fichier ajouté. Le fond
+  photographique (3.5.3) reste proposé, voilé par le fond du thème. Avant connexion, la page d'accueil reprend le dernier
+  thème vu sur ce PC (stockage local du navigateur : nom du thème et mode seulement).
+- Parcours de bout en bout : un clic au centre d'une ligne de la grille pouvait tomber sur la poignée de
+  redimensionnement d'une colonne (géométrie modifiée par le rail) ; le parcours clique désormais sur la cellule du nom.
+  Ajouts : choix de Merzouga puis Tadelakt dans le parcours, deux tests de l'API (`test_themes_*`).
