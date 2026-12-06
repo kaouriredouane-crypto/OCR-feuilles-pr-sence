@@ -139,3 +139,34 @@ def test_apparence_port_et_code_de_secours(client, data_dir):
     from server.state import get_state
     ks = get_state().keystore
     assert ks.unlock_any("admin", code)
+
+
+def test_themes_au_choix(client, data_dir):
+    """Thèmes au choix (D-109) : Majorelle par défaut, Merzouga et Tadelakt, couleur du thème sauf choix explicite."""
+    hd = login_client(client)
+    a = client.get("/api/appearance").json()
+    assert a["skin"] == "majorelle" and a["primary_custom"] is False
+    assert client.put("/api/appearance", json={"skin": "rose"}, headers=hd).status_code == 400
+    for skin in ("merzouga", "tadelakt", "majorelle"):
+        r = client.put("/api/appearance", json={"skin": skin, "theme": "sombre"}, headers=hd)
+        assert r.status_code == 200 and r.json()["skin"] == skin and r.json()["theme"] == "sombre"
+        assert client.get("/api/appearance").json()["skin"] == skin
+    # couleur choisie : gardée et signalée comme personnelle ; décochée : le thème reprend la main, la couleur reste mémorisée
+    r = client.put("/api/appearance", json={"primary": "#2E7D32", "primary_custom": True}, headers=hd).json()
+    assert r["primary"] == "#2e7d32" and r["primary_custom"] is True
+    r = client.put("/api/appearance", json={"primary_custom": False}, headers=hd).json()
+    assert r["primary_custom"] is False and r["primary"] == "#2e7d32"
+
+
+def test_themes_reprise_ancienne_apparence(client, data_dir):
+    """Une apparence enregistrée avant les thèmes : couleur d'origine → couleur du thème ; autre couleur → conservée."""
+    from server.state import get_state
+    hd = login_client(client)
+    db = get_state().db
+    db.set_setting("appearance", {"primary": "#1f4e79", "theme": "clair", "logo": None, "title": "", "background": "image"})
+    a = client.get("/api/appearance").json()
+    assert a["skin"] == "majorelle" and a["primary_custom"] is False
+    db.set_setting("appearance", {"primary": "#6a1b9a", "theme": "sombre", "logo": None, "title": "", "background": "uni"})
+    a = client.get("/api/appearance").json()
+    assert a["primary_custom"] is True and a["primary"] == "#6a1b9a" and a["theme"] == "sombre"
+    assert client.put("/api/appearance", json={"skin": "tadelakt"}, headers=hd).json()["primary_custom"] is True

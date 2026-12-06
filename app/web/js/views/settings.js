@@ -1,5 +1,5 @@
 // Paramètres (phase 4) : général (compte, OCR, port, priorités), référentiels historisés, apparence, sauvegardes.
-import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, modal, S as SESSION } from "../core.js";
+import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, SKINS, modal, S as SESSION } from "../core.js";
 
 const TABS = [["general", "Général"], ["referentiels", "Référentiels"], ["apparence", "Apparence"], ["sauvegardes", "Sauvegardes"]];
 const TKEY = "cd-parametres-onglet";
@@ -238,14 +238,25 @@ const EDITORS = {
 async function renderAppearance(body) {
   const a = await api("/appearance");
   let logo = a.logo;
-  const color = h("input", { type: "color", id: "ap-color", value: a.primary });
+  const root = document.documentElement;
+  const state = { skin: a.skin || "majorelle", theme: a.theme === "sombre" ? "sombre" : "clair", custom: !!a.primary_custom };
+  // aperçu immédiat : le thème s'applique dès le clic, « Enregistrer » le garde (sinon il revient au prochain affichage)
+  const preview = () => applyAppearance({ ...a, skin: state.skin, theme: state.theme, primary_custom: state.custom, primary: color.value,
+    logo, title: title.value, background: bgs.map((l) => l.querySelector("input")).find((x) => x.checked).value });
+  const color = h("input", { type: "color", id: "ap-color", value: a.primary, disabled: !state.custom, oninput: () => state.custom && preview() });
+  const custom = h("input", { type: "checkbox", id: "ap-custom", checked: state.custom, onchange: () => {
+    state.custom = custom.checked; color.disabled = !state.custom; preview(); } });
   const title = h("input", { id: "ap-title", value: a.title || "", maxlength: 80, placeholder: "ex. Faculté de médecine (affiché en haut de l'écran)", style: "width:100%" });
-  const themes = ["clair", "sombre"].map((t) => h("label", { style: "margin-right:1rem" }, h("input", { type: "radio", name: "ap-theme", value: t, checked: a.theme === t }), " ",
-    t === "clair" ? "Clair (conseillé)" : "Sombre"));
+  const skins = h("div.skin-pick", { role: "radiogroup", "aria-label": "Thème" }, SKINS.map((k) => h("label.skin-card", { "data-skin-card": k.id },
+    h("input", { type: "radio", name: "ap-skin", value: k.id, checked: state.skin === k.id, onchange: () => { state.skin = k.id; preview(); } }),
+    h("span.skin-sw", { "aria-hidden": "true" }, k.sw.map((c) => h("i", { style: `background:${c}` }))),
+    h("b", k.label), h("small", k.desc))));
+  const themes = ["clair", "sombre"].map((t) => h("label", { style: "margin-right:1rem" }, h("input", { type: "radio", name: "ap-theme", value: t,
+    checked: state.theme === t, onchange: () => { state.theme = t; preview(); } }), " ", t === "clair" ? "Clair (conseillé)" : "Sombre"));
   const bgs = [["image", "Image (papier en clair, lignes en sombre)"], ["uni", "Uni"]].map(([v, l]) => h("label", { style: "margin-right:1rem" },
-    h("input", { type: "radio", name: "ap-bg", value: v, checked: (a.background || "image") === v, onchange: () => { document.documentElement.dataset.bg = v; } }), " ", l));
-  const preview = h("div.row");
-  const drawLogo = () => fill(preview, logo ? h("img", { src: logo, alt: "Logo", style: "height:48px;background:#fff;border:1px solid var(--border);border-radius:4px;padding:2px" }) : h("span.muted", "Aucun logo."),
+    h("input", { type: "radio", name: "ap-bg", value: v, checked: (a.background || "image") === v, onchange: () => { root.dataset.bg = v; } }), " ", l));
+  const logoBox = h("div.row");
+  const drawLogo = () => fill(logoBox, logo ? h("img", { src: logo, alt: "Logo", style: "height:48px;background:#fff;border:1px solid var(--border);border-radius:4px;padding:2px" }) : h("span.muted", "Aucun logo."),
     logo ? h("button", { onclick: () => { logo = ""; drawLogo(); } }, "Retirer le logo") : null);
   drawLogo();
   const file = h("input", { type: "file", id: "ap-logo", accept: "image/png,image/jpeg", onchange: () => {
@@ -257,19 +268,21 @@ async function renderAppearance(body) {
     rd.readAsDataURL(f);
   } });
   fill(body, h("div.card", h("h2", "Apparence"),
-    h("p", "Thème", h("br"), themes),
-    h("p.small.muted", "Le thème sombre garde les couleurs des statuts de l'Excel ; le thème clair reste conseillé pour un travail prolongé sur les pièces."),
+    h("p", "Thème"), skins,
+    h("p", "Mode", h("br"), themes),
+    h("p.small.muted", "Les trois thèmes gardent les couleurs des statuts de l'Excel, en clair comme en sombre. Le thème s'affiche dès le clic ; « Enregistrer » le garde."),
     h("p", "Fond d'écran", h("br"), bgs),
-    h("label.field", { for: "ap-color" }, "Couleur principale", h("small", "Liseré du bandeau, onglet actif, page d'accueil et boutons principaux. Une couleur trop claire est refusée (texte blanc illisible)."),
-      h("div.row", color, h("button", { type: "button", onclick: () => { color.value = "#1f4e79"; } }, "Couleur d'origine"))),
+    h("label.field", { for: "ap-color" }, "Couleur principale", h("small", "Par défaut, celle du thème. Une couleur choisie remplace l'accent et le bandeau de l'Accueil ; une couleur trop claire est refusée (texte blanc illisible)."),
+      h("label.row", { style: "font-weight:400" }, custom, "Choisir ma propre couleur"), h("div.row", color)),
     h("label.field", { for: "ap-title" }, "Nom affiché (facultatif)", title),
-    h("label.field", { for: "ap-logo" }, "Logo (PNG ou JPEG, 300 Ko au plus ; aucun logo par défaut)", file), preview,
+    h("label.field", { for: "ap-logo" }, "Logo (PNG ou JPEG, 300 Ko au plus ; aucun logo par défaut)", file), logoBox,
     h("div.row", { style: "margin-top:1rem" }, h("button.primary", { id: "ap-save", onclick: async () => {
-      const theme = themes.map((l) => l.querySelector("input")).find((i) => i.checked).value;
       try {
         const background = bgs.map((l) => l.querySelector("input")).find((i) => i.checked).value;
-        const r = await api("/appearance", { method: "PUT", body: { primary: color.value, theme, title: title.value, logo: logo || "", background } });
-        applyAppearance(r); toast("Apparence enregistrée.", "ok");
+        const payload = { skin: state.skin, theme: state.theme, primary_custom: state.custom, title: title.value, logo: logo || "", background };
+        if (state.custom) payload.primary = color.value;
+        const r = await api("/appearance", { method: "PUT", body: payload });
+        Object.assign(a, r); applyAppearance(r); toast("Apparence enregistrée.", "ok");
       } catch (e) { showError(e); }
     } }, "Enregistrer"))));
 }

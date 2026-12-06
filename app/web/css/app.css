@@ -743,3 +743,24 @@ a.todo-card .todo-action, a.home-more { color: var(--primary); }
 [data-theme="sombre"] a.todo-card .todo-action, [data-theme="sombre"] a.home-more, [data-theme="sombre"] .tl-kind { color: #8cc4ff; }
 html[data-bg="image"][data-theme="sombre"] body { background: linear-gradient(rgba(12,13,15,.52), rgba(12,13,15,.52)),
   url("../img/fond-sombre.jpg") center / cover fixed, #111; }
+
+/* ---- audit visuel (D-108) : corrections de lisibilité et d'alignement, sans changement de comportement ni de palette
+   des statuts. Contrastes vérifiés par mesure automatique (AA : 4,5:1 texte, 3:1 éléments graphiques et focus). */
+/* chiffre clé de l'Accueil : l'ombre portée des titres (fond photo) passait devant le dégradé et le délavait */
+.home-title .grad { text-shadow: none; }
+/* anneaux à 0 % : la piste était presque blanche sur blanc (anneau invisible) */
+.ring-track { stroke: color-mix(in srgb, var(--primary) 10%, var(--border)); }
+/* tuiles « Aller à » : contenu aligné en haut (une description d'une ligne décalait le titre vers le bas) */
+.home-tile { align-content: start; }
+/* thème sombre : textes et repères qui gardaient les couleurs foncées du thème clair (1,7 à 2,7:1) */
+[data-theme="sombre"] .sev-ko, [data-theme="sombre"] table.heatmap td.bad { color: #ff9b91; }
+[data-theme="sombre"] .sev-av { color: #f5c26b; }
+[data-theme="sombre"] .zv-tools button.on { color: #cfe3f7; border-color: #6fa8dc; }
+[data-theme="sombre"] .subtabs button.active { color: #9cc7f0; border-bottom-color: #9cc7f0; }
+[data-theme="sombre"] .tile-ico { color: #8cc4ff; background: color-mix(in srgb, #8cc4ff 12%, var(--surface)); }
+[data-theme="sombre"] .page-btn.forced { border-color: #6fa8dc; }
+/* thème sombre : contour de focus clavier visible (le bleu d'accent faisait 2:1 sur le fond presque noir) */
+[data-theme="sombre"] { --ring: 0 0 0 3px rgba(156, 199, 240, .45); }
+[data-theme="sombre"] button:focus-visible, [data-theme="sombre"] a:focus-visible, [data-theme="sombre"] summary:focus-visible,
+[data-theme="sombre"] [tabindex]:focus-visible, [data-theme="sombre"] button.linklike:focus-visible { outline-color: #9cc7f0; }
+[data-theme="sombre"] input:focus, [data-theme="sombre"] select:focus, [data-theme="sombre"] textarea:focus { border-color: #9cc7f0; }
