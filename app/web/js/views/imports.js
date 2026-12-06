@@ -1,5 +1,6 @@
 // Onglet Imports : extrait SI (correspondance → récapitulatif → validation), ZIP de pièces, fichiers non attribués.
 import { api, h, clear, toast, showError, confirmBox, modal, dateTimeFR, sizeFR, fill, put, putFile, teacherPicker } from "../core.js";
+import { emptyState } from "../motion.js";
 import { openPreview, closePreview, previewRefresh } from "../preview.js";
 
 let root, ctx, pollTimer;
@@ -279,7 +280,7 @@ async function renderUnassigned(card) {
   const setTitle = () => { title.textContent = `Fichiers non attribués (${items.length})`; };
   setTitle();
   fill(card, title);
-  if (!items.length) return put(card, h("p.muted", "Tous les fichiers sont rattachés à un enseignant ou mis en réserve."));
+  if (!items.length) return put(card, emptyState("done", "Tous les fichiers sont rattachés.", "Chaque fichier importé est rattaché à un enseignant ou mis en réserve."));
   const selected = () => [...rows.entries()].filter(([, r]) => r.box.checked && !r.tr.classList.contains("hidden")).map(([id]) => id);
   const updSel = () => { const n = selected().length; selInfo.textContent = n ? `${n} fichier(s) coché(s)` : ""; bulk.disabled = !n; };
   function remove(id) {
@@ -288,7 +289,7 @@ async function renderUnassigned(card) {
     const at = items.findIndex((x) => x.id === id);
     if (at >= 0) items.splice(at, 1);
     setTitle(); updSel(); previewRefresh();
-    if (!items.length) { wrap.remove(); toolbar.remove(); put(card, h("p.muted", "Tous les fichiers sont rattachés à un enseignant ou mis en réserve.")); }
+    if (!items.length) { wrap.remove(); toolbar.remove(); put(card, emptyState("done", "Tous les fichiers sont rattachés.", "Chaque fichier importé est rattaché à un enseignant ou mis en réserve.")); }
   }
   async function attach(it, pick, after) {
     const tid = pick.id();

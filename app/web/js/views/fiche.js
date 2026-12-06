@@ -2,6 +2,7 @@
 // et visionneuse des pièces avec zones surlignées. Raccourcis : J / K (suivant / précédent), Ctrl+Entrée (valider).
 import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, STATUS_ICON, badge, teacherPicker } from "../core.js";
 import { zoomView } from "../zoomview.js";
+import { setTransition, stamp, ocrLive, ribAssist } from "../motion.js";
 
 let F, tid, viewer, keyHandler;
 const ORDER_KEY = "cd-ordre-grille";
@@ -12,6 +13,7 @@ function order() { try { return JSON.parse(sessionStorage.getItem(ORDER_KEY) || 
 function go(delta) {
   const o = order(); const i = o.indexOf(tid);
   if (i < 0 || !o[i + delta]) return toast(delta > 0 ? "Dernier dossier de la liste." : "Premier dossier de la liste.");
+  setTransition(delta > 0 ? "next" : "prev");          // A1 (3.7) : la fiche glisse vers le dossier suivant / précédent
   location.hash = `#/fiche?id=${o[i + delta]}`;
 }
 
@@ -124,11 +126,18 @@ function validationBox() {
 
 async function validate() {
   const c = h("textarea", { rows: 3, style: "width:100%", placeholder: "Commentaire (facultatif)" });
-  const ok = await modal("Valider le dossier", h("div", h("p", "La validation fige les valeurs actuelles. Si une valeur change ensuite, le dossier passera « validé puis modifié » (bleu)."), c),
+  const o = order(), i = o.indexOf(tid), hasNext = i >= 0 && i < o.length - 1;
+  const ok = await modal("Valider le dossier", h("div", h("p", "La validation fige les valeurs actuelles. Si une valeur change ensuite, le dossier passera « validé puis modifié » (bleu)."),
+    hasNext && !F.validation ? h("p.small.muted", `Le dossier suivant de la liste s'ouvrira ensuite (${i + 2} / ${o.length}).`) : null, c),
     [{ label: "Annuler", value: false }, { label: "Valider", value: true, primary: true }]);
   if (!ok) return;
-  try { F = await api(`/teachers/${tid}/validation`, { method: "POST", body: { comment: c.value } }); toast("Dossier validé.", "ok"); renderLeft(document.querySelector(".fiche-left")); }
-  catch (e) { showError(e); }
+  const first = !F.validation;
+  try { F = await api(`/teachers/${tid}/validation`, { method: "POST", body: { comment: c.value } }); }
+  catch (e) { return showError(e); }
+  // A3 (3.7) : le tampon se pose, puis le dossier suivant arrive (la validation elle-même ne change pas)
+  await stamp(document.querySelector(".fiche-left .card"));
+  if (first && hasNext) { toast(`Dossier validé. Dossier suivant : ${i + 2} / ${o.length}.`, "ok"); go(1); return; }
+  toast("Dossier validé.", "ok"); renderLeft(document.querySelector(".fiche-left"));
 }
 
 const ORDER = ["grade_check", "contrat", "aut_verdict", "cin", "rib", "rib_score", "banque", "etab", "specialite", "diplomes", "secteur",
@@ -166,10 +175,12 @@ function edit(tr, k, v) {
       toast("Correction enregistrée.", "ok"); renderLeft(document.querySelector(".fiche-left"));
     } catch (e) { showError(e); inp.focus(); }
   };
+  const ribLive = k === "rib" && !choices ? ribAssist(inp) : null;      // S6 (3.7) : blocs et clé vérifiée en tapant
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); if (e.key === "Escape") renderLeft(document.querySelector(".fiche-left")); });
   const help = { rib: "Le RIB est vérifié (clé modulo 97) ; la banque est déduite du code banque.", total_h: "Total = heures/semaine × semaines.",
     grade_check: "Proposition au libellé exact de la table des grades. Le grade du SI n'est jamais modifié." }[k];
-  fill(tr.children[1], inp, com, help ? h("div.small.muted", help) : null,
+  tr.classList.add("editing");
+  fill(tr.children[1], inp, ribLive, com, help ? h("div.small.muted", help) : null,
     h("div.row", { style: "margin-top:.3rem" }, h("button.primary", { onclick: save }, "Enregistrer"), h("button", { onclick: () => renderLeft(document.querySelector(".fiche-left")) }, "Annuler")));
   inp.focus();
 }
@@ -218,7 +229,7 @@ function openFile(rel, page, field, value) {
 
 // ------------------------------------------------------------------ visionneuse
 function makeViewer(box) {
-  let docs = [], labels = {}, cur = null, sources = [], hl = null;
+  let docs = [], labels = {}, cur = null, sources = [], hl = null, freshUntil = 0;   // S2 : cadres tracés juste après l'ouverture de la source, pas à chaque zoom
   const W = 1400;
   const docSel = h("select", { "aria-label": "Pièce" });
   const pagesBar = h("div.pages-bar");
@@ -246,7 +257,7 @@ function makeViewer(box) {
     if (!hl || !hl.width) return;
     const f = zv.img.clientWidth / hl.width;
     for (const b of hl.boxes) {
-      overlay.append(h("div.hl.hl-" + b.kind, { style: `left:${b.x * f}px;top:${b.y * f}px;width:${b.w * f}px;height:${b.h * f}px`, title: b.label },
+      overlay.append(h("div.hl" + (performance.now() < freshUntil ? ".hl-draw" : "") + ".hl-" + b.kind, { style: `left:${b.x * f}px;top:${b.y * f}px;width:${b.w * f}px;height:${b.h * f}px`, title: b.label },
         h("span", b.label)));
     }
   }
@@ -290,6 +301,7 @@ function makeViewer(box) {
       try {
         hl = await api(`/documents/${did}/pages/${page}/highlights?field=${encodeURIComponent(field)}&value=${encodeURIComponent(value || "")}&w=${W}`);
         info.textContent = `${d ? d.rel_path : ""} – page ${page}` + (hl.boxes.length ? ` – ${hl.boxes.length} zone(s) surlignée(s)` : " – zone non retrouvée sur cette page");
+        freshUntil = performance.now() + 1500;
         drawBoxes();
         const first = overlay.firstChild;
         if (first) first.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -391,12 +403,13 @@ async function addPiece(field, label) {
 }
 
 // attend la fin du traitement OCR en cours (lecture des pièces du dossier), 10 minutes au plus
-async function waitJob(maxS = 600) {
+async function waitJob(maxS = 600, onJob = null) {
   for (let i = 0; i < maxS; i++) {
     await new Promise((res) => setTimeout(res, 1000));
     let j = null;
     try { j = await api("/jobs/current"); } catch { /* réessai */ }
     const job = j && (j.job || j);
+    if (onJob && job && job.state) onJob(job);
     if (!job || !job.state || !["en cours", "en attente"].includes(job.state)) return;
   }
 }
@@ -405,7 +418,10 @@ async function readNow() {
   try {
     const r = await api(`/teachers/${tid}/read`, { method: "POST" });
     toast(`Lecture de ${r.unread} pièce(s) en cours…`, "ok");
-    await waitJob();
+    // A2 (3.7) : la page balayée et le fil de lecture remplacent le bouton pendant l'attente
+    const live = ocrLive(), btn = document.getElementById("read-now");
+    if (btn) btn.replaceWith(live.el);
+    await waitJob(600, (j) => live.update(j));
     await reloadFiche();
     if (F.unread) toast(`${F.unread} pièce(s) n'ont pas pu être lues : la raison est indiquée sur la fiche.`, "error");
     else toast("Pièces lues : dossier recalculé.", "ok");

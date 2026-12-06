@@ -1,5 +1,6 @@
 // Onglet Enseignants : grille (défilement virtuel), colonnes au choix, tri, filtres, recherche, couleurs de l'Excel.
 import { api, h, clear, toast, showError, modal, getFilters, filterQuery, download, STATUS_ICON, badge, dateFR, put } from "../core.js";
+import { markShared } from "../motion.js";
 
 const COLS_KEY = "cd-colonnes";
 const DEFAULT_VISIBLE = ["nom", "prenom", "departement", "grade_si", "badges", "grade_check", "contrat", "cin", "rib_score",
@@ -70,7 +71,8 @@ export async function render(main) {
   table.on("dataFiltered", upd); table.on("tableBuilt", upd);
   const saveOrder = () => { try { sessionStorage.setItem("cd-ordre-grille", JSON.stringify(table.getData("active").map((d) => d.id))); } catch { /* ignoré */ } };
   table.on("dataFiltered", saveOrder); table.on("dataSorted", saveOrder); table.on("tableBuilt", () => setTimeout(saveOrder, 0));
-  table.on("rowClick", (e, row) => { if (!e.ctrlKey && !e.shiftKey && !e.metaKey) { saveOrder(); location.hash = `#/fiche?id=${row.getData().id}`; } });
+  table.on("rowClick", (e, row) => { if (!e.ctrlKey && !e.shiftKey && !e.metaKey) { saveOrder();
+    const c = row.getCell("nom"); markShared(c ? c.getElement() : row.getElement()); location.hash = `#/fiche?id=${row.getData().id}`; } });
   let t;
   search.addEventListener("input", () => {
     clearTimeout(t);

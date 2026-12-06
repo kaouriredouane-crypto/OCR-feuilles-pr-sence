@@ -1,15 +1,18 @@
 // Onglet Traitement OCR : proposition, file d'attente, progression en direct, pause / reprise / annulation, erreurs.
 import { api, h, clear, toast, showError, confirmBox, duration, dateTimeFR, fill, put, sizeFR } from "../core.js";
+import { ocrLive, emptyState } from "../motion.js";
 
-let es, panel, propCard;
+let es, panel, propCard, live;
 
 export function leave() { if (es) { es.close(); es = null; } }
 
 export async function render(main) {
   propCard = h("div.card");
-  panel = h("div.card");
+  panel = h("div.card.job-card");
+  live = ocrLive();                                   // A2 (3.7) : lecture en direct
   const legacyCard = h("div.card.hidden");
   put(main, h("h1", "Traitement OCR"), legacyCard, propCard, panel);
+  panel.after(live.el);
   renderLegacy(legacyCard);
   await renderProposal();
   renderJob(await api("/jobs/current"));
@@ -54,7 +57,9 @@ async function start(scope) {
 let lastState = null;
 function renderJob(j) {
   if (!panel) return;
-  if (!j || !j.id) { fill(panel, h("h2", "File d'attente"), h("p.muted", "Aucun traitement pour l'instant.")); return; }
+  if (live) live.update(j && j.id ? j : null);
+  panel.classList.toggle("beam", !!(j && j.state === "en cours"));      // S4 (3.7) : liseré actif tant que l'OCR travaille
+  if (!j || !j.id) { fill(panel, h("h2", "File d'attente"), emptyState("queue", "Aucun traitement pour l'instant.", "Lancez la lecture des dossiers proposés ci-dessus ; vous pourrez fermer le navigateur, elle continue.")); return; }
   const active = ["en cours", "en pause", "en attente"].includes(j.state);
   const pcT = j.total ? Math.round(100 * j.done / j.total) : 0;
   const pcF = j.files_total ? Math.round(100 * j.files_done / j.files_total) : 100;
