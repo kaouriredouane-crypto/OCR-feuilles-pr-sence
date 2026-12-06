@@ -762,3 +762,13 @@ qu'après validation de l'utilisateur.
   une fois) dans le dossier des données locales (%LOCALAPPDATA%\ControleDossiers\tessdata), sinon dossier public.
   Le dossier de l'application n'est toujours pas modifié. Au démarrage, les fichiers marqués illisibles pour cette
   raison sont remis en lecture.
+
+### D-108 — Audit visuel : lisibilité du thème sombre et finitions de l'Accueil
+- Audit de l'interface 3.5.4 (ordinateur 1440 px et téléphone 390 px, thèmes clair et sombre, 15 écrans, mesure
+  automatique du contraste de chaque texte visible). Le thème clair est conforme AA ; 7 éléments du thème sombre
+  étaient sous le seuil (1,7 à 2,7:1) et le focus clavier sombre était à environ 2:1.
+- Corrections CSS uniquement (bloc final de `app.css`) : couleurs claires pour « Bloquant » / « À vérifier », le bouton
+  actif de la visionneuse, le sous-onglet actif, les icônes des tuiles et les chiffres rouges de la matrice ; contour de
+  focus bleu clair ; chiffre clé de l'Accueil sans l'ombre qui délavait le dégradé ; piste des anneaux visible à 0 % ;
+  tuiles « Aller à » alignées en haut. Palette des statuts Excel, comportement et logique inchangés.
+- Captures avant/après : `docs/captures/audit_d108/`.
