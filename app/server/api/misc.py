@@ -144,7 +144,20 @@ def save(body: SettingsIn):
 
 
 # ----------------------------------------------------------------------- apparence et port (phase 4)
-APPEARANCE_DEFAULT = {"primary": "#1f4e79", "theme": "clair", "logo": None, "title": "", "background": "image"}
+APPEARANCE_DEFAULT = {"primary": "#1f4e79", "theme": "clair", "logo": None, "title": "", "background": "image",
+                      "skin": "majorelle", "primary_custom": False}
+# thèmes au choix (D-109) : la structure est commune, seuls les couleurs, le motif et les surfaces changent
+SKINS = ("majorelle", "merzouga", "tadelakt")
+
+
+def _appearance(db):
+    """Apparence enregistrée complétée par les valeurs par défaut. Avant les thèmes (3.6), la couleur principale était
+    toujours enregistrée : une couleur différente de l'ancienne couleur d'origine est un choix de l'utilisateur, conservé."""
+    saved = db.get_setting("appearance") or {}
+    cur = {**APPEARANCE_DEFAULT, **saved}
+    if "primary_custom" not in saved:
+        cur["primary_custom"] = bool(saved.get("primary")) and saved["primary"].lower() != APPEARANCE_DEFAULT["primary"]
+    return cur
 
 
 def _contrast_white(hexcolor):
@@ -158,8 +171,7 @@ def _contrast_white(hexcolor):
 
 @router.get("/appearance")
 def appearance():
-    db = get_state().db
-    return {**APPEARANCE_DEFAULT, **(db.get_setting("appearance") or {})}
+    return _appearance(get_state().db)
 
 
 class AppearanceIn(BaseModel):
@@ -168,6 +180,8 @@ class AppearanceIn(BaseModel):
     title: str | None = None
     logo: str | None = None          # data:image/png;base64,… ; "" = retirer
     background: str | None = None    # « image » (fond photographique, 3.5.3) ou « uni »
+    skin: str | None = None          # majorelle, merzouga ou tadelakt (D-109)
+    primary_custom: bool | None = None  # vrai : la couleur principale remplace celle du thème
 
 
 @router.put("/appearance")
@@ -175,7 +189,13 @@ def set_appearance(body: AppearanceIn):
     import base64
     import re
     db = get_state().db
-    cur = {**APPEARANCE_DEFAULT, **(db.get_setting("appearance") or {})}
+    cur = _appearance(db)
+    if body.skin is not None:
+        if body.skin not in SKINS:
+            raise ValueError("Thème inconnu.")
+        cur["skin"] = body.skin
+    if body.primary_custom is not None:
+        cur["primary_custom"] = bool(body.primary_custom)
     if body.primary is not None:
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", body.primary):
             raise ValueError("Couleur invalide.")
@@ -212,11 +232,12 @@ def set_appearance(body: AppearanceIn):
                 raise ValueError("Logo trop grand (2000 × 2000 pixels au plus).")
             cur["logo"] = body.logo
     from ..services import operations as OPS
-    with OPS.operation(db, "parametre", f"Apparence (thème {cur['theme']}, couleur {cur['primary']}"
+    couleur = cur["primary"] if cur["primary_custom"] else "du thème"
+    with OPS.operation(db, "parametre", f"Apparence (thème {cur['skin'].capitalize()} {cur['theme']}, couleur {couleur}"
                        f"{', logo' if cur['logo'] else ''})"):
         db.set_setting("appearance", cur)
     log_audit(db, "paramètre modifié", "settings", "apparence",
-              {"couleur": cur["primary"], "thème": cur["theme"], "logo": "oui" if cur["logo"] else "non"})
+              {"couleur": couleur, "thème": f"{cur['skin']} {cur['theme']}", "logo": "oui" if cur["logo"] else "non"})
     return cur
 
 

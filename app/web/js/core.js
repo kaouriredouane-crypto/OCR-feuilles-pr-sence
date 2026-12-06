@@ -159,15 +159,46 @@ function shade(hex, f) {
   const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f));
   return "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
+// icône du jeu SVG embarqué dans index.html (trait 1,6 px, couleur du texte) ; remplace les caractères Unicode
+// dont la taille et la graisse variaient selon la police Windows (D-109)
+export function icon(name, cls = "") {
+  const t = document.createElement("template");
+  t.innerHTML = `<svg class="i ${cls}" aria-hidden="true" focusable="false"><use href="#i-${name}"></use></svg>`;
+  return t.content.firstElementChild;
+}
+
+// thèmes au choix (D-109) : Majorelle, Merzouga, Tadelakt ; chacun en clair ou en sombre. La couleur principale vient du
+// thème, sauf si l'utilisateur en a choisi une (primary_custom) : elle remplace alors l'accent et le bandeau de l'Accueil.
+export const SKINS = [
+  { id: "majorelle", label: "Majorelle", desc: "Bleu Majorelle profond, motif à huit branches.", sw: ["#2c2c9c", "#f2f1f6", "#16152b", "#0e0e1a"] },
+  { id: "merzouga", label: "Merzouga", desc: "Sable chaud et prune profonde, dunes en filigrane.", sw: ["#5a2450", "#f6f1ea", "#2a1a24", "#17111a"] },
+  { id: "tadelakt", label: "Tadelakt", desc: "Enduit de chaux et brun espresso, arcades en filigrane.", sw: ["#4b3a32", "#eeeae4", "#2b2420", "#141110"] },
+];
+// avant connexion, l'apparence n'est pas lisible (données chiffrées) : on reprend le dernier thème vu sur ce PC
+export function restoreLook() {
+  try {
+    const l = JSON.parse(localStorage.getItem("cd-look") || "null");
+    if (!l) return;
+    if (SKINS.some((s) => s.id === l.skin)) document.documentElement.dataset.skin = l.skin;
+    if (l.theme === "sombre") document.documentElement.dataset.theme = "sombre";
+  } catch { /* ignoré */ }
+}
 export function applyAppearance(a) {
   if (!a) return;
   const root = document.documentElement;
-  const p = /^#[0-9a-f]{6}$/i.test(a.primary || "") ? a.primary : "#1f4e79";
-  root.style.setProperty("--primary", p);
-  root.style.setProperty("--primary-dark", shade(p, -0.25));
+  root.dataset.skin = SKINS.some((s) => s.id === a.skin) ? a.skin : "majorelle";
   root.dataset.bg = a.background === "uni" ? "uni" : "image";            // fond d'écran (3.5.3)
-  if (a.theme === "sombre") { root.dataset.theme = "sombre"; root.style.removeProperty("--primary-light"); }
-  else { delete root.dataset.theme; root.style.setProperty("--primary-light", shade(p, 0.9)); }
+  if (a.theme === "sombre") root.dataset.theme = "sombre"; else delete root.dataset.theme;
+  const custom = a.primary_custom && /^#[0-9a-f]{6}$/i.test(a.primary || "");
+  for (const k of ["--primary", "--primary-dark", "--primary-light", "--hero"]) root.style.removeProperty(k);
+  if (custom) {
+    root.style.setProperty("--primary", a.primary);
+    root.style.setProperty("--primary-dark", shade(a.primary, -0.25));
+    root.style.setProperty("--hero", a.primary);
+    if (a.theme !== "sombre") root.style.setProperty("--primary-light", shade(a.primary, 0.9));
+  }
+  try { localStorage.setItem("cd-look", JSON.stringify({ skin: root.dataset.skin, theme: a.theme === "sombre" ? "sombre" : "clair" })); }
+  catch { /* stockage indisponible : la page de connexion prendra Majorelle clair */ }
   const logo = document.getElementById("brand-logo");
   if (logo) { if (a.logo) { logo.src = a.logo; logo.classList.remove("hidden"); } else { logo.removeAttribute("src"); logo.classList.add("hidden"); } }
   const t = document.getElementById("brand-title");

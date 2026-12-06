@@ -1,5 +1,13 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.6.0 — trois thèmes au choix
+- **Paramètres › Apparence** : choisissez votre thème, **Majorelle** (bleu profond), **Merzouga** (sable et prune) ou
+  **Tadelakt** (chaux et brun), chacun en mode clair ou sombre. Le thème s'affiche dès le clic ; « Enregistrer » le garde.
+- Nouvelle présentation commune aux trois thèmes : menu en icônes à gauche (plus de place pour les données), panneaux
+  arrondis, Accueil avec un bandeau coloré et des indicateurs en barres segmentées, icônes nettes partout.
+- Les couleurs des statuts restent exactement celles de l'Excel. La couleur principale suit le thème, sauf si vous
+  cochez « Choisir ma propre couleur ».
+
 ## 3.5.4 — lecture OCR dans un dossier au nom accentué
 - Correction : l'application placée dans un dossier dont le nom contient des accents (ex. OneDrive « Université
   Privé… ») ne pouvait plus lire les pièces (« Failed to init API… tessdata »). Les fichiers concernés sont relus.

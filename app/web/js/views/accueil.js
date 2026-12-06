@@ -1,6 +1,6 @@
 // Rubrique Accueil (3.5, D-098) : la situation en un coup d'œil, façon page produit — message principal, anneaux de
 // progression animés, « À faire maintenant » (liens directs), traitement en cours, raccourcis, activité récente.
-import { api, h, put, dateFR, dateTimeFR, duration, countUp } from "../core.js";
+import { api, h, put, dateFR, dateTimeFR, duration, countUp, icon } from "../core.js";
 
 let timer;
 export function leave() { clearTimeout(timer); }
@@ -24,31 +24,29 @@ function ago(iso) {
   return `le ${dateFR(iso)}`;
 }
 
+// indicateur de l'Accueil (D-109) : chiffre en grand et barre segmentée. Un anneau vide à 0 % ne disait rien ; ici les
+// segments restent visibles, et la barre se remplit segment par segment à l'affichage.
 function ring(x, i) {
-  const r = 52, c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(100, x.value || 0));
-  const t = document.createElement("template");
-  t.innerHTML = `<svg viewBox="0 0 120 120" class="ring-svg" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="${r}"></circle>` +
-    `<circle class="ring-val" cx="60" cy="60" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${c.toFixed(1)}"></circle></svg>`;
-  const svg = t.content.firstElementChild;
+  const n = x.den && x.den <= 12 ? x.den : 10;                   // un segment par dossier quand ils sont peu nombreux
+  const full = x.den && x.den <= 12 ? x.num : Math.round((v / 100) * n);
+  const segs = Array.from({ length: n }, (_, k) => h("i" + (k < full ? ".f" : ""), { style: `--k:${k}` }));
   const num = h("b.ring-num", "0");
   const el = h("a.home-ring", { href: `#/enseignants?kpi=${x.kpi}`, style: `--i:${i}`, title: "Voir la liste exacte des enseignants" },
-    h("div.ring-wrap", svg, h("div.ring-center", num, h("span", "%"))),
-    h("div.ring-label", x.label), h("div.ring-sub", x.den !== null ? `${x.num} sur ${x.den}` : ""));
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    svg.querySelector(".ring-val").style.strokeDashoffset = (c * (1 - v / 100)).toFixed(1);
-    countUp(num, v);
-  }));
+    h("div.ring-label", x.label), h("div.ring-wrap", num, h("span", "%")),
+    h("div.ring-segs", { "aria-hidden": "true" }, segs),
+    h("div.ring-sub", x.den !== null ? `${x.num} sur ${x.den}` : ""));
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("on"); countUp(num, v); }));
   return el;
 }
 
 const SHORTCUTS = [
-  ["#/imports", "⇪", "Importer", "Extrait SI, pièces (ZIP ou dossier), fichiers non attribués et réserve"],
-  ["#/traitement", "⚙", "Lecture OCR", "Lire les pièces, suivre l'avancement, reprendre après un arrêt"],
-  ["#/enseignants", "☰", "Enseignants", "La grille complète, les filtres, la validation groupée"],
-  ["#/tableau-de-bord", "▦", "Tableau de bord", "Indicateurs, analyses et note PDF de synthèse"],
-  ["#/exports", "⇩", "Exports", "Format modèle OCR, exports personnalisés, modèles enregistrés"],
-  ["#/operations", "↶", "Journal des opérations", "Annuler, rétablir ou modifier une action"],
+  ["#/imports", "upload", "Importer", "Extrait SI, pièces (ZIP ou dossier), fichiers non attribués et réserve"],
+  ["#/traitement", "scan", "Lecture OCR", "Lire les pièces, suivre l'avancement, reprendre après un arrêt"],
+  ["#/enseignants", "users", "Enseignants", "La grille complète, les filtres, la validation groupée"],
+  ["#/tableau-de-bord", "chart", "Tableau de bord", "Indicateurs, analyses et note PDF de synthèse"],
+  ["#/exports", "down", "Exports", "Format modèle OCR, exports personnalisés, modèles enregistrés"],
+  ["#/operations", "undo", "Journal des opérations", "Annuler, rétablir ou modifier une action"],
 ];
 
 export async function render(main) {
@@ -61,12 +59,14 @@ export async function render(main) {
   const first = todo[0];
   const title = !d.total ? "Bienvenue. Commençons par l'extrait SI."
     : prets && prets.value >= 100 ? "Tous les dossiers sont prêts pour paiement."
-      : prets ? h("span", h("span.grad", `${prets.value} %`), " des dossiers sont prêts pour paiement.") : "Votre situation du jour.";
+      : prets ? (prets.den !== null ? `${prets.num} dossier(s) sur ${prets.den} prêt(s) pour paiement.`
+        : h("span", h("span.grad", `${prets.value} %`), " des dossiers sont prêts pour paiement.")) : "Votre situation du jour.";
   const facts = [d.total ? `${d.total} vacataire(s) suivi(s)` : null, d.last_si ? `extrait SI du ${dateFR(d.last_si)}` : null,
     d.last_backup && d.last_backup.at ? `sauvegarde ${ago(d.last_backup.at)}` : null].filter(Boolean).join(" · ");
 
   const heroEl = h("section.home-hero",
-    h("div.home-orbs", h("i"), h("i"), h("i")),
+    h("div.home-orbs", h("i"), h("i"), h("i")), h("div.home-motif", { "aria-hidden": "true" }),
+    prets && d.total ? h("div.home-big", { "aria-hidden": "true" }, h("b", `${prets.value} %`), h("span", `prêts pour paiement · ${prets.num} sur ${prets.den}`)) : null,
     h("p.home-eyebrow", `${hi.greet} · ${hi.date}`),
     h("h1.home-title", title),
     h("p.home-sub", facts || "Tout reste sur ce PC, chiffré, et chaque action peut être annulée."),
@@ -92,8 +92,8 @@ export async function render(main) {
   const todoEl = h("section.home-section",
     h("h2.home-h2", "À faire maintenant"),
     todo.length ? h("div.home-todo", todo.map((t, i) => h("a.todo-card." + t.key, { href: t.href, style: `--i:${i}` },
-      h("b.todo-n", String(t.n)), h("span.todo-label", t.label), h("span.todo-action", `${t.action} →`))))
-      : h("div.home-done", h("span.done-check", "✓"), h("div", h("b", "Tout est à jour."), h("p.muted", d.total ? "Aucune action en attente." : "Importez l'extrait SI pour commencer."))));
+      h("b.todo-n", String(t.n)), h("span.todo-label", t.label), h("span.todo-action", t.action, icon("arrow")))))
+      : h("div.home-done", h("span.done-check", icon("check")), h("div", h("b", "Tout est à jour."), h("p.muted", d.total ? "Aucune action en attente." : "Importez l'extrait SI pour commencer."))));
 
   const insightsEl = d.insights.length ? h("section.home-section",
     h("h2.home-h2", "Messages clés"),
@@ -102,7 +102,7 @@ export async function render(main) {
   const shortcuts = h("section.home-section",
     h("h2.home-h2", "Aller à"),
     h("div.home-tiles", SHORTCUTS.map(([href, ico, t, s], i) => h("a.home-tile", { href, style: `--i:${i}` },
-      h("span.tile-ico", ico), h("b", t), h("span.muted", s)))));
+      h("span.tile-ico", icon(ico)), h("b", t), h("span.muted", s)))));
 
   const recent = d.recent.length ? h("section.home-section",
     h("h2.home-h2", "Activité récente"),
