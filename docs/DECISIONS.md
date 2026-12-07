@@ -762,3 +762,11 @@ qu'après validation de l'utilisateur.
   une fois) dans le dossier des données locales (%LOCALAPPDATA%\ControleDossiers\tessdata), sinon dossier public.
   Le dossier de l'application n'est toujours pas modifié. Au démarrage, les fichiers marqués illisibles pour cette
   raison sont remis en lecture.
+
+## Version 3.5.5 — import de pièces en vrac sur un profil (07/12/2026)
+
+### D-108 — « Importer des pièces… » sur la fiche
+- Un ou plusieurs fichiers (PDF, images, Word) ou un ZIP qui les contient, rattachés d'un coup au dossier (500 Mo au
+  plus par envoi, 60 Mo par fichier ; formats non pris en charge ignorés et listés). Type reconnu à la lecture (aucun
+  type imposé). À la fin de l'envoi, l'application demande « Lancer la lecture OCR ? » ; « Lire maintenant » lit les
+  pièces non lues et recalcule le dossier. Opération annulable du journal.

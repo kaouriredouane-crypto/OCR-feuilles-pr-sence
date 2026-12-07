@@ -292,3 +292,63 @@ def export_pieces(tid: int, body: ExportPiecesIn):
     audit(db, "pièces extraites", "teacher", tid, {"nombre": len(chosen), "fichiers": files})
     return Response(data, media_type=media, headers={
         "Content-Disposition": f"attachment; filename*=utf-8''{quote(name)}", "Cache-Control": "no-store"})
+
+
+# ---- 3.5.5 : import de pièces en vrac sur un profil (un ou plusieurs fichiers, ou un ZIP), lecture OCR proposée
+MAX_BULK = 500 * 1024 * 1024
+
+
+@router.post("/teachers/{tid}/documents/bulk")
+async def add_documents_bulk(tid: int, files: list[UploadFile] = File(...)):
+    import io
+    import os
+    import zipfile
+
+    from ocr_dossiers import engine
+
+    from ..services import reclass as RC
+    st = get_state()
+    db = st.db
+    if not db.one("SELECT 1 FROM teacher WHERE id=? AND status NOT IN ('fusionné','exclu','supprimé')", (tid,)):
+        raise ValueError("Enseignant introuvable.")
+    items, ignored, total = [], [], 0
+
+    def take(name, data):
+        nonlocal total
+        base = os.path.basename(name.replace("\\", "/"))
+        if not base or base.startswith((".", "~$")) or base.lower() == "thumbs.db":
+            return
+        if os.path.splitext(base)[1].lower() not in engine.SUPPORTED:
+            ignored.append(base)
+            return
+        if not data:
+            ignored.append(base)
+            return
+        total += len(data)
+        if total > MAX_BULK:
+            raise ValueError("Trop volumineux : 500 Mo au plus en une fois.")
+        items.append((base, data))
+    for f in files:
+        data = await f.read()
+        name = f.filename or "piece"
+        if name.lower().endswith(".zip"):
+            try:
+                z = zipfile.ZipFile(io.BytesIO(data))
+            except zipfile.BadZipFile:
+                raise ValueError(f"« {name} » n'est pas un fichier ZIP lisible.") from None
+            if sum(i.file_size for i in z.infolist()) > MAX_BULK:
+                raise ValueError("ZIP trop volumineux une fois décompressé (500 Mo au plus).")
+            for info in z.infolist():
+                if not info.is_dir():
+                    take(info.filename, z.read(info))
+        else:
+            if len(data) > 60 * 1024 * 1024:
+                raise ValueError(f"« {name} » est trop volumineux (60 Mo au plus par fichier).")
+            take(name, data)
+    if not items:
+        raise ValueError("Aucune pièce lisible : PDF, image (JPG, PNG, TIFF…), Word (.docx) ou ZIP qui en contient.")
+    with OPS.operation(db, "ajout_piece", f"{len(items)} pièce(s) importée(s) en vrac – {OPS.tname(db, tid)}",
+                       {"teacher_id": tid, "documents": len(items)}):
+        ids = [RC.add_document(st, tid, n, d, "auto") for n, d in items]
+    audit(db, "pièces importées en vrac", "teacher", tid, {"nombre": len(ids), "ignorées": len(ignored)})
+    return {"added": len(ids), "document_ids": ids, "ignored": ignored, "unread": unread_count(st, tid)}

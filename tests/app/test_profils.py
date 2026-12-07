@@ -244,3 +244,31 @@ def test_suppression_piece_et_profil_annulables(client, tmp_path):
     client.post(f"/api/operations/{op['id']}/undo", json={"ids": p["ids"]}, headers=hd)
     assert db.val("SELECT status FROM teacher WHERE id=?", (m,)) == "actif"
     assert d3 in {d["id"] for d in bundles.teacher_documents(db, m)}
+
+
+def test_import_de_pieces_en_vrac_sur_un_profil(client, tmp_path):
+    """3.5.5 : plusieurs fichiers ou un ZIP rattachés d'un coup au dossier ; formats non pris en charge ignorés."""
+    hd = login_client(client)
+    from server.state import get_state
+    db = get_state().db
+    _si(client, hd, tmp_path, [si_row("FICTIF", "Vrac", "ZZ700070")])
+    tid = _tid(db, "FICTIF")
+    zbuf = io.BytesIO()
+    with zipfile.ZipFile(zbuf, "w") as z:
+        z.writestr("dossier/rib.pdf", b"%PDF rib fictif")
+        z.writestr("dossier/notes.txt", b"texte")
+        z.writestr("__MACOSX/._rib.pdf", b"x")
+    files = [("files", ("cv.pdf", b"%PDF cv fictif", "application/pdf")),
+             ("files", ("diplome.jpg", b"\xff\xd8 jpeg fictif", "image/jpeg")),
+             ("files", ("lot.zip", zbuf.getvalue(), "application/zip"))]
+    r = client.post(f"/api/teachers/{tid}/documents/bulk", files=files, headers=hd)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["added"] == 3 and j["unread"] == 3 and "notes.txt" in j["ignored"]
+    names = sorted(d["rel_path"].split("/")[-1] for d in client.get(f"/api/teachers/{tid}/fiche").json()["documents"])
+    assert names == ["cv.pdf", "diplome.jpg", "rib.pdf"]
+    op = client.get("/api/operations").json()["rows"][0]
+    assert op["kind"] == "ajout_piece" and "3 pièce(s) importée(s) en vrac" in op["label"]
+    # rien de lisible : refus clair
+    r = client.post(f"/api/teachers/{tid}/documents/bulk", files=[("files", ("a.txt", b"x", "text/plain"))], headers=hd)
+    assert r.status_code == 400 and "Aucune pièce lisible" in r.json()["detail"]

@@ -101,6 +101,8 @@ def main(url, work, zip_for_server=None, legacy=False):
     import zipfile
     cv = _pdf_texte(os.path.join(work, "_cv35.pdf"), ["CURRICULUM VITAE", "Nom : NOUVEAU", "Prenom : Profil",
                                                     "Experience professionnelle", "Formation", "Langues"])
+    vrac1 = _pdf_texte(os.path.join(work, "Attestation_vrac_fictive.pdf"), ["ATTESTATION DE TRAVAIL", "Le Dr NOUVEAU Profil (fictif)"])
+    vrac2 = _pdf_texte(os.path.join(work, "Diplome_vrac_fictif.pdf"), ["DIPLOME DE DOCTORAT EN MEDECINE", "NOUVEAU Profil (fictif)"])
     z3 = os.path.join(work, "piece_non_lue_fictive.zip")
     rib = _pdf_texte(os.path.join(work, "_rib35.pdf"), ["RELEVE D'IDENTITE BANCAIRE (FICTIF)", "Titulaire : PROFIL-MODIFIE NOUVEAU"])
     with zipfile.ZipFile(z3, "w") as zf:
@@ -575,7 +577,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.wait_for_timeout(300)
         shot(page, "36_apercu_fichier_non_attribue")
         page.click("#pv-reserve")
-        expect(page.locator(".toast.ok", has_text="Fichier mis en réserve")).to_be_visible()
+        expect(page.locator(".toast.ok", has_text="Fichier mis en réserve").last).to_be_visible()   # le précédent peut rester affiché
         expect(page.locator(".preview-panel .pv-title")).to_contain_text("attestation_2026_10")   # passe au suivant
         expect(un.locator("h2")).to_contain_text("(21)")
         page.keyboard.press("Escape")
@@ -704,6 +706,18 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".toast.ok", has_text="Pièces lues")).to_be_visible(timeout=300_000)
         expect(page.locator(".unread-banner")).to_have_count(0)
         expect(page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first).to_contain_text("Oui")
+        # 3.5.5 : import de pièces en vrac sur le profil, puis lecture OCR proposée et lancée
+        nb = page.locator(".viewer select option").count()
+        page.click("#bulk-import")
+        page.set_input_files("#bulk-files", [vrac1, vrac2])
+        shot(page, "44_import_pieces_vrac")
+        page.locator(".modal button", has_text="Importer").click()
+        expect(page.locator(".modal h2", has_text="Lancer la lecture OCR")).to_be_visible(timeout=60_000)
+        page.locator(".modal button", has_text="Lire maintenant").click()
+        expect(page.locator(".toast.ok", has_text="Pièces lues")).to_be_visible(timeout=300_000)
+        expect(page.locator(".viewer select option")).to_have_count(nb + 2)
+        expect(page.locator(".unread-banner")).to_have_count(0)
+
         # 3.5.3 : supprimer une pièce puis le profil (pièces remises dans les non attribués)
         n1 = page.locator(".viewer select option").count()
         page.click("#piece-delete")

@@ -743,3 +743,6 @@ a.todo-card .todo-action, a.home-more { color: var(--primary); }
 [data-theme="sombre"] a.todo-card .todo-action, [data-theme="sombre"] a.home-more, [data-theme="sombre"] .tl-kind { color: #8cc4ff; }
 html[data-bg="image"][data-theme="sombre"] body { background: linear-gradient(rgba(12,13,15,.52), rgba(12,13,15,.52)),
   url("../img/fond-sombre.jpg") center / cover fixed, #111; }
+button.primary-soft { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); font-weight: 600; }
+button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, var(--surface)); }
+.bulk-list { margin: .3rem 0 0; padding-left: 1.1rem; max-height: 160px; overflow: auto; overflow-wrap: anywhere; }

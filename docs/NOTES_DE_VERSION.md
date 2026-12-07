@@ -1,5 +1,9 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.5.5 — import de pièces en vrac
+- Fiche enseignant › **« ⇪ Importer des pièces… »** : un ou plusieurs fichiers, ou un ZIP, ajoutés d'un coup au dossier ;
+  l'application propose ensuite de lancer la lecture OCR.
+
 ## 3.5.4 — lecture OCR dans un dossier au nom accentué
 - Correction : l'application placée dans un dossier dont le nom contient des accents (ex. OneDrive « Université
   Privé… ») ne pouvait plus lire les pièces (« Failed to init API… tessdata »). Les fichiers concernés sont relus.

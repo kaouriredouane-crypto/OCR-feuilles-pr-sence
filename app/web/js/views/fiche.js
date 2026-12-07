@@ -1,6 +1,6 @@
 // Fiche enseignant : valeurs (corrections historisées), validation, anomalies, autorisations, historique,
 // et visionneuse des pièces avec zones surlignées. Raccourcis : J / K (suivant / précédent), Ctrl+Entrée (valider).
-import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, STATUS_ICON, badge, teacherPicker } from "../core.js";
+import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, STATUS_ICON, badge, teacherPicker, sizeFR } from "../core.js";
 import { zoomView } from "../zoomview.js";
 
 let F, tid, viewer, keyHandler;
@@ -72,7 +72,8 @@ function renderLeft(left) {
         F.documents.some((d) => d.read_error) ? h("ul.read-errors", F.documents.filter((d) => d.read_error).map((d) =>
           h("li", h("b", d.rel_path.split("/").pop()), ` : lecture impossible – ${d.read_error}. Ouvrez-le pour vérifier, `,
             "reclassez-le à la main ou supprimez-le s'il est inutile."))) : null) : null,
-      h("div.row.fiche-actions", F.documents.length ? h("button", { id: "extract-pieces", onclick: extractPieces, title: "Télécharger une, plusieurs ou toutes les pièces de ce dossier" },
+      h("div.row.fiche-actions", h("button.primary-soft", { id: "bulk-import", onclick: bulkImport, title: "Ajouter un ou plusieurs fichiers (ou un ZIP) à ce dossier" },
+        "⇪ Importer des pièces…"), F.documents.length ? h("button", { id: "extract-pieces", onclick: extractPieces, title: "Télécharger une, plusieurs ou toutes les pièces de ce dossier" },
         "⤓ Extraire les pièces…") : null, h("span.spacer"),
       h("button.danger-soft", { id: "delete-teacher", onclick: deleteTeacher, title: "Supprimer ce profil (annulable depuis le journal des opérations)" }, "Supprimer le profil…"))),
     h("div.card", h("h2", "Valeurs"), h("p.small.muted", "🔍 affiche la pièce source avec la zone surlignée · ✎ corrige la valeur (historisé ; une relance OCR ne l'écrase jamais)."),
@@ -446,6 +447,36 @@ async function extractPieces() {
 }
 
 // ---- 3.5 : nom / prénom, pièce changée d'enseignant, statut par période
+// import en vrac (3.5.5) : un ou plusieurs fichiers, ou un ZIP, rattachés à ce dossier ; lecture OCR proposée aussitôt
+async function bulkImport() {
+  const file = h("input", { type: "file", id: "bulk-files", multiple: true, accept: ".pdf,.jpg,.jpeg,.png,.tif,.tiff,.bmp,.webp,.docx,.zip" });
+  const info = h("div.small.muted");
+  file.addEventListener("change", () => {
+    const n = file.files.length, size = [...file.files].reduce((a, f) => a + f.size, 0);
+    fill(info, n ? [h("b", `${n} fichier(s) – ${sizeFR(size)}`), h("ul.bulk-list", [...file.files].slice(0, 12).map((f) => h("li", f.name))),
+      n > 12 ? h("span", `… et ${n - 12} autre(s)`) : null] : null);
+  });
+  const ok = await modal(`Importer des pièces – ${F.teacher.nom} ${F.teacher.prenom}`, h("div",
+    h("p", "Choisissez un ou plusieurs fichiers (PDF, images, Word), ou un ZIP qui les contient. Ils sont copiés (chiffrés) ",
+      "dans l'application et rattachés à ce dossier ; leur type (CV, diplôme, RIB…) est reconnu à la lecture OCR."),
+    h("label.field", { for: "bulk-files" }, "Fichiers", file), info,
+    h("p.small.muted", "Annulable depuis le Journal des opérations.")),
+  [{ label: "Annuler" }, { label: "Importer", primary: true, value: true }]);
+  if (!ok) return;
+  if (!file.files.length) return toast("Choisissez au moins un fichier.", "error");
+  const fd = new FormData();
+  [...file.files].forEach((f) => fd.append("files", f, f.name));
+  let r;
+  try { toast("Import des pièces…"); r = await api(`/teachers/${tid}/documents/bulk`, { method: "POST", form: fd }); }
+  catch (e) { return showError(e); }
+  await reloadFiche();
+  const ign = r.ignored.length ? ` ${r.ignored.length} fichier(s) ignoré(s) (format non pris en charge) : ${r.ignored.slice(0, 5).join(", ")}${r.ignored.length > 5 ? "…" : ""}.` : "";
+  const read = await confirmBox("Lancer la lecture OCR ?", `${r.added} pièce(s) importée(s) dans ce dossier.${ign} ` +
+    `Lancer maintenant la lecture OCR de ${r.unread} pièce(s) non lue(s) ? Le dossier sera recalculé à la fin.`, "Lire maintenant");
+  if (read) readNow();
+  else toast(`${r.added} pièce(s) importée(s). Elles seront lues au prochain traitement (ou avec « Lire maintenant »).`, "ok");
+}
+
 async function deletePiece(did) {
   const d = F.documents.find((x) => x.id === did);
   if (!await confirmBox("Supprimer cette pièce", `« ${d ? d.rel_path : ""} » sera retirée de l'application (de ce dossier et de toutes les listes). ` +
