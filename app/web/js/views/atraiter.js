@@ -1,6 +1,7 @@
 // Onglet À traiter : anomalies par type (gravité), marquer « traitée » / « ignorée » avec motif obligatoire.
 import { api, h, fill, put, filterQuery, getFilters } from "../core.js";
 import { setAnomaly } from "./fiche.js";
+import { markShared, emptyState } from "../motion.js";
 
 let sel = { type: "", state: "ouverte" };
 let listCard, sumCard;
@@ -33,7 +34,7 @@ async function refresh() {
     const v = search.value.toLowerCase(); tbody.querySelectorAll("tr").forEach((tr) => tr.classList.toggle("hidden", !tr.textContent.toLowerCase().includes(v)));
   } });
   const tbody = h("tbody", rows.map((a) => h("tr",
-    h("td", h("a", { href: `#/fiche?id=${a.teacher_id}` }, `${a.nom} ${a.prenom}`), h("div.small.muted", a.departement || "")),
+    h("td", h("a", { href: `#/fiche?id=${a.teacher_id}`, onclick: (e) => markShared(e.currentTarget) }, `${a.nom} ${a.prenom}`), h("div.small.muted", a.departement || "")),
     h("td.sev-" + (a.severity === "bloquant" ? "ko" : a.severity === "à vérifier" ? "av" : "info"), a.type_label),
     h("td", a.message), h("td.small", a.state, a.reason ? h("div.muted", a.reason) : null),
     h("td.nowrap", a.state === "ouverte" ? [h("button.small", { onclick: () => setAnomaly(a, "traitée", refresh) }, "Traitée…"),
@@ -45,5 +46,7 @@ async function refresh() {
     h("label", "État ", st), search),
     rows.length ? h("div.scroll", { style: "max-height:65vh;margin-top:.5rem" }, h("table.simple",
       h("thead", h("tr", ["Enseignant", "Type", "Détail", "État", ""].map((x) => h("th", x)))), tbody))
-      : h("p.muted", "Aucune anomalie pour ce choix."));
+      : sel.state === "ouverte" ? emptyState("done", "Rien à traiter", sel.type ? "Aucune anomalie ouverte dans cette file. Les autres files sont au-dessus."
+        : "Aucune anomalie ouverte pour ce filtre. Elles sont recalculées après chaque import, traitement ou correction.")
+        : h("p.muted", "Aucune anomalie pour ce choix."));
 }

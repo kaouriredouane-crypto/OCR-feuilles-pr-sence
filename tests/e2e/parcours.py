@@ -213,7 +213,8 @@ def main(url, work, zip_for_server=None, legacy=False):
         n_rows = page.locator(".tabulator-row").count()
         assert n_rows == 7, f"{n_rows} lignes (7 vacataires attendus, permanent masqué)"
         shot(page, "09_grille_enseignants")
-        page.locator(".tabulator-row", has_text="Nadia").first.click()
+        # clic sur la cellule du nom : le centre de la ligne peut tomber sur une poignée de redimensionnement de colonne
+        page.locator(".tabulator-row", has_text="Nadia").first.locator(".tabulator-cell").first.click()
         # fiche enseignant (phase 2) : valeurs, visionneuse, source surlignée du contrat
         expect(page.locator("h1", has_text="FICTIF Nadia")).to_be_visible()
         row = page.locator("table.valeurs tr", has_text="Contrat")
@@ -240,6 +241,14 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.click("text=✓ Valider le dossier")
         page.locator(".modal textarea").fill("Dossier fictif contrôlé")
         page.locator(".modal button", has_text="Valider").click()
+        # 3.7 (A3) : le tampon « Validé » se pose, puis le dossier suivant de la liste s'ouvre ; retour avec K
+        expect(page.locator(".stamp")).to_be_attached()
+        shot(page, "11a_fiche_tampon_valide")
+        expect(page.locator(".toast", has_text="Dossier suivant").last).to_be_visible()
+        expect(page.locator(".fiche-left h1")).not_to_contain_text("Nadia")
+        page.wait_for_timeout(500)
+        page.keyboard.press("k")
+        expect(page.locator(".fiche-left h1")).to_contain_text("Nadia")
         expect(page.locator(".notice", has_text="Validé le")).to_be_visible()
         shot(page, "11_fiche_correction_validation")
         page.click("a[data-tab=enseignants]")
@@ -289,7 +298,8 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator(".kpi.clic").nth(1).click()                     # « actifs » du S1 → liste filtrée
         expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
         assert page.locator(".tabulator-row").count() == 4, page.locator(".tabulator-row").count()
-        page.locator(".tabulator-row", has_text="Youssef").first.click()
+        # clic sur la cellule du nom : le centre de la ligne peut tomber sur une poignée de redimensionnement de colonne
+        page.locator(".tabulator-row", has_text="Youssef").first.locator(".tabulator-cell").first.click()
         expect(page.locator("h1", has_text="FICTIF Youssef")).to_be_visible()
         expect(page.locator(".fiche-left")).to_contain_text("Autorisation 2026-2027 présente")
         expect(page.locator(".fiche-left")).to_contain_text("2026-2027 S1")
@@ -475,6 +485,16 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator("input[value=clair]").check()
         page.click("#ap-save")
         expect(page.locator("html[data-theme=sombre]")).to_have_count(0)
+        # thèmes au choix (D-109) : aperçu dès le clic, gardé après « Enregistrer », retour à Majorelle
+        for skin in ("merzouga", "tadelakt"):
+            page.locator(f"input[name=ap-skin][value={skin}]").check()
+            expect(page.locator(f"html[data-skin={skin}]")).to_have_count(1)
+            page.click("#ap-save")
+            expect(page.locator(".toast.ok", has_text="Apparence enregistrée").last).to_be_visible()
+            shot(page, f"30b_theme_{skin}")
+        page.locator("input[name=ap-skin][value=majorelle]").check()
+        page.click("#ap-save")
+        expect(page.locator("html[data-skin=majorelle]")).to_have_count(1)
 
         # journal des opérations (3.1) : annuler une correction → la validation qui en dépend est proposée avec elle,
         # puis rétablir ; historique sur la fiche

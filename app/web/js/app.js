@@ -1,5 +1,5 @@
 // Démarrage : création du compte / connexion, puis interface à onglets.
-import { S, api, h, clear, toast, showError, modal, getFilters, setFilters, confirmBox, fill, applyAppearance } from "./core.js";
+import { S, api, h, clear, toast, showError, modal, getFilters, setFilters, confirmBox, fill, applyAppearance, icon, restoreLook } from "./core.js";
 import * as imports from "./views/imports.js";
 import * as ocr from "./views/ocr.js";
 import * as teachers from "./views/teachers.js";
@@ -13,25 +13,28 @@ import * as dashboard from "./views/dashboard.js";
 import * as partages from "./views/partages.js";
 import * as operations from "./views/operations.js";
 import * as accueil from "./views/accueil.js";
+import { viewTransition, commandPalette } from "./motion.js";
 
 // onglets regroupés par étape du travail (lecture plus rapide de la navigation)
 const TABS = [
-  { id: "accueil", label: "Accueil", ico: "⌂", view: accueil, group: "Pilotage" },
-  { id: "tableau-de-bord", label: "Tableau de bord", ico: "▦", view: dashboard, group: "Pilotage" },
-  { id: "imports", label: "Imports", ico: "⇪", view: imports, group: "Préparer" },
-  { id: "traitement", label: "Traitement OCR", ico: "⚙", view: ocr, group: "Préparer" },
-  { id: "periodes", label: "Périodes et autorisations", ico: "◷", view: periodes, group: "Préparer" },
-  { id: "enseignants", label: "Enseignants", ico: "☰", view: teachers, group: "Contrôler" },
-  { id: "fiche", label: "Fiche enseignant", ico: "🗎", view: fiche, group: "Contrôler" },
-  { id: "a-traiter", label: "À traiter", ico: "⚑", view: atraiter, group: "Contrôler" },
-  { id: "exports", label: "Exports", ico: "⇩", view: exportsView, group: "Diffuser" },
-  { id: "partages", label: "Partages", ico: "⇄", view: partages, group: "Diffuser" },
-  { id: "parametres", label: "Paramètres", ico: "⚒", view: settings, group: "Administrer" },
-  { id: "operations", label: "Journal des opérations", ico: "↶", view: operations, group: "Administrer" },
-  { id: "journal", label: "Journal d'audit", ico: "≡", view: audit, group: "Administrer" },
+  { id: "accueil", label: "Accueil", short: "Accueil", ico: "home", view: accueil, group: "Pilotage" },
+  { id: "tableau-de-bord", label: "Tableau de bord", short: "Tableau", ico: "chart", view: dashboard, group: "Pilotage" },
+  { id: "imports", label: "Imports", short: "Imports", ico: "upload", view: imports, group: "Préparer" },
+  { id: "traitement", label: "Traitement OCR", short: "OCR", ico: "scan", view: ocr, group: "Préparer" },
+  { id: "periodes", label: "Périodes et autorisations", short: "Périodes", ico: "cal", view: periodes, group: "Préparer" },
+  { id: "enseignants", label: "Enseignants", short: "Enseignants", ico: "users", view: teachers, group: "Contrôler" },
+  { id: "fiche", label: "Fiche enseignant", short: "Fiche", ico: "file", view: fiche, group: "Contrôler" },
+  { id: "a-traiter", label: "À traiter", short: "À traiter", ico: "flag", view: atraiter, group: "Contrôler" },
+  { id: "exports", label: "Exports", short: "Exports", ico: "down", view: exportsView, group: "Diffuser" },
+  { id: "partages", label: "Partages", short: "Partages", ico: "share", view: partages, group: "Diffuser" },
+  { id: "parametres", label: "Paramètres", short: "Réglages", ico: "gear", view: settings, group: "Administrer" },
+  { id: "operations", label: "Journal des opérations", short: "Opérations", ico: "undo", view: operations, group: "Administrer" },
+  { id: "journal", label: "Journal d'audit", short: "Audit", ico: "audit", view: audit, group: "Administrer" },
 ];
 const BRAND = "Contrôle des dossiers vacataires";
 
+restoreLook();
+const palette = commandPalette(TABS);
 const app = document.getElementById("app");
 S.onAuthLost = () => { if (S.csrf) { S.csrf = null; toast("Session expirée : reconnectez-vous.", "error"); boot(); } };
 
@@ -70,17 +73,17 @@ function renderSetup() {
 
 // page d'accueil (avant connexion) : présentation de l'application à gauche, formulaire à droite (empilés sur mobile)
 function authShell(content) {
-  const feat = (ico, title, text) => h("li", h("span.auth-ico", { "aria-hidden": "true" }, ico), h("div", h("b", title), h("span", text)));
+  const feat = (ico, title, text) => h("li", h("span.auth-ico", icon(ico)), h("div", h("b", title), h("span", text)));
   return h("div.auth",
     h("aside.auth-hero",
-      h("div.auth-brand", h("span.brand-mark", { "aria-hidden": "true" }, "✓"), h("span", BRAND)),
+      h("div.auth-brand", h("span.brand-mark", { "aria-hidden": "true" }, icon("check")), h("span", BRAND)),
       h("div.auth-pitch",
         h("h2", "Des dossiers de vacataires contrôlés pièce par pièce."),
         h("p", "L'application lit les pièces (contrats, CIN, RIB, diplômes, autorisations), les compare à l'extrait du SI et vous montre ce qui manque ou ne concorde pas."),
         h("ul.auth-features",
-          feat("◎", "Lecture automatique", "Signatures, légalisations, RIB et grades vérifiés, zone par zone."),
-          feat("🔒", "Vos données restent ici", "Chiffrées sur ce PC, sans aucune connexion à Internet."),
-          feat("↶", "Chaque action est réversible", "Le journal des opérations permet d'annuler ou de modifier."))),
+          feat("scan", "Lecture automatique", "Signatures, légalisations, RIB et grades vérifiés, zone par zone."),
+          feat("lock", "Vos données restent ici", "Chiffrées sur ce PC, sans aucune connexion à Internet."),
+          feat("undo", "Chaque action est réversible", "Le journal des opérations permet d'annuler ou de modifier."))),
       h("p.auth-foot", `Version ${S.session ? S.session.version : ""} · 100 % local`)),
     h("main.auth-main", content));
 }
@@ -163,21 +166,25 @@ function renderShell() {
     g.tabs.push(t);
   }
   const nav = h("nav.nav#nav", { "aria-label": "Onglets" },
+    h("a.rail-mark", { href: "#/accueil", title: BRAND, "aria-label": "Accueil" }, icon("check")),
     groups.map((g) => h("div.nav-group", h("div.nav-title", g.name), g.tabs.map((t) =>
-      h("a", { href: "#/" + t.id, "data-tab": t.id, onclick: closeNav }, h("span.ico", { "aria-hidden": "true" }, t.ico), h("span.nav-label", t.label),
+      h("a", { href: "#/" + t.id, "data-tab": t.id, onclick: closeNav, title: t.label }, h("span.ico", icon(t.ico)), h("span.nav-label", t.label),
+        h("span.nav-short", { "aria-hidden": "true" }, t.short),
         t.view.phase ? h("span.soon", `phase ${t.view.phase}`) : null)))),
     h("div.nav-mobile-actions",
       h("button", { onclick: logout }, "Se déconnecter"),
       h("button", { onclick: quitApp }, "Quitter l'application")));
   const menuBtn = h("button.icon.menu-btn", { type: "button", "aria-label": "Ouvrir le menu", "aria-controls": "nav", "aria-expanded": "false",
-    onclick: () => toggleNav() }, "☰");
+    onclick: () => toggleNav() }, icon("menu"));
   const layout = h("div.layout",
     h("header.topbar", menuBtn,
-      h("span.brand-mark", { "aria-hidden": "true" }, "✓"), h("img.logo.hidden#brand-logo", { alt: "Logo" }),
+      h("span.brand-mark", { "aria-hidden": "true" }, icon("check")), h("img.logo.hidden#brand-logo", { alt: "Logo" }),
       h("span.brand", h("span.brand-name", BRAND), h("span#brand-title")), h("span.spacer"),
-      h("button.top-action", { onclick: logout, title: "Fermer la session" }, "Se déconnecter"),
+      h("button.top-action.top-search", { onclick: () => palette.open(), title: "Recherche rapide : fiche ou écran (Ctrl K)", "aria-keyshortcuts": "Control+K" },
+        icon("search"), h("span", "Rechercher"), h("kbd", "Ctrl K")),
+      h("button.top-action", { onclick: logout, title: "Fermer la session" }, icon("logout"), h("span", "Se déconnecter")),
       h("button.top-action", { onclick: quitApp, title: "Arrêter l'application (les traitements en cours reprendront au prochain lancement)" },
-        "Quitter l'application")),
+        icon("power"), h("span", "Quitter l'application"))),
     nav, h("div.nav-backdrop", { onclick: closeNav }), h("div.content", filtersBar, main),
     h("footer.footer", h("span", `Version ${S.session.version}`), h("span", "100 % local – aucune donnée ne quitte ce PC"),
       h("a", { href: "/guide", target: "_blank", rel: "noopener" }, "Guide d'utilisation (PDF)")));
@@ -236,10 +243,15 @@ async function route() {
   document.title = `${tab.label} – Contrôle des dossiers vacataires`;
   closeNav();
   if (filtersBar) filtersBar.classList.toggle("hidden", tab.id === "accueil");   // l'accueil n'est pas filtré
-  document.body.dataset.view = tab.id;
-  clear(main);
-  window.scrollTo(0, 0);
-  try { await tab.view.render(main, { refreshFilters }); } catch (e) { showError(e); }
+  const from = document.body.dataset.view;
+  // A1 (3.7) : liste → fiche et dossier suivant / précédent animés par les View Transitions du navigateur
+  const kind = tab.id === "fiche" && ["enseignants", "a-traiter", "tableau-de-bord", "fiche"].includes(from) ? (from === "fiche" ? null : "open") : null;
+  await viewTransition(async () => {
+    document.body.dataset.view = tab.id;
+    clear(main);
+    window.scrollTo(0, 0);
+    try { await tab.view.render(main, { refreshFilters }); } catch (e) { showError(e); }
+  }, kind);
 }
 
 async function logout() {

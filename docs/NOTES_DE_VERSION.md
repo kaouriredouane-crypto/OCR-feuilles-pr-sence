@@ -1,8 +1,27 @@
 # Notes de version — Contrôle des dossiers vacataires
 
-## 3.5.5 — import de pièces en vrac
+## 3.7.1 — import de pièces en vrac
 - Fiche enseignant › **« ⇪ Importer des pièces… »** : un ou plusieurs fichiers, ou un ZIP, ajoutés d'un coup au dossier ;
   l'application propose ensuite de lancer la lecture OCR.
+
+## 3.7.0 — animations et touches signature
+- **Recherche rapide** : Ctrl K (ou « Rechercher » en haut) ouvre une fiche par nom, CIN ou matricule, ou va à un écran.
+- **Valider** pose un tampon « Validé », puis ouvre le dossier suivant de la liste.
+- Le nom cliqué dans la liste glisse jusqu'à la fiche ; J / K font glisser la fiche vers le dossier suivant / précédent.
+- **Lecture en direct** pendant le traitement OCR (page balayée, fil des dossiers et fichiers lus) et liseré lumineux
+  autour de la carte tant que l'OCR travaille.
+- Correction du RIB : les chiffres se rangent par blocs et la clé est vérifiée pendant la saisie.
+- Indicateurs qui comptent jusqu'à leur valeur, puis l'écart avec le calcul précédent ; zone source qui se dessine dans la
+  visionneuse ; écrans vides illustrés.
+- Tout s'arrête si Windows est réglé pour réduire les animations. Aucune règle de contrôle ne change.
+
+## 3.6.0 — trois thèmes au choix
+- **Paramètres › Apparence** : choisissez votre thème, **Majorelle** (bleu profond), **Merzouga** (sable et prune) ou
+  **Tadelakt** (chaux et brun), chacun en mode clair ou sombre. Le thème s'affiche dès le clic ; « Enregistrer » le garde.
+- Nouvelle présentation commune aux trois thèmes : menu en icônes à gauche (plus de place pour les données), panneaux
+  arrondis, Accueil avec un bandeau coloré et des indicateurs en barres segmentées, icônes nettes partout.
+- Les couleurs des statuts restent exactement celles de l'Excel. La couleur principale suit le thème, sauf si vous
+  cochez « Choisir ma propre couleur ».
 
 ## 3.5.4 — lecture OCR dans un dossier au nom accentué
 - Correction : l'application placée dans un dossier dont le nom contient des accents (ex. OneDrive « Université

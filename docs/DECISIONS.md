@@ -763,9 +763,77 @@ qu'après validation de l'utilisateur.
   Le dossier de l'application n'est toujours pas modifié. Au démarrage, les fichiers marqués illisibles pour cette
   raison sont remis en lecture.
 
-## Version 3.5.5 — import de pièces en vrac sur un profil (07/12/2026)
+### D-108 — Audit visuel : lisibilité du thème sombre et finitions de l'Accueil
+- Audit de l'interface 3.5.4 (ordinateur 1440 px et téléphone 390 px, thèmes clair et sombre, 15 écrans, mesure
+  automatique du contraste de chaque texte visible). Le thème clair est conforme AA ; 7 éléments du thème sombre
+  étaient sous le seuil (1,7 à 2,7:1) et le focus clavier sombre était à environ 2:1.
+- Corrections CSS uniquement (bloc final de `app.css`) : couleurs claires pour « Bloquant » / « À vérifier », le bouton
+  actif de la visionneuse, le sous-onglet actif, les icônes des tuiles et les chiffres rouges de la matrice ; contour de
+  focus bleu clair ; chiffre clé de l'Accueil sans l'ombre qui délavait le dégradé ; piste des anneaux visible à 0 % ;
+  tuiles « Aller à » alignées en haut. Palette des statuts Excel, comportement et logique inchangés.
+- Captures avant/après : `docs/captures/audit_d108/`.
 
-### D-108 — « Importer des pièces… » sur la fiche
+## Version 3.6.0 — trois thèmes au choix (demande du 06/12/2026)
+
+### D-109 — Thèmes Majorelle, Merzouga et Tadelakt (choix de l'utilisateur sur maquettes)
+- Choix validé par l'utilisateur sur la page de comparaison des directions visuelles : Majorelle (direction C), puis
+  Merzouga et Tadelakt parmi quatre candidats. Chaque thème existe en clair et en sombre (Paramètres › Apparence).
+- **Une structure commune** pour que changer de thème ne demande rien de réapprendre : rail d'icônes à gauche (libellés
+  courts sous l'icône, libellé complet au survol ; menu escamotable à libellés complets sous 900 px), panneaux arrondis
+  sans contour, boutons en pastille, bandeau de l'Accueil en aplat avec le motif du thème en filigrane (fichiers SVG
+  locaux `img/motif-*.svg`), indicateurs de l'Accueil en chiffres et barres segmentées (un segment par dossier jusqu'à
+  12 ; les anneaux vides à 0 % ne disaient rien). Les thèmes ne changent que des jetons (`css/themes.css`).
+- **Icônes** : un jeu SVG unique embarqué dans `index.html` (`icon()` dans `core.js`) remplace les caractères Unicode
+  (⌂ ▦ ⚙ ☰ 🗎 …) dont la taille et la graisse variaient selon la police Windows.
+- **Palette des statuts Excel inchangée** dans les six variantes ; aucun accent ne ressemble à un statut (bleu
+  Majorelle profond, prune, brun espresso). Contrastes AA mesurés pour chaque variante (texte, texte secondaire, liens,
+  texte blanc des boutons et du bandeau, repères graphiques à 3:1).
+- **Couleur principale** (cahier des charges § 11) : par défaut celle du thème ; « Choisir ma propre couleur » la
+  remplace (accent et bandeau). Reprise des réglages existants : l'ancienne couleur d'origine `#1f4e79` est traitée comme
+  « couleur du thème », toute autre couleur enregistrée reste un choix de l'utilisateur. Réglage `appearance` : ajout
+  des clés `skin` et `primary_custom` (aucune migration de base).
+- Police système conservée (Segoe UI Variable sous Windows 11, Segoe UI sinon) : aucun fichier ajouté. Le fond
+  photographique (3.5.3) reste proposé, voilé par le fond du thème. Avant connexion, la page d'accueil reprend le dernier
+  thème vu sur ce PC (stockage local du navigateur : nom du thème et mode seulement).
+- Parcours de bout en bout : un clic au centre d'une ligne de la grille pouvait tomber sur la poignée de
+  redimensionnement d'une colonne (géométrie modifiée par le rail) ; le parcours clique désormais sur la cellule du nom.
+  Ajouts : choix de Merzouga puis Tadelakt dans le parcours, deux tests de l'API (`test_themes_*`).
+
+## Version 3.7.0 — animations et touches signature (demande du 06/12/2026)
+
+### D-110 — Trois animations et six touches signature (validées par l'utilisateur sur démonstration)
+- **Aucune bibliothèque ajoutée** : la maquette utilisait Motion ; l'application utilise directement les API du
+  navigateur (Web Animations, View Transitions de Edge/Chrome), suffisantes ici. Rien à copier dans `web/vendor/`, aucun
+  appel réseau. Code dans `js/motion.js` et `css/motion.css`. Tout est coupé quand Windows demande de réduire les
+  animations : l'état final s'affiche directement. Aucune règle métier touchée ; palette des statuts Excel inchangée.
+- **A1 · Liste → fiche** : le nom cliqué (Enseignants, À traiter, priorités du tableau de bord) glisse jusqu'au titre de
+  la fiche ; J / K et « dossier suivant » font glisser la fiche latéralement. Navigateur sans View Transitions : affichage
+  direct, comme avant.
+- **A2 · Lecture en direct** (Traitement OCR et « Lire maintenant » de la fiche) : page balayée et fil des événements
+  réellement envoyés par la file (dossier en cours, fichier lu, dossier analysé, pause). Le moteur ne publie pas la
+  position des zones page par page : les cadres qui s'allument marquent un fichier lu, sans prétendre montrer sa position
+  (le publier demanderait de modifier le moteur, hors de cette demande).
+- **A3 · Valider** : un tampon « Validé » se pose sur la fiche, puis **le dossier suivant de la liste s'ouvre** (première
+  validation seulement, s'il existe un suivant ; la fenêtre de validation l'annonce). La validation elle-même ne change pas.
+- **S1 · Compteurs à ressort** (Accueil, Tableau de bord) : le chiffre monte avec un léger dépassement, puis l'écart avec
+  le calcul précédent apparaît (donnée déjà calculée par le serveur, avec sa date en infobulle).
+- **S2 · Zone source** : au clic sur 🔍, le cadre de la zone se trace puis son étiquette apparaît (au premier affichage
+  seulement, pas à chaque zoom).
+- **S3 · États vides illustrés** : À traiter, Fichiers non attribués, Partages, File d'attente OCR et Accueil « Tout est
+  à jour » (dessins SVG au trait aux couleurs du thème, phrase qui dit quoi faire ensuite).
+- **S4 · Liseré actif** : un trait lumineux fait le tour de la carte du traitement (Accueil, Traitement OCR) tant que
+  l'OCR travaille ; il s'arrête en pause et à la fin.
+- **S5 · Recherche rapide Ctrl K** (et bouton « Rechercher » en haut) : fiches par nom, prénom, CIN ou matricule (CIN et
+  matricule à partir de 4 caractères) et écrans. `/api/teachers/lookup` cherche aussi dans le CIN et le matricule et
+  renvoie seulement les 4 derniers caractères du CIN (`cin_tail`), jamais le CIN complet. Test : `test_recherche_rapide_*`.
+- **S6 · RIB vérifié en tapant** (correction manuelle du RIB) : chiffres rangés par blocs banque / ville / compte / clé,
+  clé modulo 97 confirmée d'une coche dès le 24ᵉ chiffre. Affichage seulement : le serveur refait le même contrôle à
+  l'enregistrement, comme avant.
+- Parcours de bout en bout adapté à A3 (tampon, ouverture du dossier suivant, retour avec K, validation vérifiée).
+
+## Version 3.7.1 — import de pièces en vrac sur un profil (07/12/2026)
+
+### D-111 — « Importer des pièces… » sur la fiche
 - Un ou plusieurs fichiers (PDF, images, Word) ou un ZIP qui les contient, rattachés d'un coup au dossier (500 Mo au
   plus par envoi, 60 Mo par fichier ; formats non pris en charge ignorés et listés). Type reconnu à la lecture (aucun
   type imposé). À la fin de l'envoi, l'application demande « Lancer la lecture OCR ? » ; « Lire maintenant » lit les
