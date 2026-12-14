@@ -23,6 +23,8 @@ Livrée comme **dossier portable Windows** + `ControleDossiers.exe`. Utilisateur
    demander d'abord. Autres décisions : les noter dans `docs/DECISIONS.md`.
 8. **Tester sous Wine avant toute livraison** (l'utilisateur n'a ni terminal ni Claude Desktop) : voir
    `docs/ANNEXE_B_BUILD_WINDOWS.md`. Ne jamais déclarer « fait » sans preuve (tests, captures, sorties).
+   **Et pas de livraison sans contrôle « Contrôle Windows » vert** (GitHub Actions, vrai Windows, dossier à accents :
+   D-112) sur le commit livré.
 
 ## Conventions
 - Interface, messages, guide, commentaires des règles métier : **français**. Code, noms de fichiers, API : anglais.

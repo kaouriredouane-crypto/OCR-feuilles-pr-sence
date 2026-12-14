@@ -838,3 +838,26 @@ qu'après validation de l'utilisateur.
   plus par envoi, 60 Mo par fichier ; formats non pris en charge ignorés et listés). Type reconnu à la lecture (aucun
   type imposé). À la fin de l'envoi, l'application demande « Lancer la lecture OCR ? » ; « Lire maintenant » lit les
   pièces non lues et recalcule le dossier. Opération annulable du journal.
+
+## Qualité — contrôle automatique sur un vrai Windows (feuille de route, phase 1, 14/12/2026)
+
+### D-112 — Contrôle Windows à chaque modification (GitHub Actions)
+- Constat : trois pannes réelles (pool de lecture cassé, chemin tessdata avec accents, export de sauvegarde) ont
+  échappé aux tests Linux et Wine. Wine ne reproduit pas fidèlement Windows (pages de code, chemins courts 8.3).
+- `.github/workflows/controle-windows.yml`, à chaque envoi touchant le code, les tests ou la fabrication :
+  1. **paquet** (Linux) : fabrique le dossier portable exactement comme une livraison (`build/ci/preparer_runtime.sh`
+     puis `build/build_portable.py`) ;
+  2. **tests** (Windows Server 2025) : toute la suite pytest, lancée depuis
+     `C:\CI\OneDrive - Université Exemple\Contrôle des dossiers` (nom à accents, comme le dossier OneDrive réel) ;
+  3. **parcours** (Windows) : décompresse le paquet dans ce même dossier, lance le vrai `ControleDossiers.exe`
+     (premier démarrage), déroule `tests/e2e/parcours.py`, puis vérifie par empreinte SHA-256 que le dossier du
+     programme n'a pas été modifié. Captures (fictives) conservées 7 jours.
+- Versions des dépendances figées dans `build/ci/requirements-runtime.txt` (celles du paquet 3.7.1) et
+  `build/ci/requirements-tests.txt` : le runtime livré et les tests utilisent les mêmes versions.
+- Les échecs sont résumés en annotations (`build/ci/resume_tests.py`) lisibles sans ouvrir les journaux.
+- Réseau : utilisé seulement pour fabriquer et tester sur les machines de GitHub ; l'application livrée n'en fait
+  toujours aucun usage (règle 4 inchangée). Données fictives uniquement.
+- Coût : dépôt privé ⇒ minutes GitHub Actions décomptées (Windows compte double). Un passage complet ≈ 1 h de
+  quota ; les envois qui ne touchent que la documentation ne déclenchent rien, et un envoi plus récent annule le
+  passage en cours sur la même branche.
+- Règle 8 de `CLAUDE.md` complétée : pas de livraison sans contrôle Windows vert.

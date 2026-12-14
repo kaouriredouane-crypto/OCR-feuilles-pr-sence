@@ -70,3 +70,13 @@ Le lanceur actuel démarre `runtime\pythonw.exe app\main.py` sans console (varia
 `ControleDossiers/` = `ControleDossiers.exe` + `runtime/` + `app/` + `tessdata/` + `referentiels/` +
 `Guide_utilisation.pdf` → `zip -qr -9 ControleDossiers.zip ControleDossiers` → `unzip -tq` → test sous Wine
 sur un jeu de données fictif → livraison. Windows SmartScreen avertira (exécutable non signé) : le guide l'explique.
+
+## B9. Contrôle automatique sur un vrai Windows (D-112)
+`.github/workflows/controle-windows.yml` refait à chaque envoi : fabrication du paquet (Linux), suite pytest sur
+Windows depuis un dossier à accents, premier lancement du vrai `ControleDossiers.exe` et parcours complet, puis
+vérification que le dossier du programme n'a pas été modifié. Préparer le runtime à la main revient à :
+```bash
+bash build/ci/preparer_runtime.sh      # build/winpy : Python 3.12 win-64 + roues figées (build/ci/requirements-runtime.txt)
+python build/build_portable.py dist
+```
+Wine reste utile pour essayer vite en local ; le contrôle Windows fait foi avant une livraison.
