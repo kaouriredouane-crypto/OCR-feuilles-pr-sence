@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<meta name="robots" content="noindex, nofollow">
+<title>__TITLE__ – instantané protégé</title>
+<style>
+:root { --primary: #1F4E79; --border: #cfd6de; --muted: #5b6878; --bg: #f5f7fa; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; background: var(--bg); color: #1d2733; }
+header { background: var(--primary); color: #fff; padding: .7rem 1.2rem; font-weight: 600; }
+main { max-width: 1400px; margin: 0 auto; padding: 1rem 1.2rem 3rem; }
+.card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem; margin: 1rem 0; }
+.lock { max-width: 460px; margin: 3rem auto; }
+label { display: block; font-weight: 600; margin: .6rem 0 .3rem; }
+input { font: inherit; padding: .45rem .6rem; border: 1px solid var(--border); border-radius: 6px; width: 100%; }
+button { font: inherit; padding: .45rem 1rem; border-radius: 6px; border: 1px solid var(--primary); background: var(--primary); color: #fff; cursor: pointer; margin-top: .8rem; }
+.muted { color: var(--muted); } .small { font-size: .88em; }
+.err { color: #b3261e; font-weight: 600; } .warn { background: #fff4dc; border-left: 4px solid #b26a00; padding: .5rem .8rem; }
+.kpis { display: flex; flex-wrap: wrap; gap: .6rem; } .kpi { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: .5rem .8rem; min-width: 130px; }
+.kpi b { display: block; font-size: 1.4rem; } .kpi span { color: var(--muted); font-size: .85em; }
+h2 { color: var(--primary); font-size: 1.05rem; } .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1rem; }
+.bar { display: grid; grid-template-columns: 38% 1fr 3rem; align-items: center; gap: .4rem; margin: .2rem 0; font-size: .9em; }
+.bar i { display: block; height: .9rem; background: #E06666; border-radius: 3px; }
+table { border-collapse: collapse; width: 100%; font-size: .88em; } th, td { border: 1px solid var(--border); padding: .25rem .4rem; text-align: left; vertical-align: top; }
+th { background: #e8f0f8; position: sticky; top: 0; } .wrap { max-height: 70vh; overflow: auto; }
+td.st-ok { background: #C6EFCE; } td.st-ko { background: #FFC7CE; } td.st-av { background: #FFC000; } td.st-corrige { background: #DDEBF7; } td.st-absent { color: #C00000; }
+tr.row-jaune td { background-color: #FFF2CC; } tr.row-bleu td { background-color: #DDEBF7; }
+@media print { header, .noprint { display: none; } .wrap { max-height: none; overflow: visible; } }
+</style>
+</head>
+<body>
+<header>Contrôle des dossiers vacataires – instantané protégé (lecture seule)</header>
+<main id="main">
+  <div class="card lock" id="lock">
+    <h1 style="font-size:1.3rem">__TITLE__</h1>
+    <p>Ce fichier est <b>chiffré</b>. Saisissez le mot de passe que l'expéditeur vous a communiqué (par un autre canal).</p>
+    <p class="small muted">Valable jusqu'au <b>__EXPIRES__</b>. Rien n'est envoyé sur Internet : le déchiffrement se fait sur votre ordinateur.</p>
+    <form id="f"><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="off" autofocus>
+      <button type="submit" id="go">Ouvrir</button></form>
+    <p id="msg" class="err" role="alert"></p>
+    <p class="small muted">Note : un fichier copié ne peut pas être révoqué à distance ; la date limite est contrôlée par cette page
+      d'après l'horloge de votre ordinateur.</p>
+  </div>
+</main>
+<script>
+"use strict";
+const BLOB = __BLOB__;
+(function () {
+  const meta = JSON.parse(BLOB.meta);
+  const $ = (id) => document.getElementById(id);
+  const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const esc = (v) => String(v === null || v === undefined ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function expired() { const d = new Date(); const today = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return today > meta.expires; }
+  if (expired()) { $("f").remove(); $("msg").textContent = "Cet instantané a expiré : demandez une version à jour à son auteur."; return; }
+  if (!window.crypto || !crypto.subtle) { $("msg").textContent = "Ce navigateur ne permet pas le déchiffrement (ouvrez le fichier avec Chrome, Edge ou Firefox récents)."; return; }
+  $("f").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("msg").textContent = ""; $("go").disabled = true; $("go").textContent = "Déchiffrement…";
+    try {
+      const enc = new TextEncoder();
+      const base = await crypto.subtle.importKey("raw", enc.encode($("pw").value), "PBKDF2", false, ["deriveKey"]);
+      const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(BLOB.salt), iterations: meta.iter, hash: "SHA-256" },
+        base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(BLOB.iv), additionalData: enc.encode(BLOB.meta) }, key, b64(BLOB.ct));
+      render(JSON.parse(new TextDecoder().decode(plain)));
+    } catch (err) {
+      $("msg").textContent = "Mot de passe incorrect (ou fichier modifié).";
+      $("go").disabled = false; $("go").textContent = "Ouvrir"; $("pw").select();
+    }
+  });
+
+  function bars(items, fmtv, color) {
+    if (!items.length) return '<p class="muted">Aucune donnée.</p>';
+    const max = Math.max(...items.map((x) => x[1]), 1);
+    return items.map(([l, v]) => `<div class="bar"><span>${esc(l)}</span><i style="width:${Math.max(2, (100 * v) / max)}%;background:${color ? color(v) : "#E06666"}"></i><span>${esc(fmtv ? fmtv(v) : v)}</span></div>`).join("");
+  }
+  function render(p) {
+    let html = `<h1 style="font-size:1.4rem">${esc(p.title)}</h1><p class="muted small">Édité le ${esc(p.created)}${p.filter_label ? " – " + esc(p.filter_label) : ""} · valable jusqu'au ${esc(meta.expires.split("-").reverse().join("/"))}</p>`;
+    if (p.dashboard) {
+      const d = p.dashboard; const groups = {};
+      for (const k of Object.values(d.kpis)) (groups[k.group] = groups[k.group] || []).push(`<div class="kpi"><b>${esc(k.value)}${k.pct !== undefined ? ` <small>(${esc(k.pct)} %)</small>` : ""}</b><span>${esc(k.label)}</span></div>`);
+      html += `<div class="card"><h2 style="font-size:1.2rem">Tableau de bord</h2>` + Object.entries(groups).map(([g, it]) => `<h2>${esc(g)}</h2><div class="kpis">${it.join("")}</div>`).join("") + `</div>`;
+      const c = d.charts;
+      html += `<div class="grid2"><div class="card"><h2>Pièces manquantes les plus fréquentes</h2>${bars(c.pieces_manquantes)}</div>`
+        + `<div class="card"><h2>Avancement de la validation</h2>${bars(c.validation, null, () => "#5B9BD5")}</div>`
+        + `<div class="card"><h2>Secteur d'origine</h2>${bars(c.secteur, null, () => "#1F4E79")}</div>`
+        + `<div class="card"><h2>Score moyen par département</h2>${bars(c.score_departement, (v) => v + " %", (v) => (v >= 80 ? "#63BE7B" : v >= 50 ? "#F4B183" : "#E06666"))}</div></div>`;
+    }
+    if (p.list) {
+      const L = p.list;
+      const cell = (r, k) => { const v = r[k]; if (k === "badges") return (v || []).join(", "); if ((k === "score" || k === "rib_score") && v !== null && v !== "" && v !== undefined) return v + " %"; return v; };
+      html += `<div class="card"><h2 style="font-size:1.2rem">Liste des enseignants (${L.rows.length})</h2><p class="noprint"><input id="q" type="search" placeholder="Rechercher…" style="max-width:360px"></p>`
+        + `<div class="wrap"><table><thead><tr>${L.columns.map((c) => `<th>${esc(c.title)}</th>`).join("")}</tr></thead><tbody id="tb">`
+        + L.rows.map((r) => `<tr${r._row ? ` class="row-${esc(r._row)}"` : ""}>${L.columns.map((c) => `<td${r._st[c.field] ? ` class="st-${esc(r._st[c.field])}"` : ""}>${esc(cell(r, c.field))}</td>`).join("")}</tr>`).join("")
+        + `</tbody></table></div><p class="small muted">Vert = conforme · orange = à vérifier · rouge = non conforme · texte rouge = pièce absente · ligne jaune = score &lt; 80 % · ligne bleue = validé puis modifié.</p></div>`;
+    }
+    document.getElementById("main").innerHTML = html;
+    const q = document.getElementById("q");
+    if (q) q.addEventListener("input", () => { const t = q.value.toLowerCase(); for (const tr of document.getElementById("tb").rows) tr.style.display = !t || tr.textContent.toLowerCase().includes(t) ? "" : "none"; });
+  }
+})();
+</script>
+</body>
+</html>

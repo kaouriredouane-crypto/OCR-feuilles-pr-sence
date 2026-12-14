@@ -1,0 +1,22 @@
+CONTRÔLE DES DOSSIERS VACATAIRES — démarrage rapide
+====================================================
+
+1. Extrayez TOUT le ZIP (clic droit > « Extraire tout… ») dans un dossier de votre choix,
+   par exemple Documents\ControleDossiers. Ne lancez pas le programme depuis l'intérieur du ZIP.
+2. Double-cliquez sur ControleDossiers.exe.
+   - Windows peut afficher « Windows a protégé votre ordinateur » (programme non signé) :
+     cliquez sur « Informations complémentaires » puis « Exécuter quand même ».
+3. Votre navigateur s'ouvre sur l'application. À la première ouverture, choisissez votre mot de passe
+   et NOTEZ le code de secours affiché (une seule fois).
+4. Pour arrêter : bouton « Quitter l'application » en haut à droite.
+   Un nouveau double-clic sur ControleDossiers.exe rouvre simplement le navigateur.
+
+Ordre conseillé : onglet Imports → 1. l'extrait SI (Excel ou CSV), puis 2. les pièces (ZIP ou dossier),
+puis onglet Traitement OCR. Pour vous entraîner sans risque, utilisez les fichiers fictifs du dossier « exemples ».
+
+Partage avec des collègues (onglet Partages) : à la première activation de « Partage actif », Windows peut afficher
+« Le Pare-feu Windows a bloqué certaines fonctionnalités ». Cochez seulement « Réseaux privés » puis « Autoriser
+l'accès ». Tant que le partage est désactivé, rien n'est accessible depuis le réseau.
+
+Vos données (chiffrées) sont dans %LOCALAPPDATA%\ControleDossiers — jamais dans ce dossier.
+Aucune donnée ne quitte votre PC. Guide complet : Guide_utilisation.pdf (dans ce dossier, ou lien en bas de l'application).

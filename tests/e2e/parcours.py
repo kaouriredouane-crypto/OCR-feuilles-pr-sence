@@ -1,0 +1,792 @@
+"""Parcours de bout en bout dans un navigateur headless (données fictives).
+
+  python parcours.py <url> <dossier_de_travail> [--chemin-zip-vu-par-le-serveur Z:\\...]
+
+Crée le compte, importe un extrait SI fictif, importe le ZIP des contrats fictifs, lance l'OCR, consulte la grille et
+le détail, télécharge l'export « Format modèle OCR ». Captures d'écran dans <dossier>/captures. Échoue au moindre
+message d'erreur dans la console du navigateur ou réponse HTTP ≥ 500.
+"""
+import os
+import re
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+from app.conftest import CONTRATS, make_si_xlsx, make_zip, si_row  # noqa: E402
+
+PASSWORD = "phrase de passe fictive 2026"
+TEACHERS = [("FICTIF", "Youssef", "ZZ100001", "Médecine", "Professeur de l'enseignement supérieur"),
+            ("EXEMPLE", "Salma", "ZZ100002", "Médecine dentaire", "Médecin"),
+            ("TESTEUR", "Karim", "ZZ100003", "Pharmacie", "Médecin"),
+            ("MODELE", "Hind", "ZZ100004", "Médecine", "Médecin"),
+            ("ESSAI", "Omar", "ZZ100005", "Médecine", "Médecin"),
+            ("FICTIF", "Nadia", "ZZ100006", "Médecine", "Médecin spécialiste"),
+            ("SANS", "Fichier", "ZZ100007", "Pharmacie", "Médecin"),
+            ("PERMANENT", "Exemple", "ZZ100008", "Médecine", "Médecin")]
+ZIP = {"FICTIF Youssef/Contrat_FICTIF_Youssef_both.pdf": "Contrat_FICTIF_Youssef_both.pdf",
+       "Contrat_EXEMPLE_Salma_inst.pdf": "Contrat_EXEMPLE_Salma_inst.pdf",
+       "Divers/Contrat_TESTEUR_Karim_none.pdf": "Contrat_TESTEUR_Karim_none.pdf",
+       "Contrat_MODELE_Hind_vac_black.pdf": "Contrat_MODELE_Hind_vac_black.pdf",
+       "Contrat_ESSAI_Omar_ar.pdf": "Contrat_ESSAI_Omar_ar.pdf",
+       "Nadia/Convention_UPM_FICTIF_Nadia_complet.pdf": "Convention_UPM_FICTIF_Nadia_complet.pdf",
+       "Contrat_numerique_vide.pdf": "Contrat_numerique_vide.pdf"}
+
+
+def _pdf_texte(path, lignes):
+    """PDF texte fictif (autorisation) : lu comme « texte du PDF » par le moteur."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(path, pagesize=A4)
+    y = 780
+    for ln in lignes:
+        c.drawString(60, y, ln)
+        y -= 22
+    c.save()
+    return path
+
+
+def fixtures(work):
+    rows = [si_row(n, p, c, grade=g, dep=d, statut="Permanent" if n == "PERMANENT" else "Vacataire")
+            for n, p, c, d, g in TEACHERS]
+    rows.append(si_row(".", ".", "", grade="", dep="Pôle Santé"))          # ligne vide du SI (cas réel du 26/11/2026)
+    si = make_si_xlsx(os.path.join(work, "extrait_SI_fictif.xlsx"), rows)
+    entries = {k: os.path.join(CONTRATS, v) for k, v in ZIP.items()}
+    entries["FICTIF Youssef/Autorisation_FICTIF_Youssef.pdf"] = _pdf_texte(os.path.join(work, "_aut1.pdf"), [
+        "UNIVERSITE FICTIVE - FACULTE DE MEDECINE", "AUTORISATION D'ENSEIGNER",
+        "Le Doyen autorise le Pr FICTIF Youssef a assurer des vacations", "au titre de l'annee universitaire 2026-2027.",
+        "Volume horaire : 40 heures", "Fait le 15/09/2026"])
+    entries["Contrat_MODELE_Hind_autorisation.pdf"] = _pdf_texte(os.path.join(work, "_aut2.pdf"), [
+        "UNIVERSITE FICTIVE - FACULTE DE MEDECINE", "AUTORISATION D'ENSEIGNER",
+        "Le Doyen autorise Dr MODELE Hind a assurer des vacations", "au titre de l'annee universitaire 2025-2026.",
+        "Fait le 20/09/2025"])
+    z = make_zip(os.path.join(work, "pieces_fictives.zip"), entries)
+    for f in ("_aut1.pdf", "_aut2.pdf"):
+        os.remove(os.path.join(work, f))
+    liste = make_si_xlsx(os.path.join(work, "liste_activite_fictive.xlsx"),
+                         [{"N° CIN": c, "Semestre": "S1", "Pôle": "Santé"} for _n, _p, c, _d, _g in TEACHERS[:4]] +
+                         [{"N° CIN": "ZZ100006", "Semestre": "S2", "Pôle": "Santé"}], ["N° CIN", "Semestre", "Pôle"])
+    return si, z, liste
+
+
+def fixtures_reserve(work):
+    """3.4 : fichiers d'enseignants absents de l'extrait SI (réserve) et extrait SI suivant. Données fictives."""
+    a = _pdf_texte(os.path.join(work, "_r1.pdf"), ["UNIVERSITE FICTIVE", "ATTESTATION DE TRAVAIL",
+                                                   "Le Dr ABSENT Futur exerce dans notre etablissement.", "Fait le 02/10/2026"])
+    b = _pdf_texte(os.path.join(work, "_r2.pdf"), ["ROYAUME DU MAROC", "CARTE NATIONALE D'IDENTITE ELECTRONIQUE",
+                                                   "N ZZ100006", "Valable jusqu'au 01/01/2034"])
+    c = _pdf_texte(os.path.join(work, "_r3.pdf"), ["UNIVERSITE FICTIVE", "ATTESTATION",
+                                                   "Nous attestons que Monsieur ESSAI Omar a assure des vacations.",
+                                                   "Fait le 05/10/2026"])
+    entries = {"Scans enseignants/ABSENT Futur.pdf": a, "Scans enseignants/scan_0042.pdf": b,
+               "Scans enseignants/attestation_2026_10.pdf": c}
+    fillers = []
+    for i in range(1, 21):                       # liste assez longue pour vérifier que la position est conservée
+        f = _pdf_texte(os.path.join(work, f"_f{i}.pdf"), ["DOCUMENT FICTIF", f"Piece de remplissage numero {i}"])
+        entries[f"Lot divers/INCONNU Personne {i:02d}.pdf"] = f
+        fillers.append(f)
+    z2 = make_zip(os.path.join(work, "pieces_reserve_fictives.zip"), entries)
+    for f in [a, b, c] + fillers:
+        os.remove(f)
+    rows = [si_row(n, p, cin, grade=g, dep=d, statut="Permanent" if n == "PERMANENT" else "Vacataire")
+            for n, p, cin, d, g in TEACHERS] + [si_row("ABSENT", "Futur", "ZZ100009", grade="Médecin", dep="Médecine")]
+    si2 = make_si_xlsx(os.path.join(work, "extrait_SI_fictif_suivant.xlsx"), rows)
+    return z2, si2
+
+
+def main(url, work, zip_for_server=None, legacy=False):
+    from playwright.sync_api import expect, sync_playwright
+    os.makedirs(os.path.join(work, "captures"), exist_ok=True)
+    si, z, liste = fixtures(work)
+    z2, si2 = fixtures_reserve(work)
+    import zipfile
+    cv = _pdf_texte(os.path.join(work, "_cv35.pdf"), ["CURRICULUM VITAE", "Nom : NOUVEAU", "Prenom : Profil",
+                                                    "Experience professionnelle", "Formation", "Langues"])
+    vrac1 = _pdf_texte(os.path.join(work, "Attestation_vrac_fictive.pdf"), ["ATTESTATION DE TRAVAIL", "Le Dr NOUVEAU Profil (fictif)"])
+    vrac2 = _pdf_texte(os.path.join(work, "Diplome_vrac_fictif.pdf"), ["DIPLOME DE DOCTORAT EN MEDECINE", "NOUVEAU Profil (fictif)"])
+    z3 = os.path.join(work, "piece_non_lue_fictive.zip")
+    rib = _pdf_texte(os.path.join(work, "_rib35.pdf"), ["RELEVE D'IDENTITE BANCAIRE (FICTIF)", "Titulaire : PROFIL-MODIFIE NOUVEAU"])
+    with zipfile.ZipFile(z3, "w") as zf:
+        zf.write(cv, "Divers/E100099.pdf")
+        zf.write(rib, "RIB/Profil-Modifie NOUVEAU.pdf")         # prénom avant nom : rattachement signalé (3.5.1)
+    os.remove(cv); os.remove(rib)
+    problems = []
+    shots = []
+
+    def shot(page, name):
+        p = os.path.join(work, "captures", name + ".png")
+        # notifications masquées sur les captures (sauf quand elles sont le sujet), pour le guide d'utilisation
+        keep = name in ("11_fiche_correction_validation",)
+        page.evaluate("k => { const t = document.getElementById('toasts'); if (t && !k) t.style.visibility = 'hidden'; }",
+                      keep)
+        page.screenshot(path=p)
+        page.evaluate("() => { const t = document.getElementById('toasts'); if (t) t.style.visibility = ''; }")
+        shots.append(p)
+
+    with sync_playwright() as pw:
+        exe = os.environ.get("CHROMIUM") or "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome"
+        browser = pw.chromium.launch(executable_path=exe if os.path.exists(exe) else None)
+        ctx = browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR",
+                                  accept_downloads=True, reduced_motion="reduce")
+        page = ctx.new_page()
+        page.on("console", lambda m: problems.append(f"console {m.type}: {m.text}") if m.type == "error" else None)
+        page.on("pageerror", lambda e: problems.append(f"erreur JS : {e}"))
+        page.on("response", lambda r: problems.append(f"HTTP {r.status} {r.url}") if r.status >= 500 else None)
+        # une image remplacée avant la fin de son chargement est abandonnée par le navigateur (ERR_ABORTED) : normal
+        page.on("requestfailed", lambda r: problems.append(f"requête échouée {r.url} ({r.failure})")
+                if "/api/events" not in r.url and "ERR_ABORTED" not in (r.failure or "") else None)
+
+        # 1. première connexion
+        page.goto(url)
+        page.fill("#pw1", PASSWORD)
+        page.fill("#pw2", PASSWORD)
+        shot(page, "01_creation_compte")
+        page.click("text=Créer mon compte")
+        expect(page.locator(".code-box")).to_be_visible()
+        shot(page, "02_code_de_secours")
+        page.click("text=J'ai noté mon code")
+        # 3.5 : la rubrique Accueil est le premier écran (invite à importer l'extrait SI tant que rien n'est importé)
+        expect(page.locator("h1.home-title", has_text="Commençons par l'extrait SI")).to_be_visible()
+        page.click("a[data-tab=tableau-de-bord]")
+        expect(page.locator("h1", has_text="Tableau de bord")).to_be_visible()
+        expect(page.locator(".notice", has_text="Aucun enseignant pour ce filtre")).to_be_visible()
+        page.click("a[data-tab=imports]")
+
+        if legacy:                         # reprise de l'ancien cache v1.8 (D-018), avant tout traitement
+            page.click("a[data-tab=traitement]")
+            expect(page.locator("h2", has_text="Lectures de l'ancienne version")).to_be_visible()
+            shot(page, "02b_ancien_cache_trouve")
+            page.click("text=Reprendre les lectures")
+            expect(page.locator(".notice", has_text="ont été reprises et chiffrées")).to_be_visible(timeout=60_000)
+            page.click("text=Supprimer l'ancien dossier non chiffré")
+            page.locator(".modal button", has_text="Supprimer").click()
+            expect(page.locator("h2", has_text="Lectures de l'ancienne version")).to_be_hidden()
+            page.click("a[data-tab=imports]")
+
+        # 2. pièces AVANT l'extrait SI (cas réel signalé le 24/11/2026), avec le bouton « Choisir un fichier ZIP… »
+        expect(page.locator("h1", has_text="Imports")).to_be_visible()
+        for titre in ("Qualité de l'extrait SI", "Reprise de votre fichier de l'ancienne version (v1.8)"):
+            expect(page.locator("h2", has_text=titre)).to_be_visible()      # toutes les cartes de l'onglet
+        expect(page.locator(".notice.warn", has_text="Importez d'abord l'extrait SI")).to_be_visible()
+        with page.expect_file_chooser() as fc:
+            page.click("text=Choisir un fichier ZIP…")
+        fc.value.set_files(z)
+        expect(page.locator("h2", has_text="Fichiers non attribués (9)")).to_be_visible(timeout=120_000)
+        expect(page.locator(".notice.warn", has_text="seront rattachés automatiquement")).to_be_visible()
+        shot(page, "03_zip_importe_avant_extrait")
+
+        # 3. extrait SI : correspondance → récapitulatif → validation → rattachement automatique
+        page.set_input_files("#si-file", si)
+        page.click("text=Lire le fichier")
+        expect(page.locator("h2", has_text="Correspondance des colonnes")).to_be_visible()
+        shot(page, "04_correspondance_colonnes")
+        page.click("text=Continuer : voir les écarts")
+        expect(page.locator("h2", has_text="Récapitulatif du premier import")).to_be_visible()
+        shot(page, "05_recapitulatif_import")
+        page.click("text=Valider l'import")
+        expect(page.locator(".modal h2", has_text="Lancer le traitement")).to_be_visible(timeout=60_000)
+        page.locator(".modal button", has_text="Annuler").click()
+        expect(page.locator("h2", has_text="Fichiers non attribués (1)")).to_be_visible()
+        shot(page, "06_fichiers_rattaches")
+        # qualité de l'extrait SI : la ligne « . . » est proposée (cochée) et exclue définitivement
+        q = page.locator("div.card", has=page.locator("h2", has_text="Qualité de l'extrait SI"))
+        expect(q.locator("td", has_text="identité invalide")).to_be_visible()
+        q.locator("button", has_text="Exclure définitivement la sélection").click()
+        page.locator(".modal button", has_text="Exclure définitivement").click()
+        expect(page.locator(".toast.ok", has_text="fiche(s) exclue(s)")).to_be_visible()
+        expect(q.locator("summary", has_text="Exclusions mémorisées (1)")).to_be_visible()
+        shot(page, "06b_qualite_extrait_si")
+        page.click("a[data-tab=traitement]")
+
+        # 4. traitement OCR
+        expect(page.locator("h1", has_text="Traitement OCR")).to_be_visible()
+        page.locator("button", has_text="Traiter les").click()
+        time.sleep(2)
+        shot(page, "07_traitement_en_cours")
+        expect(page.locator("h2", has_text="terminé")).to_be_visible(timeout=600_000)
+        if legacy:
+            expect(page.locator("p", has_text="Fichiers à lire : 0 / 0")).to_be_visible()
+        shot(page, "08_traitement_termine")
+
+        # 5. enseignants
+        page.click("a[data-tab=enseignants]")
+        expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
+        n_rows = page.locator(".tabulator-row").count()
+        assert n_rows == 7, f"{n_rows} lignes (7 vacataires attendus, permanent masqué)"
+        shot(page, "09_grille_enseignants")
+        # clic sur la cellule du nom : le centre de la ligne peut tomber sur une poignée de redimensionnement de colonne
+        page.locator(".tabulator-row", has_text="Nadia").first.locator(".tabulator-cell").first.click()
+        # fiche enseignant (phase 2) : valeurs, visionneuse, source surlignée du contrat
+        expect(page.locator("h1", has_text="FICTIF Nadia")).to_be_visible()
+        row = page.locator("table.valeurs tr", has_text="Contrat")
+        expect(row).to_contain_text("Oui – signé et légalisé")
+        row.locator("button[title='Voir la pièce source']").click()
+        expect(page.locator(".hl-sig")).to_be_visible(timeout=120_000)
+        expect(page.locator(".hl-legal")).to_be_visible()
+        page.wait_for_function("() => { const i = document.querySelector('.viewer img'); "
+                               "return i && i.complete && i.naturalWidth > 0; }")
+        page.wait_for_timeout(800)                                  # défilement vers la zone surlignée
+        shot(page, "10_fiche_visionneuse_signature")
+        # correction refusée (clé RIB fausse) puis correction acceptée, puis validation
+        rib = page.locator("table.valeurs tr", has_text="RIB").first
+        rib.locator("button[title='Corriger']").click()
+        rib.locator("input").first.fill("011780000012345678901299")
+        rib.locator("button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.error", has_text="Clé RIB invalide")).to_be_visible()
+        rib.locator("button", has_text="Annuler").click()
+        sect = page.locator("table.valeurs tr", has_text="Privé/public")
+        sect.locator("button[title='Corriger']").click()
+        sect.locator("select").select_option("Privé")
+        sect.locator("button", has_text="Enregistrer").click()
+        expect(page.locator("table.valeurs tr", has_text="Privé/public")).to_contain_text("corrigé le")
+        page.click("text=✓ Valider le dossier")
+        page.locator(".modal textarea").fill("Dossier fictif contrôlé")
+        page.locator(".modal button", has_text="Valider").click()
+        # 3.7 (A3) : le tampon « Validé » se pose, puis le dossier suivant de la liste s'ouvre ; retour avec K
+        expect(page.locator(".stamp")).to_be_attached()
+        shot(page, "11a_fiche_tampon_valide")
+        expect(page.locator(".toast", has_text="Dossier suivant").last).to_be_visible()
+        expect(page.locator(".fiche-left h1")).not_to_contain_text("Nadia")
+        page.wait_for_timeout(500)
+        page.keyboard.press("k")
+        expect(page.locator(".fiche-left h1")).to_contain_text("Nadia")
+        expect(page.locator(".notice", has_text="Validé le")).to_be_visible()
+        shot(page, "11_fiche_correction_validation")
+        page.click("a[data-tab=enseignants]")
+        expect(page.locator(".tabulator-row", has_text="Nadia").first).to_contain_text("Validé")
+
+        # 6. export « Format modèle OCR »
+        page.click("a[data-tab=exports]")
+        ocr_card = page.locator("div.card", has=page.locator("h2", has_text="Format modèle OCR"))
+        ocr_card.locator("label", has_text="Adresse mail").locator("input").check()
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("text=Télécharger le fichier Excel")
+        out = os.path.join(work, "export_format_modele_OCR.xlsx")
+        dl.value.save_as(out)
+        shot(page, "12_export")
+        from openpyxl import load_workbook
+        ws = load_workbook(out).worksheets[0]
+        hdr = [c.value for c in ws[2]]
+        assert hdr[2] == " Departement d'attache" and hdr[3] == "Grade" and hdr[-1] == "SI – Adresse mail", hdr
+        assert ws.max_row == 2 + 7
+        # reprise d'un fichier au format v1.8 (ici l'export qu'on vient de produire) : écran de confirmation
+        page.click("a[data-tab=imports]")
+        page.set_input_files("#mig-file", out)
+        page.click("text=Analyser le fichier")
+        expect(page.locator("h2", has_text="Reprise du fichier v1.8 – à confirmer")).to_be_visible()
+        expect(page.locator(".kpi", has_text="lignes")).to_contain_text("7")
+        shot(page, "12b_reprise_v18")
+        page.locator("button", has_text="Abandonner").last.click()
+        expect(page.locator("h2", has_text="Reprise de votre fichier de l'ancienne version (v1.8)")).to_be_visible()
+
+        # 7. périodes et autorisations (v2.1) : liste d'activité, suivi, autorisations par année
+        page.click("a[data-tab=periodes]")
+        expect(page.locator("h2", has_text="Autorisations")).to_be_visible()
+        expect(page.locator("#annee-cour")).to_have_value("2026-2027")
+        page.set_input_files("#act-file", liste)
+        page.click("text=Lire la liste")
+        expect(page.locator("h2", has_text="Liste d'activité – réglages")).to_be_visible()
+        shot(page, "13_liste_activite_reglages")
+        page.click("text=Continuer : voir le récapitulatif")
+        expect(page.locator("h2", has_text="Récapitulatif – mode « compléter »")).to_be_visible()
+        page.click("text=Valider la liste")
+        expect(page.locator(".kpi.clic").nth(0)).to_contain_text("5")      # année : 4 au S1 + 1 au S2
+        expect(page.locator(".kpi.clic").nth(1)).to_contain_text("4")      # S1
+        aut = page.locator("div.card", has=page.locator("h2", has_text="Autorisations"))
+        expect(aut.locator("td", has_text="Autorisation 2026-2027 présente")).to_be_visible()
+        expect(aut.locator("td", has_text="année antérieure seulement (2025-2026)")).to_be_visible()
+        shot(page, "14_periodes_et_autorisations")
+        page.locator(".kpi.clic").nth(1).click()                     # « actifs » du S1 → liste filtrée
+        expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
+        assert page.locator(".tabulator-row").count() == 4, page.locator(".tabulator-row").count()
+        # clic sur la cellule du nom : le centre de la ligne peut tomber sur une poignée de redimensionnement de colonne
+        page.locator(".tabulator-row", has_text="Youssef").first.locator(".tabulator-cell").first.click()
+        expect(page.locator("h1", has_text="FICTIF Youssef")).to_be_visible()
+        expect(page.locator(".fiche-left")).to_contain_text("Autorisation 2026-2027 présente")
+        expect(page.locator(".fiche-left")).to_contain_text("2026-2027 S1")
+        shot(page, "15_fiche_autorisation_periode")
+
+        # tableau de bord (phase 3) : indicateurs, graphiques, indicateur cliqué → grille filtrée, PDF
+        page.click("a[data-tab=tableau-de-bord]")
+        expect(page.locator("h2", has_text="Priorités")).to_be_visible()
+        page.wait_for_function("() => document.querySelectorAll('.chart-box canvas').length >= 5")
+        page.wait_for_timeout(500)
+        expect(page.locator("button.kpi[data-kpi=actifs] b")).to_have_text("4")          # période en cours (S1)
+        shot(page, "19_tableau_de_bord")
+        page.screenshot(path=os.path.join(work, "captures", "19b_tableau_de_bord_complet.png"), full_page=True)
+        # 3.3 : analyses (entonnoir, conformité, Pareto…) et matrice des départements, pour le guide
+        page.locator("h2", has_text="Entonnoir de traitement").scroll_into_view_if_needed()
+        page.evaluate("() => { document.querySelector('.dash-grid').scrollIntoView({block: 'start'}); window.scrollBy(0, -96); }")
+        page.wait_for_timeout(300)
+        shot(page, "19c_tableau_de_bord_analyses")
+        page.evaluate("() => { document.querySelector('table.heatmap').closest('.card').scrollIntoView({block: 'start'}); window.scrollBy(0, -96); }")
+        page.wait_for_timeout(300)
+        shot(page, "19d_matrice_departements")
+        page.evaluate("() => window.scrollTo(0, 0)")
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("text=Exporter en PDF")
+        pdf = os.path.join(work, "tableau_de_bord.pdf")
+        dl.value.save_as(pdf)
+        import fitz
+        doc = fitz.open(pdf)
+        assert "Tableau de bord" in doc[0].get_text() and sum(len(p.get_images()) for p in doc) >= 5
+        page.locator("button.kpi[data-kpi=actifs]").click()
+        expect(page.locator(".kpi-banner", has_text="Enseignants")).to_be_visible()
+        expect(page.locator(".tabulator-row").first).to_be_visible(timeout=30_000)
+        assert page.locator(".tabulator-row").count() == 4, page.locator(".tabulator-row").count()
+        shot(page, "20_indicateur_vers_grille")
+        page.click("text=Retirer ce filtre")
+
+        # export personnalisé (phase 3) : modèle « Paie » → CSV, masquage, enregistrement d'un modèle
+        page.click("a[data-tab=exports]")
+        expect(page.locator("h2", has_text="Export personnalisé")).to_be_visible()
+        page.select_option("#exp-tpl", label="Dossiers incomplets")
+        expect(page.locator("#exp-name")).to_have_value("Dossiers incomplets")
+        page.select_option("#exp-format", "csv")
+        page.select_option("#exp-kpi", "")
+        page.locator(".exp-avail label", has_text="Banque").first.locator("input").check()
+        shot(page, "21_export_personnalise")
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("#exp-go")
+        csvp = os.path.join(work, "export_personnalise.csv")
+        dl.value.save_as(csvp)
+        import csv as _csv
+        with open(csvp, encoding="utf-8-sig") as fh:
+            lines = list(_csv.reader(fh, delimiter=";"))
+        assert lines[0][0] == "Nom" and lines[0][-1] == "Banque" and len(lines) == 1 + 4, lines[:2]
+        page.fill("#exp-name", "Mon modèle fictif")
+        page.click("text=Enregistrer comme nouveau modèle")
+        expect(page.locator(".toast.ok", has_text="Modèle « Mon modèle fictif » enregistré")).to_be_visible()
+        expect(page.locator("#exp-tpl option:checked")).to_have_text("Mon modèle fictif")
+
+        # partages (phase 3) : activer, créer un lien, l'ouvrir comme un collègue, révoquer
+        page.click("a[data-tab=partages]")
+        expect(page.locator("h2", has_text="Partage sur le réseau local")).to_be_visible()
+        page.click("#share-on")
+        expect(page.locator(".badge", has_text="Partage actif")).to_be_visible(timeout=20_000)
+        page.fill("#sh-recipient", "Collègue fictif")
+        page.locator("label", has_text="Fiches enseignants").locator("input").check()
+        page.click("#sh-create")
+        link = page.locator("#sh-link").input_value()
+        shot(page, "22_lien_de_partage")
+        page.locator(".modal button", has_text="J'ai copié le lien").click()
+        import re as _re
+        local = _re.sub(r"^http://[^/:]+", "http://127.0.0.1", link)
+        guest = ctx.browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR",
+                                        reduced_motion="reduce")
+        gp = guest.new_page()
+        gp.on("pageerror", lambda e: problems.append(f"erreur JS (partage) : {e}"))
+        gp.goto(local)
+        expect(gp.locator("h1", has_text="Partage en lecture seule")).to_be_visible()
+        expect(gp.locator(".kpi").first).to_be_visible()
+        gp.wait_for_timeout(500)
+        shot(gp, "23_partage_vu_par_un_collegue")
+        gp.locator(".share-tabs button", has_text="Liste des enseignants").click()
+        expect(gp.locator("table.simple tbody tr")).to_have_count(4)
+        assert "ZZ10000" not in gp.content()                                     # CIN masquées
+        gp.locator("table.simple tbody tr", has_text="Youssef").click()
+        expect(gp.locator("h1", has_text="FICTIF Youssef")).to_be_visible()
+        shot(gp, "24_partage_fiche")
+        page.reload()
+        expect(page.locator("h2", has_text="Liens créés (1)")).to_be_visible()
+        page.locator("button", has_text="Journal").click()
+        expect(page.locator(".modal td", has_text="Fiches enseignants").first).to_be_visible()
+        page.locator(".modal button", has_text="Fermer").click()
+        page.locator("button.danger", has_text="Révoquer").click()
+        page.locator(".modal button", has_text="Révoquer").click()
+        expect(page.locator(".badge", has_text="révoqué")).to_be_visible()
+        gp.goto(local)
+        expect(gp.locator("h1", has_text="Lien indisponible")).to_be_visible()
+        guest.close()
+        page.click("text=Désactiver le partage")
+        expect(page.locator(".badge", has_text="Partage désactivé")).to_be_visible(timeout=20_000)
+        # instantané protégé : fichier HTML chiffré, ouvert hors application (file://)
+        page.fill("#sn-title", "Instantané fictif")
+        page.fill("#sn-pw", "mot de passe fictif 2026")
+        page.fill("#sn-pw2", "mot de passe fictif 2026")
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("#sn-go")
+        snap = os.path.join(work, "instantane_protege.html")
+        dl.value.save_as(snap)
+        shot(page, "25_partages")
+        sp = ctx.browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2,
+                                     locale="fr-FR", reduced_motion="reduce").new_page()
+        sp.on("pageerror", lambda e: problems.append(f"erreur JS (instantané) : {e}"))
+        sp.goto("file://" + snap)
+        sp.fill("#pw", "mauvais mot de passe")
+        sp.click("#go")
+        expect(sp.locator("#msg")).to_contain_text("Mot de passe incorrect", timeout=30_000)
+        sp.fill("#pw", "mot de passe fictif 2026")
+        sp.click("#go")
+        expect(sp.locator("h1", has_text="Instantané fictif")).to_be_visible(timeout=30_000)
+        expect(sp.locator("#tb tr")).to_have_count(4)
+        shot(sp, "26_instantane_dechiffre")
+        sp.context.close()
+
+        # À traiter : files d'anomalies, ignorer avec motif obligatoire
+        page.click("a[data-tab=a-traiter]")
+        expect(page.locator("h2", has_text="Files d'anomalies")).to_be_visible()
+        page.locator(".kpi.clic", has_text="Pièces manquantes").click()
+        first = page.locator("table.simple tbody tr").first
+        expect(first).to_be_visible()
+        first.locator("button", has_text="Ignorer…").click()
+        page.locator(".modal button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.error", has_text="motif est obligatoire")).to_be_visible()
+        first.locator("button", has_text="Ignorer…").click()
+        page.locator(".modal textarea").fill("Pièces demandées au vacataire (fictif)")
+        page.locator(".modal button", has_text="Enregistrer").click()
+        expect(page.locator(".kpi.clic", has_text="Pièces manquantes")).to_contain_text("ignorée")
+        shot(page, "16_a_traiter")
+
+        # sauvegardes
+        page.click("a[data-tab=parametres]")
+        page.click("button[data-sub=sauvegardes]")
+        expect(page.locator("p", has_text="Automatiques toutes les 3 minutes")).to_be_visible()      # v3.4.1
+        page.click("text=Sauvegarder maintenant")
+        expect(page.locator(".toast.ok", has_text="Sauvegarde faite")).to_be_visible()
+        # 3.5.2 : sauvegarde complète avec les pièces, préparée en arrière-plan, puis téléchargée en flux
+        page.check("#bk-pieces")
+        page.click("#bk-export")
+        expect(page.locator("#bk-download")).to_be_visible(timeout=120_000)
+        expect(page.locator(".export-box code")).to_contain_text("_avec_pieces.cdsave")
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("#bk-download")
+        assert dl.value.suggested_filename.endswith("_avec_pieces.cdsave"), dl.value.suggested_filename
+        shot(page, "17_sauvegardes")
+
+        # paramètres (phase 4) : référentiel des grades (ajout, version, retour à l'origine), apparence
+        page.click("a[data-tab=parametres]")
+        page.click("button[data-sub=general]")
+        expect(page.locator("h2", has_text="Port local")).to_be_visible()
+        shot(page, "27_parametres_general")
+        page.click("button[data-sub=referentiels]")
+        expect(page.locator("h2", has_text="Table des grades")).to_be_visible()
+        page.click("#grade-add")
+        page.locator(".ref-table tbody tr").last.locator("input").first.fill("Grade fictif de démonstration")
+        page.fill("#ref-comment", "Essai du guide (fictif)")
+        page.click("#ref-save")
+        expect(page.locator(".toast.ok", has_text="Nouvelle version enregistrée")).to_be_visible()
+        page.locator(".ref-tools input[type=search]").fill("fictif de dém")
+        expect(page.locator("td.rule.none")).to_be_visible()
+        shot(page, "28_referentiel_grades")
+        page.locator("tr", has_text="Valeurs d'origine").locator("button", has_text="Revenir à cette version").click()
+        page.locator(".modal button", has_text="Revenir").click()
+        expect(page.locator(".toast.ok", has_text="Version rétablie")).to_be_visible()
+        page.select_option("#ref-kind", "keywords")
+        expect(page.locator("h2", has_text="Tester le classement")).to_be_visible()
+        page.locator("textarea").fill("RELEVE D'IDENTITE BANCAIRE - code banque - cle RIB")
+        page.locator("button", has_text="Tester").click()
+        expect(page.locator("p", has_text="Type retenu")).to_contain_text("RIB")
+        shot(page, "29_referentiel_mots_cles")
+        page.click("button[data-sub=apparence]")
+        page.locator("input[value=sombre]").check()
+        page.click("#ap-save")
+        expect(page.locator("html[data-theme=sombre]")).to_have_count(1)
+        shot(page, "30_apparence_theme_sombre")
+        page.locator("input[value=clair]").check()
+        page.click("#ap-save")
+        expect(page.locator("html[data-theme=sombre]")).to_have_count(0)
+        # thèmes au choix (D-109) : aperçu dès le clic, gardé après « Enregistrer », retour à Majorelle
+        for skin in ("merzouga", "tadelakt"):
+            page.locator(f"input[name=ap-skin][value={skin}]").check()
+            expect(page.locator(f"html[data-skin={skin}]")).to_have_count(1)
+            page.click("#ap-save")
+            expect(page.locator(".toast.ok", has_text="Apparence enregistrée").last).to_be_visible()
+            shot(page, f"30b_theme_{skin}")
+        page.locator("input[name=ap-skin][value=majorelle]").check()
+        page.click("#ap-save")
+        expect(page.locator("html[data-skin=majorelle]")).to_have_count(1)
+
+        # journal des opérations (3.1) : annuler une correction → la validation qui en dépend est proposée avec elle,
+        # puis rétablir ; historique sur la fiche
+        page.click("a[data-tab=operations]")
+        expect(page.locator("h1", has_text="Journal des opérations")).to_be_visible()
+        corr = page.locator("table.ops tbody tr", has_text="Privé/public » – FICTIF Nadia").first
+        expect(corr).to_be_visible()
+        shot(page, "31_journal_operations")
+        corr.locator("button[data-act=undo]").click()
+        expect(page.locator(".modal .notice.warn", has_text="1 opération(s) plus récente(s)")).to_be_visible()
+        expect(page.locator(".modal li", has_text="Validation du dossier – FICTIF Nadia")).to_be_visible()
+        shot(page, "32_annulation_dependances")
+        page.locator(".modal button", has_text="Annuler les 2 opérations").click()
+        expect(page.locator(".toast.ok", has_text="2 opération(s) annulée(s)")).to_be_visible()
+        top = page.locator("table.ops tbody tr").first
+        expect(top).to_contain_text("Annulation : Correction « Privé/public » – FICTIF Nadia")
+        nadia = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=Nadia')).json())[0].id")
+        f = page.evaluate(f"async () => (await (await fetch('/api/teachers/{nadia}')).json()).values.secteur")
+        assert f != "Privé", f
+        top.locator("button[data-act=undo]", has_text="Rétablir").click()
+        page.locator(".modal button", has_text="Rétablir").click()
+        expect(page.locator(".toast.ok", has_text="rétablie")).to_be_visible()
+        f = page.evaluate(f"async () => (await (await fetch('/api/teachers/{nadia}')).json()).values.secteur")
+        assert f == "Privé", f
+        page.evaluate(f"() => {{ location.hash = '#/fiche?id={nadia}'; }}")
+        expect(page.locator(".notice", has_text="Validé le")).to_be_visible()
+        page.locator("#fiche-ops summary").click()
+        expect(page.locator("#fiche-ops table.ops tbody tr").first).to_be_visible()
+        page.locator("#fiche-ops").scroll_into_view_if_needed()
+        shot(page, "33_fiche_operations")
+
+        # 3.3 : rattachement manuel d'un fichier non attribué (le choix d'une suggestion ne doit plus vider la liste)
+        page.click("a[data-tab=imports]")
+        un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))
+        expect(un.locator("h2")).to_contain_text("(1)")
+        pick = un.locator("tbody tr").first.locator(".tpicker input")
+        pick.fill("SANS")
+        page.wait_for_function("() => [...document.querySelectorAll('.tpicker datalist option')].some(o => o.value.startsWith('SANS Fichier'))")
+        pick.fill("SANS Fichier – Pharmacie")                      # = choisir la suggestion (événement « input »)
+        page.wait_for_timeout(400)
+        un.locator("tbody tr").first.locator("button", has_text="Rattacher").click()
+        expect(page.locator(".toast.ok", has_text="Fichier rattaché")).to_be_visible()
+        expect(un.locator("h2")).to_contain_text("(0)")
+
+        # 3.3 : reclasser une page depuis la fiche, puis ajouter une pièce directement sur le champ « CV »
+        youssef = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=Youssef')).json())[0].id")
+        page.evaluate(f"() => {{ location.hash = '#/fiche?id={youssef}'; }}")
+        expect(page.locator("h1", has_text="FICTIF Youssef")).to_be_visible()
+        cv = page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first
+        expect(cv).to_contain_text("Non")
+        page.locator("table.valeurs tr", has_text="Contrat").first.locator("button[title='Voir la pièce source']").click()
+        expect(page.locator("#reclass-type")).to_be_visible(timeout=60_000)
+        page.wait_for_function("() => { const i = document.querySelector('.viewer img'); return i && i.complete && i.naturalWidth > 0; }")
+        page.wait_for_timeout(800)
+        page.select_option("#reclass-type", "CV")
+        page.click("#reclass-go")
+        expect(page.locator(".toast.ok", has_text="Pièce reclassée")).to_be_visible(timeout=60_000)
+        expect(page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first).to_contain_text("Oui")
+        expect(page.locator(".page-btn.forced").first).to_be_visible()
+        shot(page, "34_reclassement_page")
+        page.select_option("#reclass-type", "auto")
+        page.click("#reclass-go")
+        expect(page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first).to_contain_text("Non", timeout=30_000)
+        page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first.locator("button[title='Ajouter la pièce manquante pour ce champ']").click()
+        page.set_input_files("#add-piece-file", os.path.join(CONTRATS, "Contrat_ESSAI_Omar_ar.pdf"))
+        shot(page, "35_ajout_piece_champ")
+        page.locator(".modal button", has_text="Ajouter et lire").click()
+        expect(page.locator(".toast.ok", has_text="Pièce lue")).to_be_visible(timeout=180_000)
+        expect(page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first).to_contain_text("Oui", timeout=30_000)
+
+        # 3.4 : aperçu d'un fichier non attribué, liste qui ne remonte plus après une action, mise en réserve (seul et par
+        # sélection), lecture de fond du contenu (CIN reconnu → rattaché ; nom et prénom → proposé puis confirmé), import SI
+        # suivant → rattachement automatique depuis la réserve
+        page.click("a[data-tab=imports]")
+        un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))
+        expect(un.locator("h2")).to_contain_text("(0)")
+        with page.expect_file_chooser() as fc:
+            page.click("text=Choisir un fichier ZIP…")
+        fc.value.set_files(z2)
+        expect(un.locator("h2")).to_contain_text("(23)", timeout=120_000)
+        try:                                                       # proposition de traitement (dossiers incomplets)
+            page.locator(".modal h2", has_text="Lancer le traitement").wait_for(timeout=10_000)
+            page.locator(".modal button", has_text="Annuler").click()
+        except Exception:
+            pass
+        sc = un.locator(".un-scroll")
+        sc.evaluate("e => { e.scrollTop = e.scrollHeight; }")
+        page.wait_for_timeout(300)
+        top = sc.evaluate("e => e.scrollTop")
+        assert top > 100, top
+        un.locator("tbody tr", has_text="INCONNU Personne 18").locator("button", has_text="Réserve").click()
+        expect(page.locator(".toast.ok", has_text="Fichier mis en réserve")).to_be_visible()
+        expect(un.locator("h2")).to_contain_text("(22)")
+        after = sc.evaluate("e => e.scrollTop")
+        assert after > top - 90, (top, after)                     # la liste ne remonte plus en haut
+        un.locator("tbody tr", has_text="ABSENT Futur").locator("button", has_text="Aperçu").click()
+        expect(page.locator(".preview-panel .pv-title")).to_contain_text("ABSENT Futur")
+        page.wait_for_function("() => { const i = document.querySelector('.preview-panel img'); return i && i.complete && i.naturalWidth > 0; }",
+                               timeout=60_000)
+        page.wait_for_timeout(300)
+        shot(page, "36_apercu_fichier_non_attribue")
+        page.click("#pv-reserve")
+        expect(page.locator(".toast.ok", has_text="Fichier mis en réserve").last).to_be_visible()   # le précédent peut rester affiché
+        expect(page.locator(".preview-panel .pv-title")).to_contain_text("attestation_2026_10")   # passe au suivant
+        expect(un.locator("h2")).to_contain_text("(21)")
+        page.keyboard.press("Escape")
+        expect(page.locator(".preview-panel")).to_have_count(0)
+        un.locator("thead input[type=checkbox]").check()
+        un.locator("button", has_text="Mettre en réserve la sélection").click()
+        page.fill("#reserve-motif", "absents de l'extrait SI (fictif)")
+        page.locator(".modal button", has_text="Mettre en réserve").click()
+        expect(un.locator("h2")).to_contain_text("(0)")
+        res = page.locator("div.card", has=page.locator("h2", has_text="Réserve ("))
+        expect(res.locator("h2")).to_contain_text("(23)")
+        for _ in range(80):                                       # lecture de fond (aucun traitement en cours)
+            st_txt = res.locator(".res-status").inner_text()
+            if "arrière-plan" not in st_txt and "(22)" in res.locator("h2").inner_text():
+                break
+            page.wait_for_timeout(3000)
+            res.locator("button", has_text="Actualiser").click()
+            page.wait_for_timeout(500)
+        expect(res.locator(".res-status")).to_contain_text("22 / 22")                    # tout est lu
+        expect(res.locator("h2")).to_contain_text("(22)")                                # CIN reconnu : rattaché
+        prop = res.locator(".proposal", has_text="ESSAI Omar")
+        expect(prop).to_contain_text("nom et prénom trouvés dans le contenu lu")
+        res.locator(".res-recent summary").click()
+        expect(res.locator(".res-recent")).to_contain_text("FICTIF Nadia")
+        expect(res.locator(".res-recent")).to_contain_text("n° de CIN trouvé dans le contenu lu")
+        res.locator("h2").scroll_into_view_if_needed()
+        shot(page, "37_reserve_correspondances")
+        prop.locator("button", has_text="Confirmer").click()
+        expect(page.locator(".toast.ok", has_text="Fichier rattaché à ESSAI Omar")).to_be_visible()
+        expect(res.locator("h2")).to_contain_text("(21)")
+        page.set_input_files("#si-file", si2)
+        page.click("text=Lire le fichier")
+        page.click("text=Continuer : voir les écarts")
+        expect(page.locator("h2", has_text="Écarts avec l'import précédent")).to_be_visible()
+        page.click("text=Valider l'import")
+        expect(page.locator(".toast.ok", has_text="Réserve : 1 fichier(s) rattaché(s) automatiquement")).to_be_visible(timeout=60_000)
+        expect(page.locator(".modal h2", has_text="Lancer le traitement")).to_be_visible(timeout=60_000)
+        page.locator(".modal button", has_text="Annuler").click()
+        expect(res.locator("h2")).to_contain_text("(20)")
+        res.locator(".res-recent summary").click()
+        expect(res.locator(".res-recent")).to_contain_text("ABSENT Futur")
+        expect(res.locator(".res-recent")).to_contain_text("nom ET prénom dans le nom du fichier")
+
+        # 3.5 : accueil, profil ajouté à la main, nom modifié, statut par période, pièce changée d'enseignant,
+        # extraction, pièce jamais lue (pages, type imposé → lecture puis recalcul), rotation centrée
+        page.click("a[data-tab=accueil]")
+        expect(page.locator(".home-ring")).to_have_count(4)
+        expect(page.locator(".home-section h2", has_text="À faire maintenant")).to_be_visible()
+        shot(page, "39_accueil")
+        page.click("a[data-tab=enseignants]")
+        page.click("#add-teacher")
+        page.fill("#nt-nom", "NOUVEAU"); page.fill("#nt-prenom", "Profil"); page.fill("#nt-cin", "ZZ100099")
+        page.fill("#nt-departement", "Médecine")
+        shot(page, "40_ajout_enseignant")
+        page.locator(".modal button", has_text="Créer le profil").click()
+        expect(page.locator("h1", has_text="NOUVEAU Profil")).to_be_visible()
+        page.click("#rename-teacher"); page.fill("#rn-prenom", "Profil-Modifié")
+        page.locator(".modal button", has_text="Enregistrer").click()
+        expect(page.locator("h1", has_text="NOUVEAU Profil-Modifié")).to_be_visible()
+        page.click("#period-status")
+        row = page.locator(".period-table tbody tr.en-cours").first
+        row.get_by_role("button", name="Actif", exact=True).click()
+        expect(row).to_contain_text("imposé")
+        shot(page, "41_statut_par_periode")
+        page.locator(".modal button", has_text="Fermer").click()
+        youssef = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=Youssef')).json())[0].id")
+        page.evaluate(f"() => {{ location.hash = '#/fiche?id={youssef}'; }}")
+        expect(page.locator("#piece-move")).to_be_visible()
+        page.wait_for_timeout(600)
+        page.click("#extract-pieces")
+        with page.expect_download() as dl:
+            page.locator(".modal button", has_text="Extraire").click()
+        assert dl.value.suggested_filename == "Pieces - FICTIF Youssef.zip", dl.value.suggested_filename
+        n0 = page.locator(".viewer select option").count()
+        page.click("#piece-move")
+        page.fill("#move-to", "NOUVEAU")
+        page.wait_for_function("() => [...document.querySelectorAll('.modal datalist option')].some(o => o.value.startsWith('NOUVEAU'))")
+        page.fill("#move-to", page.evaluate("() => [...document.querySelectorAll('.modal datalist option')].map(o => o.value).find(x => x.startsWith('NOUVEAU'))"))
+        page.wait_for_timeout(300)
+        page.locator(".modal button", has_text="Changer d'enseignant").click()
+        expect(page.locator(".toast.ok", has_text="Pièce rattachée à l'autre enseignant")).to_be_visible()
+        expect(page.locator(".viewer select option")).to_have_count(n0 - 1)
+        # pièce jamais lue rattachée au nouveau profil : pages visibles, type imposé → lecture lancée puis recalcul
+        nid = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=NOUVEAU')).json())[0].id")
+        page.click("a[data-tab=imports]")
+        un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))
+        with page.expect_file_chooser() as fc:
+            page.click("text=Choisir un fichier ZIP…")
+        fc.value.set_files(z3)
+        expect(un.locator("tbody tr", has_text="E100099")).to_be_visible(timeout=60_000)
+        try:
+            page.locator(".modal h2", has_text="Lancer le traitement").wait_for(timeout=8_000)
+            page.locator(".modal button", has_text="Annuler").click()
+        except Exception:
+            pass
+        r = un.locator("tbody tr", has_text="E100099")
+        r.locator(".tpicker input").fill("NOUVEAU")
+        page.wait_for_function("() => [...document.querySelectorAll('.tpicker datalist option')].some(o => o.value.startsWith('NOUVEAU'))")
+        r.locator(".tpicker input").fill(page.evaluate("() => [...document.querySelectorAll('.tpicker datalist option')].map(o => o.value).find(x => x.startsWith('NOUVEAU'))"))
+        page.wait_for_timeout(300)
+        r.locator("button", has_text="Rattacher").click()
+        expect(page.locator(".toast.ok", has_text="Fichier rattaché")).to_be_visible()
+        page.evaluate(f"() => {{ location.hash = '#/fiche?id={nid}'; }}")
+        expect(page.locator(".unread-banner")).to_be_visible()
+        # 3.5.1 : rattachement automatique douteux (prénom avant nom) signalé sur la fiche, à l'accueil, puis confirmé
+        db_ = page.locator(".doubt-banner")
+        expect(db_).to_contain_text("Profil-Modifie NOUVEAU.pdf")
+        expect(db_).to_contain_text("prénom avant nom")
+        shot(page, "43_rattachement_a_verifier")
+        db_.locator("button", has_text="C'est bien lui").click()
+        expect(page.locator(".toast.ok", has_text="Rattachement confirmé")).to_be_visible()
+        expect(page.locator(".doubt-banner")).to_have_count(0)
+        page.select_option(".viewer select", label="Divers/E100099.pdf (pas encore lue)")
+        expect(page.locator(".page-btn", has_text="non lue").first).to_be_visible()
+        page.wait_for_function("() => { const i = document.querySelector('.viewer .zv-rot img'); return i && i.complete && i.naturalWidth > 0; }")
+        page.locator(".viewer .zv-tools button[title^='Tourner à droite']").click()
+        page.wait_for_timeout(400)
+        fit = page.evaluate("""() => { const sc = document.querySelector('.viewer .zv-scroll'); const s = sc.getBoundingClientRect();
+            const i = document.querySelector('.viewer .zv-rot img').getBoundingClientRect();
+            return i.left >= s.left - 1 && i.right <= s.right + 1 && sc.scrollWidth <= sc.clientWidth + 1; }""")
+        assert fit, "page tournée hors du cadre"
+        shot(page, "42_piece_non_lue_rotation")
+        page.select_option("#reclass-type", "CV")
+        page.click("#reclass-go")
+        expect(page.locator(".toast.ok", has_text="lecture en cours")).to_be_visible(timeout=20_000)
+        expect(page.locator(".toast.ok", has_text="Pièces lues")).to_be_visible(timeout=300_000)
+        expect(page.locator(".unread-banner")).to_have_count(0)
+        expect(page.locator("table.valeurs tr", has=page.locator("td", has_text="CV")).first).to_contain_text("Oui")
+        # 3.5.5 : import de pièces en vrac sur le profil, puis lecture OCR proposée et lancée
+        nb = page.locator(".viewer select option").count()
+        page.click("#bulk-import")
+        page.set_input_files("#bulk-files", [vrac1, vrac2])
+        shot(page, "44_import_pieces_vrac")
+        page.locator(".modal button", has_text="Importer").click()
+        expect(page.locator(".modal h2", has_text="Lancer la lecture OCR")).to_be_visible(timeout=60_000)
+        page.locator(".modal button", has_text="Lire maintenant").click()
+        expect(page.locator(".toast.ok", has_text="Pièces lues")).to_be_visible(timeout=300_000)
+        expect(page.locator(".viewer select option")).to_have_count(nb + 2)
+        expect(page.locator(".unread-banner")).to_have_count(0)
+
+        # 3.5.3 : supprimer une pièce puis le profil (pièces remises dans les non attribués)
+        n1 = page.locator(".viewer select option").count()
+        page.click("#piece-delete")
+        page.locator(".modal button", has_text="Supprimer").click()
+        expect(page.locator(".toast.ok", has_text="Pièce supprimée")).to_be_visible()
+        expect(page.locator(".viewer select option")).to_have_count(n1 - 1)
+        page.click("#delete-teacher")
+        page.fill("#del-motif", "profil d'essai (fictif)")
+        page.locator(".modal button", has_text="Supprimer le profil").click()
+        expect(page.locator(".toast.ok", has_text="Profil supprimé")).to_be_visible()
+        expect(page.locator("h1", has_text="Enseignants")).to_be_visible()
+
+        # phase 2 (D-113) : diagnostic de l'installation (vrai processus de lecture + Tesseract) et rapport d'incident
+        page.goto(url + "/#/parametres?onglet=diagnostic")
+        expect(page.locator("#diag-list .diag-item").first).to_be_visible()
+        page.click("#diag-run")
+        expect(page.locator("#diag-run")).to_have_text("Relancer le diagnostic", timeout=200_000)
+        expect(page.locator(".diag-item[data-id=lecture]")).to_have_class(re.compile(r"diag-ok"))
+        expect(page.locator(".diag-item.diag-erreur")).to_have_count(0)
+        shot(page, "22_diagnostic")
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("#diag-report")
+        rp = os.path.join(work, "rapport_incident.zip")
+        dl.value.save_as(rp)
+        with zipfile.ZipFile(rp) as zr:
+            assert "journal.txt" in zr.namelist()
+            blob = "".join(zr.read(n).decode("utf-8") for n in zr.namelist()).lower()
+        for s in ("youssef", "salma", "karim", "nadia", "zz100001", "zz100002"):     # noms et CIN fictifs
+            assert s not in blob, f"rapport d'incident : « {s} » non masqué"
+
+        # 8. journal d'audit
+        page.click("a[data-tab=journal]")
+        expect(page.locator("td", has_text="import SI validé").first).to_be_visible()      # deux imports (3.4)
+        expect(page.locator("td", has_text="correction manuelle")).to_be_visible()
+        expect(page.locator("td", has_text="référentiel modifié").first).to_be_visible()
+        expect(page.locator("td", has_text="opération annulée").first).to_be_visible()
+        shot(page, "18_journal_audit")
+        browser.close()
+    # les refus volontaires (400 : RIB à clé fausse, motif manquant) sont affichés à l'utilisateur : attendus
+    real = [p for p in problems if "favicon" not in p and "status of 400" not in p]
+    print("captures :", len(shots))
+    if real:
+        print("PROBLÈMES :\n" + "\n".join(real))
+        sys.exit(1)
+    print("PARCOURS OK")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    zs = a[a.index("--chemin-zip-vu-par-le-serveur") + 1] if "--chemin-zip-vu-par-le-serveur" in a else None
+    main(a[0], a[1], zs, legacy="--reprise-v1" in a)

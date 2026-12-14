@@ -160,9 +160,126 @@ Ordre/travail, RIB. « AUCUN FICHIER TROUVÉ » si aucun fichier. Observations s
 Vert `C6EFCE` conforme/certain · Orange `FFC000` douteux/à saisir · Rouge `FFC7CE` non conforme/non valide ·
 Jaune `FFF2CC` score < 80 % · Bleu `DDEBF7` validé puis modifié · Texte rouge `C00000` pièce absente.
 
+## A13. Autorisation de l'année universitaire en cours (application v2.1, demandée le 25/11/2026) [tests/app/test_periodes.py]
+- Paramètre « Année universitaire en cours » (par défaut : septembre → août ; 2026-2027 à la date de la demande).
+- Historique : toutes les pages classées « Autorisation » par le moteur sont relues avec `extract.autorisation_fields`
+  (année, date, heures) ; consultable par enseignant et par année universitaire.
+- Année d'une autorisation : celle écrite sur la pièce ; sinon déduite de sa date par la règle du moteur
+  (A7 : à partir de juillet → année suivante), marquée « à vérifier ».
+- Verdict (information indicative, **sans effet** sur les pièces manquantes ni sur le score) :
+  **Autorisation AAAA-AAAA présente** (vert) · **… année déduite de la date – à vérifier** (orange) ·
+  **Autorisation d'une année antérieure seulement (AAAA-AAAA)** (rouge) · **Autorisation présente – année illisible**
+  ou **pour une autre année seulement** (orange) · **Aucune autorisation** (rouge).
+- Encadrants de stage : même contrôle, sans exigence de volume horaire.
+
+## A14. Contrôle croisé SI ↔ pièces (application v2.2, phase 2) [tests/app/test_fiche.py]
+Tout champ présent des deux côtés est comparé, avec les valeurs affichées (corrections comprises) ; un écart crée une
+anomalie « Écart SI ↔ pièces » :
+- **N° CIN** (seulement si la CIN lue est certaine) et **RIB** (24 chiffres des deux côtés) : bloquant ;
+- **Date de naissance** (MRZ de la CIN, validée par son chiffre de contrôle) : bloquant ; **sexe** (MRZ) : à vérifier ;
+- **Banque** (par groupe bancaire) et **Privé/public** (attendu « Public » si N° de Somme ou établissement public
+  « O », « Privé » si N° CNSS) : à vérifier ;
+- **Établissement** et **spécialité** (comparaison souple) : information.
+- RIB du SI en notation scientifique (« 1,45E+23 ») : signalé (chiffres perdus par Excel).
+
+## A15. Corrections manuelles, validation et anomalies (application v2.2) [tests/app/test_fiche.py]
+- Valeur affichée = correction active, sinon valeur OCR ; une relance ne l'écrase jamais ; si l'OCR trouve ensuite
+  autre chose : anomalie « Les pièces indiquent X (corrigé manuellement en Y) ».
+- RIB saisi : 24 chiffres, **refusé si la clé modulo 97 est fausse** ; banque déduite du code banque ; score 100 %
+  « saisie manuelle vérifiée ». Date jj/mm/aaaa (2000 → aujourd'hui) ; heures : total = heures/semaine × semaines ;
+  année AAAA-AAAA ; grade : verdict choisi parmi les **libellés exacts** de la table (le grade SI n'est jamais modifié).
+- Validation : fige les valeurs ; toute modification ultérieure → « Validé puis modifié » (bleu `DDEBF7`), équivalent
+  de la règle A11 de l'Excel.
+- Anomalies : bloquant (aucun fichier, grade non conforme, contrat non signé / non légalisé, RIB 0 %) ; à vérifier
+  (grade non justifié, contrat à vérifier, RIB 70 %, banque, pièces manquantes, écarts SI, correction contredite,
+  nouveau non traité) ; information (autorisation de l'année, A13). « Traitée » / « ignorée » : motif obligatoire,
+  état conservé aux recalculs ; une anomalie disparue passe « résolue automatiquement ».
+
+## A16. Qualité de l'extrait SI : lignes suspectes et exclusions définitives (v2.2.1, demande du 26/11/2026) [tests/app/test_si_quality.py]
+- Ligne suspecte : **identité invalide** (nom et prénom sans aucune lettre, ou l'un des deux manquant) ;
+  **ligne de test probable** (nom ou prénom d'une seule lettre, nom ou prénom formé à lui seul d'un mot de test ou de
+  remplissage : test, essai, demo, exemple, inconnu, nom, prénom…, ou xxx / zzz / null / toto n'importe où, lettres
+  répétées) ; **fiche incomplète** (ni CIN, ni grade, ni département, ni contact).
+- Signalée dans le récapitulatif d'import, dans « À traiter » (« Fiche SI suspecte ») et sur la fiche.
+- Décision de l'utilisateur : **Exclure définitivement** (motif obligatoire ; fiche archivée « exclue », retirée de toute
+  l'application ; CIN / matricule / passeport / nom brut mémorisés : la ligne est ignorée dans tous les extraits SI
+  suivants, avec mention au récapitulatif ; réintégration possible) ou **C'est un vrai vacataire** (plus jamais proposé).
+
+## A17. Indicateurs du tableau de bord (application v2.3, phase 3) [tests/app/test_dashboard.py]
+Calculés sur les **valeurs affichées** (corrections comprises), avec le filtre global. Chaque indicateur ouvre la liste
+exacte des enseignants comptés (même définition côté grille).
+- **Dossier complet** : traité par l'OCR et sans « Pièces manquantes » ni « AUCUN FICHIER » ; le pourcentage est
+  calculé sur les dossiers **traités**. **Incomplet** : traité avec au moins une pièce manquante.
+- **Contrats** : valides (vert) ; « Non signé… » ; « … NON légalisé » ; à vérifier (orange) ; sans contrat (traité, « Non »).
+- **Grades** : conformes ; « Non conforme… » ; « Non justifié… ». **RIB** : 100 % ; entre 1 et 99 % ; 0 % ou absent (traité).
+- **Écarts SI ↔ pièces** : anomalie « écart » ouverte (A14). **Anomalie bloquante** : au moins une anomalie ouverte
+  de gravité « bloquant ». **Autorisation** : verdict A13 de l'année universitaire en cours.
+- **Nouveaux / Modifiés / Sortis** : par rapport au dernier import SI validé.
+- **Priorités** : dossiers qui remplissent au moins un critère coché (par défaut : non signé, non légalisé, grade non
+  conforme, RIB absent, pas encore traité, sans autorisation de l'année, écart SI) ; triés par nombre de critères.
+- **Évolution import après import** : un point à chaque import SI validé et à chaque fin de lecture OCR (vacataires
+  présents dans le SI, sans filtre) : enseignants, nouveaux, sortis, % de dossiers complets.
+- **Prêt pour paiement** (v3.3) : contrat valide (signé et légalisé, ou corrigé « Oui – signé et légalisé ») **et**
+  RIB certain (100 %) **et** autorisation de l'année universitaire en cours présente (A13). Taux sur l'effectif filtré.
+- **Indicateurs phares** (v3.3) : prêts pour paiement (/ effectif), complets (/ traités), validés (/ effectif),
+  couverture OCR = traités / effectif, anomalies bloquantes (nombre de dossiers). Écart = différence avec le dernier
+  instantané dont les valeurs diffèrent (points de pourcentage) ; tendance = instantanés successifs (import SI, fin de
+  lecture OCR), même périmètre (sans filtre, ou période en cours).
+- **Autres indicateurs v3.3** : « Corrigés à la main » (au moins une correction manuelle) ; « Score de fiabilité sous
+  le seuil » (ligne jaune de l'Excel) ; « Sans aucune pièce » (« AUCUN FICHIER »).
+- **Entonnoir** : enseignants du SI → au moins une pièce rattachée → lus par l'OCR → complets → prêts pour paiement →
+  validés. **Conformité par domaine** (parmi les traités) : pièces complètes, contrat valide, grade conforme, RIB
+  certain, autorisation de l'année. **Pareto** : pièces manquantes triées, part cumulée. **Matrice des départements** :
+  mêmes taux par département d'attache (donnée SI).
+- **Reclassement d'une page** (v3.3) : le type imposé par l'utilisateur remplace le classement automatique de cette page
+  (ou de toute la pièce) ; les règles A1 à A16 s'appliquent ensuite sans changement, continuité des pages comprise.
+
+## A18. Référentiels modifiables (application v3.0, phase 4) [tests/app/test_referentials.py]
+- L'utilisateur peut modifier, dans Paramètres › Référentiels, les **listes** utilisées par les règles : table des
+  grades FR/AR, codes banques, mots-clés de classement (motif, poids 1 à 10), indices de nom de fichier, seuil du score
+  (1 à 100 %). Les **règles** (A1 à A17) ne changent pas.
+- Une ligne de la table des grades sans règle reconnue donne « Non justifié (règle inconnue : contrôle manuel) » ; le
+  grade proposé reste toujours écrit au libellé exact de la table **en vigueur**.
+- Chaque modification est versionnée, journalisée et réversible ; les verdicts existants ne changent qu'après
+  « Recalculer les dossiers déjà traités ».
+
+## A19. Journal des opérations (application v3.1) [tests/app/test_operations.py]
+- Toute action de l'utilisateur modifiant les données est enregistrée et peut être **annulée** (retour à l'état
+  d'avant) puis **rétablie**, sans limite de durée. Les opérations plus récentes qui en dépendent sont montrées et
+  annulées avec elle, après confirmation ; sinon rien n'est modifié.
+- Annuler une correction rend la valeur lue par l'OCR (ou la correction précédente) ; annuler une validation retire
+  la validation ; annuler un import SI retire les nouveaux enseignants et rend les valeurs SI précédentes ; annuler un
+  traitement OCR rend les résultats précédents. Les règles de contrôle (A1 à A18) ne changent pas.
+- Une valeur affichée reste « correction manuelle si elle existe, sinon valeur OCR » ; une relance ne l'écrase jamais.
+
+## A20. Réserve des fichiers non attribués (application v3.4) [tests/app/test_reserve.py]
+- Un fichier non attribué peut être mis en réserve (enseignant absent de l'extrait SI) ; il reste surveillé.
+- Il est lu une fois par l'OCR (arrière-plan, hors traitement) puis comparé aux enseignants **actifs** de l'extrait SI
+  après chaque import validé, après chaque lecture et sur demande :
+  * **rattachement direct** si : nom ET prénom dans le nom du fichier (règle A1 du rattachement, inchangée), ou un **seul**
+    n° de CIN de l'extrait SI présent dans le texte lu (1 ou 2 lettres + 4 à 7 chiffres, espaces ignorés) ;
+  * **proposition** si : nom (sans le prénom) dans le nom du fichier, nom et prénom présents dans le texte lu, ou
+    plusieurs CIN de l'extrait dans le même fichier ;
+  * un rattachement retiré à la main n'est jamais refait ; une proposition rejetée n'est jamais reproposée.
+- Les verdicts des dossiers ne changent qu'au traitement suivant (règles A1 à A19 inchangées).
+
+## A21. Profils et statuts gérés à la main (application v3.5) [tests/app/test_profils.py]
+- **Profil ajouté à la main** : actif tant que l'extrait SI ne le contient pas (jamais « sorti » pour cette raison) ;
+  fusionné au profil SI dès qu'un extrait contient la même personne.
+- **Nom / prénom saisis à la main** : prioritaires sur ceux du SI ; la colonne grade du SI et le département d'attache
+  ne sont jamais modifiés par cette saisie.
+- **Pièce changée d'enseignant** : le lien retiré n'est plus refait par le rattachement automatique (A1).
+- **Rattachement automatique à vérifier** (v3.5.1) : lien seulement automatique dont le chemin place le prénom avant
+  le nom, ou fichier rattaché à plusieurs enseignants → signalé ; confirmé à la main, il ne l'est plus. Règle A1 inchangée.
+- **Statut par période** : statut imposé > listes d'activité, pour sa période (semestre ; à défaut l'année) ; une liste
+  importée qui le contredit est signalée comme conflit, le statut imposé restant appliqué jusqu'à la décision.
+
 ## Historique des versions du moteur
 1.0 OCR + Excel · 1.1 contrôle du grade (table FR/AR), CIN certaine sinon « Oui » · 1.2 profession déduite de la
 spécialité · 1.3 contrats + signature · 1.4 modèle réel UPM + légalisation · 1.5 infirmière doctorante, RIB + score,
 colonnes par titre, Département d'attache · 1.6 établissement émetteur, banque · 1.7 qualificatif arabe final
 (« المبرز »), libellés exacts de la table · 1.8 texte des cachets jamais pris pour un libellé de signature,
 correction MRZ non ambiguë, sauvegardes à nom unique.
+2.2 (application, 26/11/2026, accord Q6) : coordonnées des cases de signature et de légalisation conservées pour la
+visionneuse (`reader.signature_zones` : `box`, `legal_box`, `label_box` ; `img_size` par page) — **aucune règle ni aucun
+verdict modifié**, les 66 tests inchangés et verts.

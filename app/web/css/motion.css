@@ -1,0 +1,127 @@
+/* Animations et touches signature (3.7, D-110). Couleurs tirées des jetons du thème (Majorelle, Merzouga, Tadelakt,
+   clair et sombre) ; palette des statuts de l'Excel inchangée. Tout est coupé si « réduire les animations » est demandé
+   (règle générale de app.css + garde-fous ci-dessous). */
+:root { --stamp: #0b5d1e; --spring: cubic-bezier(.2, 1.35, .4, 1); }
+[data-theme="sombre"] { --stamp: #9fdcae; }
+
+/* ---------------------------------------------------------------- A1 : liste → fiche, dossier suivant / précédent */
+main#main { view-transition-name: vt-main; }
+.fiche-left > .card:first-child h1 { view-transition-name: vt-teacher; width: fit-content; }
+html[data-vt="next"] .fiche-left > .card:first-child h1, html[data-vt="prev"] .fiche-left > .card:first-child h1 { view-transition-name: none; }
+::view-transition-group(vt-teacher) { animation-duration: .38s; animation-timing-function: cubic-bezier(.3, .8, .3, 1); }
+::view-transition-old(vt-teacher), ::view-transition-new(vt-teacher) { height: 100%; object-fit: none; object-position: left center; }
+::view-transition-old(vt-main) { animation: vt-fade-out .18s ease-in both; }
+::view-transition-new(vt-main) { animation: vt-fade-in .28s ease-out both; }
+html[data-vt="next"]::view-transition-old(vt-main) { animation: vt-out-left .26s ease-in both; }
+html[data-vt="next"]::view-transition-new(vt-main) { animation: vt-in-right .34s cubic-bezier(.2, .8, .3, 1) both; }
+html[data-vt="prev"]::view-transition-old(vt-main) { animation: vt-out-right .26s ease-in both; }
+html[data-vt="prev"]::view-transition-new(vt-main) { animation: vt-in-left .34s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes vt-out-left { to { opacity: 0; transform: translateX(-60px); } }
+@keyframes vt-in-right { from { opacity: 0; transform: translateX(60px); } }
+@keyframes vt-out-right { to { opacity: 0; transform: translateX(60px); } }
+@keyframes vt-in-left { from { opacity: 0; transform: translateX(-60px); } }
+
+/* ---------------------------------------------------------------- A2 : lecture OCR en direct */
+.ocr-live { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 1rem; align-items: center; margin: .8rem 0;
+  padding: .9rem 1rem; border: 1px solid var(--border); border-radius: var(--radius, 14px); background: var(--surface); }
+.card .ocr-live, .notice .ocr-live { background: var(--surface-2); }
+.ol-page { position: relative; height: 150px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface);
+  background-image: repeating-linear-gradient(180deg, transparent 0 12px, var(--border) 12px 13px); background-position: 0 26px; }
+.ol-scan { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent-2, var(--primary));
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--accent-2, var(--primary)) 45%, transparent); opacity: 0; }
+.ocr-live.running .ol-scan { opacity: 1; animation: ol-scan 2.4s linear infinite; }
+@keyframes ol-scan { from { transform: translateY(0); } to { transform: translateY(150px); } }
+.ol-zone { position: absolute; border: 1.5px solid var(--accent-2, var(--primary)); border-radius: 3px; opacity: 0;
+  background: color-mix(in srgb, var(--accent-2, var(--primary)) 12%, transparent); }
+.ol-zone.z0 { left: 12%; top: 14%; width: 60%; height: 11%; } .ol-zone.z1 { left: 12%; top: 50%; width: 76%; height: 10%; }
+.ol-zone.z2 { left: 50%; top: 74%; width: 38%; height: 16%; }
+.ol-zone.on { animation: ol-zone 1.6s ease-out both; }
+@keyframes ol-zone { 0% { opacity: 0; transform: scale(1.12); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: .25; } }
+.ol-title { font-weight: 600; font-size: .9rem; margin-bottom: .3rem; }
+.ol-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-size: .88rem; }
+.ol-feed li { color: var(--muted); } .ol-feed li:first-child { color: var(--text); }
+.ol-feed li.ok::before { content: "✓ "; color: var(--stamp); font-weight: 700; }
+@media (max-width: 600px) { .ocr-live { grid-template-columns: 80px minmax(0, 1fr); } .ol-page { height: 110px; } }
+
+/* ---------------------------------------------------------------- A3 : tampon « Validé » */
+.stamp-host { position: relative; overflow: hidden; }
+.stamp { position: absolute; right: 22px; top: 62px; width: 116px; height: 116px; border-radius: 50%; display: grid; place-items: center;
+  border: 3px solid var(--stamp); color: var(--stamp); box-shadow: inset 0 0 0 5px var(--surface), inset 0 0 0 7px var(--stamp);
+  background: color-mix(in srgb, var(--surface) 70%, transparent); pointer-events: none; opacity: 0; transform: rotate(-12deg); z-index: 2; }
+.stamp span { font-weight: 800; letter-spacing: .1em; font-size: 1rem; }
+
+/* ---------------------------------------------------------------- S1 : écart après le compteur */
+.delta-chip { display: inline-block; margin-left: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.delta-chip.good { background: var(--ok); color: var(--ok-text); }
+.delta-chip.bad { background: var(--ko); color: var(--ko-text); }
+
+/* ---------------------------------------------------------------- S2 : la zone source se dessine */
+.hl-draw { animation: hl-draw .7s cubic-bezier(.3, .8, .3, 1) both; }
+.hl-draw::before, .hl-draw::after, .hl-draw span { animation: hl-tag .3s ease-out .55s both; }
+@keyframes hl-draw {
+  0% { clip-path: inset(0 100% 100% 0); box-shadow: 0 0 0 0 currentColor; }
+  55% { clip-path: inset(0 0 calc(100% - 3px) 0); }
+  100% { clip-path: inset(-3em -1em -3em -1em); box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 25%, transparent); }
+}
+@keyframes hl-tag { from { opacity: 0; } }
+
+/* ---------------------------------------------------------------- S3 : états vides illustrés */
+.empty-state { display: grid; justify-items: center; text-align: center; gap: .35rem; padding: 1.2rem 1rem 1.4rem; }
+.empty-art svg { width: 170px; height: 118px; color: var(--muted); }
+.empty-art .e-front { fill: var(--surface); } .empty-art .e-back { fill: var(--primary-light); }
+.empty-art .e-ok { stroke: var(--stamp); } .empty-art .e-accent { stroke: var(--accent-2, var(--primary)); }
+.empty-state > b { font-size: 1.05rem; }
+.empty-state > p { margin: 0; max-width: 52ch; }
+.empty-actions { justify-content: center; margin-top: .4rem; }
+.empty-art { animation: empty-in .5s var(--spring) both; }
+@keyframes empty-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+
+/* ---------------------------------------------------------------- S4 : liseré actif */
+.beam { position: relative; isolation: isolate; overflow: hidden; }
+.beam::before { content: ""; position: absolute; inset: -80%; z-index: -2; animation: beam-spin 3.2s linear infinite;
+  background: conic-gradient(from 0deg, transparent 0 76%, var(--primary) 85%, var(--accent-2, var(--primary)) 91%, transparent 97%); }
+[data-theme="sombre"] .beam::before { background: conic-gradient(from 0deg, transparent 0 76%, var(--accent-2) 85%, var(--link) 91%, transparent 97%); }
+.beam::after { content: ""; position: absolute; inset: 2px; z-index: -1; border-radius: inherit; background: var(--surface); }
+@keyframes beam-spin { to { transform: rotate(1turn); } }
+
+/* ---------------------------------------------------------------- S5 : recherche rapide (Ctrl K) */
+.top-search kbd, .cmdk kbd { font: 600 .7rem/1 inherit; font-family: inherit; padding: .2rem .4rem; border-radius: 6px;
+  border: 1px solid var(--border-strong); color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+.top-search kbd { margin-left: .2rem; }
+@media (max-width: 1100px) { .top-search kbd { display: none; } }
+@media (max-width: 760px) { .top-search span { display: none; } }
+.cmdk-backdrop { position: fixed; inset: 0; z-index: 90; background: color-mix(in srgb, var(--text) 28%, transparent);
+  display: grid; justify-items: center; align-items: start; padding: 12vh 1rem 1rem; backdrop-filter: blur(2px); }
+.cmdk { width: min(620px, 100%); background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 20px); box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .45); overflow: hidden; }
+.cmdk-field { display: flex; align-items: center; gap: .6rem; padding: .4rem 1rem; border-bottom: 1px solid var(--border); }
+.cmdk-ico { font-size: 1.3rem; color: var(--muted); }
+.cmdk-field input { flex: 1; border: 0 !important; background: transparent !important; box-shadow: none !important; font-size: 1.05rem;
+  min-height: 48px; color: var(--text); outline: none; padding: 0; }
+#cmdk-list { list-style: none; margin: 0; padding: .4rem; max-height: min(52vh, 420px); overflow: auto; }
+#cmdk-list li { display: flex; align-items: baseline; gap: .6rem; padding: .55rem .7rem; border-radius: 12px; cursor: pointer; }
+#cmdk-list li[aria-selected="true"] { background: var(--primary-light); }
+#cmdk-list li small { color: var(--muted); margin-left: auto; text-align: right; }
+#cmdk-list li.cmdk-empty { color: var(--muted); cursor: default; }
+.cmdk-kind { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--link); min-width: 3.6em; }
+.cmdk-help { margin: 0; padding: .5rem 1rem .7rem; border-top: 1px solid var(--border); }
+
+/* ---------------------------------------------------------------- S6 : RIB vérifié en tapant */
+input.rib-input { font-family: Consolas, "Cascadia Mono", "Courier New", monospace; letter-spacing: .02em; font-weight: 600; }
+.rib-live { display: flex; align-items: center; gap: .45rem; min-height: 1.8rem; font-size: .9rem; margin: .25rem 0; }
+.rib-live svg { width: 20px; height: 20px; stroke: var(--stamp); flex: none; }
+.rib-live .ck { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.rib-ok { color: var(--stamp); }
+.rib-ko { color: var(--ko-text); background: var(--ko); padding: .1rem .5rem; border-radius: 999px; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .beam::before { animation: none; opacity: 0; } .ocr-live.running .ol-scan { animation: none; opacity: 0; }
+}
+
+/* ligne en cours de correction : la colonne des valeurs s'élargit (un RIB de 24 chiffres tient sur une ligne) */
+table.valeurs tr.editing td:nth-child(2) { min-width: 15.5em; background: var(--surface) !important; color: var(--text); }
+table.valeurs tr.editing input.rib-input { font-size: .86rem; letter-spacing: 0; padding-inline: .5rem; }
+.cmdk-ico svg { width: 20px; height: 20px; }

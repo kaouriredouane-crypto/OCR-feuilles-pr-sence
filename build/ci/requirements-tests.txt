@@ -1,0 +1,7 @@
+# Environnement des tests (Linux, Windows) : runtime + outils de test, mêmes versions que le paquet.
+-r requirements-runtime.txt
+sqlcipher3-wheels==0.5.7
+reportlab==5.1.0
+httpx==0.28.1
+pytest==9.2.0
+playwright==1.65.2

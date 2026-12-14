@@ -1,0 +1,890 @@
+# Journal des décisions
+
+Format : date — décision — raison — alternatives écartées. Les décisions structurantes (schéma, chiffrement, format
+de sauvegarde, suppression) sont **proposées** ici et dans `QUESTIONS_OUVERTES.md` : elles ne sont appliquées
+qu'après validation de l'utilisateur.
+
+---
+
+## Phase 0 — 23/11/2026
+
+### D-001 — Contournement Wine : lancer Wine sans la variable `TMPDIR`
+- **Constat** : dans l'environnement de développement, toute commande `wine` plantait (`free(): invalid pointer`,
+  le piège « environnement » de l'Annexe B). Analyse (gdb + désassemblage de `ntdll.so`) : le paquet Wine
+  d'Ubuntu (9.0 et 10.0 testés) appelle `free()` sur la valeur renvoyée par `getenv("TMPDIR")` quand cette
+  variable est définie — ce qui est le cas ici (`TMPDIR=/tmp`).
+- **Décision** : lancer Wine avec `env -u TMPDIR wine …`. Wine, le runtime et les 66 tests fonctionnent.
+  Annexe B mise à jour (tableau des pièges). Sans effet sur le produit livré (concerne seulement l'environnement de test).
+- **Écarté** : changer d'environnement ; tester seulement sous Linux.
+
+### D-002 — Le serveur reproduit la boucle de `engine.read_all` au lieu de l'appeler
+- **Raison** : `read_all` écrit le cache **en clair** (exigence : cache chiffré) et ne permet ni pause, ni reprise,
+  ni progression par enseignant. On réutilise `engine._cache_key`, `_needs_sig`, `_worker_init`, `_read_job`
+  à l'identique (aucune modification du moteur) ; un test garantit l'équivalence des résultats.
+- **Écarté** : modifier `read_all` pour accepter un « cache » chiffré (modification du moteur, à éviter sans besoin) ;
+  appeler `read_all` puis chiffrer après coup (le clair touche le disque).
+
+### D-003 — Pas d'ORM, SQL explicite + migrations numérotées
+- **Raison** : moins de dépendances dans le runtime Windows, requêtes lisibles et indexées, compatible SQLCipher.
+- **Écarté** : SQLAlchemy (lourd, couche d'abstraction inutile pour une base locale), Peewee.
+
+### D-004 — Interface : Alpine.js (version CSP) + API JSON
+- **Raison** : sans compilation, léger ; la version CSP évite `unsafe-eval` et permet une politique CSP stricte.
+  L'API JSON sert aussi au serveur de partage et aux tests.
+- **Écarté** : HTMX (gabarits côté serveur en plus), Vue/React (inadaptés sans outil de compilation).
+
+### D-005 — Grille : Tabulator 6
+- **Raison** : défilement virtuel (4 000 lignes), tri, filtres, choix/ordre des colonnes, sélection multiple, MIT,
+  aucune dépendance. Chargement de la liste filtrée côté navigateur (≈ 2–3 Mo JSON pour 4 000 lignes) : tri et
+  filtres instantanés ; bascule vers une pagination serveur si le test de charge le demande.
+- **Écarté** : AG Grid Community (> 1 Mo), Grid.js (pas de défilement virtuel), grille maison.
+
+### D-006 — Graphiques : Chart.js 4
+- **Raison** : couvre tous les graphiques demandés, ≈ 200 Ko, export PNG (PDF du tableau de bord).
+- **Écarté** : ECharts (≈ 1 Mo).
+
+### D-007 — Visionneuse : pages rendues en PNG par le serveur (PyMuPDF), pas de PDF.js
+- **Raison** : PyMuPDF est déjà dans le runtime ; mêmes coordonnées que le moteur ; même traitement pour PDF,
+  images et DOCX ; zones surlignées en SVG par-dessus l'image.
+- **Écarté** : PDF.js (≈ 3 Mo, *worker* JS, coordonnées à convertir).
+
+### D-008 — Export PDF avec PyMuPDF (`fitz.Story`)
+- **Raison** : aucune nouvelle dépendance Python.
+- **Écarté** : ReportLab (dépendance de plus), impression navigateur seule (rendu moins maîtrisé).
+
+### D-009 — Pillow épinglé `<14`
+- **Raison** : le moteur utilise `Image.getdata()`, annoncé supprimé dans Pillow 14 (avertissements dans les tests).
+  Pillow 13.0.0 dans le runtime. (Remplacer l'appel serait une modification du moteur : à proposer plus tard.)
+
+### D-010 — Télémétrie : `opentelemetry-api` (dépendance obligatoire de FastAPI 0.165) neutralisé
+- **Raison** : la bibliothèque API seule n'envoie rien sans SDK/exportateur (aucun installé). On fixe
+  `OTEL_SDK_DISABLED=true` et un test bloque tout socket sortant pendant les tests d'API.
+- **Écarté** : épingler une vieille version de FastAPI sans cette dépendance (failles corrigées perdues).
+
+### D-011 — Données utilisateur dans `%LOCALAPPDATA%\ControleDossiers\`, calculé par le serveur
+- **Constat** : sous Wine, la variable `LOCALAPPDATA` passée en ligne de commande est remplacée par celle de Wine.
+  Le serveur déterminera le dossier via l'API Windows (`SHGetKnownFolderPath`), avec repli sur la variable.
+- Le nouveau cache est dans `cache-v2\` (chiffré) : l'ancien `cache\` en clair de la v1.x n'est jamais réutilisé tel quel (voir Q5).
+
+### D-012 — Messages de progression en direct par SSE (Server-Sent Events)
+- **Raison** : natif dans le navigateur (`EventSource`) et dans Starlette, sans bibliothèque ; plus simple que
+  WebSocket pour un flux serveur → navigateur.
+
+### D-013 — Port local
+- Port par défaut 8741 (paramétrable) ; s'il est occupé par un autre programme, le serveur prend le suivant libre et
+  l'écrit dans `server.json`, que le lanceur lit (instance unique : `/api/health` renvoie un identifiant d'instance).
+
+### D-014 — Chiffrement au repos : SQLCipher + AES-256-GCM (validé par l'utilisateur le 23/11/2026, Q1 option A)
+- Base : SQLCipher 4 (`sqlcipher3-wheels` 0.5.7, figée dans le paquet). Cache OCR, pièces, sauvegardes : AES-256-GCM
+  (`cryptography`). Clé de données aléatoire enveloppée par Argon2id(mot de passe) ET Argon2id(code de secours),
+  sous-clés dérivées par HKDF (détail : ARCHITECTURE § 4.1).
+- Plan B si la roue SQLCipher devenait inutilisable : base SQLite en mémoire enregistrée chiffrée (option C).
+
+### D-015 — Clé de données gardée en mémoire après expiration de session (validé par l'utilisateur le 23/11/2026, Q2)
+- Après 30 min d'inactivité, l'interface se verrouille (connexion demandée) mais la clé de données reste en mémoire
+  du serveur : l'OCR, les sauvegardes et le partage LAN continuent. Elle n'est jamais écrite sur disque ;
+  « Quitter l'application » l'efface. Au démarrage, la reprise des traitements attend la première connexion.
+
+### D-016 — Copie chiffrée des pièces rattachées (validé le 23/11/2026, Q3 option A)
+- Fichiers rattachés copiés chiffrés (AES-256-GCM) dans `pieces\`, dédupliqués par empreinte SHA-256.
+  Volume constaté : ZIP actuel ≈ 1,2 Go → ≈ 2,5 à 3 Go au volume doublé.
+
+### D-017 — Format des sauvegardes (validé le 23/11/2026, Q4)
+- Automatiques (30 min si changement, rétention 48 + 1/jour 30 j + 1/semaine 6 mois) : base seule, copie SQLCipher
+  chiffrée via l'API de sauvegarde.
+- « Sauvegarde complète » : fichier `.cdsave` (ZIP) = `manifest.json` + base chiffrée + trousseau (clés enveloppées)
+  + pièces chiffrées (case à cocher). Restaurable avec le mot de passe ou le code de secours valables à la date de
+  la sauvegarde, y compris sur un autre PC. Cache OCR exclu (reconstructible).
+
+### D-018 — Reprise de l'ancien cache v1.x (validé le 23/11/2026, Q5)
+- Au premier lancement : proposition de reprendre les lectures de `%LOCALAPPDATA%\ControleDossiers\cache`
+  (chiffrées dans `cache-v2`), puis proposition de supprimer l'ancien dossier en clair, **avec confirmation**.
+
+### D-019 — Coordonnées des zones conservées par le moteur (autorisé le 23/11/2026, Q6, phase 2)
+- Modification du moteur limitée à la conservation des coordonnées (cases de signature, zone de légalisation,
+  boîtes de mots) : aucune règle ni verdict changé ; les 66 tests restent inchangés et verts ; tests ajoutés.
+  Annexe A non concernée (aucune règle métier modifiée) ; la modification sera décrite dans les notes de version.
+
+### D-020 — Pôle (validé le 23/11/2026, Q7)
+- Colonne de l'extrait SI si elle existe (champ métier « pôle » de la correspondance) ; sinon table
+  « Département d'attache → Pôle » dans Paramètres. Dans les deux cas, donnée jamais utilisée dans les contrôles.
+
+### D-021 — Correspondance par défaut de l'extrait SI actuel (23/11/2026)
+- 24 colonnes reçues (Q8) ; correspondance par défaut décrite dans ARCHITECTURE § 3.2. Toutes les colonnes sont
+  conservées (`raw_json`). « Handicapé » traitée comme donnée de santé : masquée par défaut dans la grille,
+  exclue des partages et exports partagés sauf case explicite ; idem par défaut pour date de naissance, adresse,
+  GSM, N CNSS, N passeport (en plus de CIN et RIB masqués).
+- Règles de détection SI distinctes de `config.HEADER_RULES` (le titre « …établissement public… (O-N) » serait
+  sinon pris pour « Privé/public »). Le moteur n'est pas modifié.
+
+### D-022 — Import SI : Excel (.xlsx) et CSV, une feuille (validé le 23/11/2026, Q8)
+- Excel : première feuille (choix proposé si le fichier en contient plusieurs), ligne des titres détectée.
+  CSV : séparateur `;`, `,` ou tabulation détecté, encodage UTF-8 (avec ou sans BOM) ou Windows-1252 détecté.
+
+### D-023 — Export « Format modèle OCR » (validé le 23/11/2026, Q9)
+- Valeurs affichées (corrections incluses), colonne « Département d'attache » après « Grade », NOTE / VALIDATION
+  = « Validé le jj/mm/aaaa – commentaire ». Écrit par `excel_io.write_results` sur une copie du modèle.
+
+### D-024 — Contrôle croisé date de naissance et sexe SI ↔ MRZ de la CIN (validé le 23/11/2026, Q13)
+- Nouveau contrôle côté serveur (lecture par `extract.parse_mrz` sur les pages CIN, seulement si le chiffre de
+  contrôle est valide) ; écart = anomalie « à vérifier ». Aucune règle existante ni le moteur modifiés.
+  À documenter dans l'Annexe A comme nouvelle règle, avec ses tests, lors de son implémentation (phase 2).
+
+### D-025 — « Status » SI = Vacataire / Permanent (23/11/2026, Q14)
+- Champ métier `statut_si`, filtre et colonne disponibles. Le statut « Sorti » vient uniquement de l'absence dans
+  l'extrait SI (jamais de cette colonne).
+
+### D-026 — Identité : N CNIE › N passeport › nom + prénom normalisés, matricule ajouté s'il apparaît (validé le 23/11/2026, Q15)
+- Rapprochement par la première clé disponible des deux côtés ; aucune fusion automatique d'une CIN qui change :
+  proposée comme doublon probable à confirmer.
+
+### D-027 — Mot de passe : 12 caractères minimum (recommandation Q12 appliquée par défaut, modifiable sur demande)
+
+### D-028 — Migration de l'Excel v1.x en phase 2 (validé le 23/11/2026, Q10)
+
+### D-029 — Enseignants « Permanent » : conservés et filtrables seulement (validé le 23/11/2026, Q16)
+- Ils sont importés, historisés et filtrables, mais **ne sont pas proposés au traitement OCR**, n'entrent pas dans
+  les KPI de contrôle ni dans « À traiter » (filtre par défaut « Vacataires » ; « Tous » disponible).
+  Un enseignant qui passe de Vacataire à Permanent est signalé comme « Modifié SI ».
+  Aucune règle de pièces attendues n'est modifiée.
+
+### D-030 — Compatibilité : plusieurs versions de Windows et plusieurs navigateurs (23/11/2026, Q11)
+- **Windows** : Windows 10 et 11, 64 bits (Python 3.12 exige Windows 8.1 ou plus récent ; Windows 7/8 et 32 bits
+  non pris en charge). Windows 11 sur processeur ARM : fonctionne par l'émulation x64 intégrée (non testé).
+  Aucune installation ni droit administrateur ; aucune dépendance au registre.
+- **Navigateurs** : Chrome, Edge et Firefox récents (versions des 2 dernières années). Internet Explorer exclu.
+  Le lanceur ouvre le **navigateur par défaut**, quel qu'il soit.
+- **Comment** : JavaScript standard (ES2020, modules natifs), aucune API propre à un navigateur, CSS standard,
+  polices système avec repli (Segoe UI, puis police sans empattement du système).
+- **Tests** : bout en bout sur Chromium (moteur de Chrome et Edge) à chaque livraison ; Firefox testé si un
+  binaire hors ligne peut être obtenu dans l'environnement de développement, sinon liste de vérification manuelle
+  fournie. Point à vérifier en phase 3 : déchiffrement de l'instantané protégé ouvert en `file://` sous Firefox.
+
+### D-031 — Disposition réelle du fichier de travail v1.8 et export « Format modèle OCR » (23/11/2026)
+- Constaté sur la structure du fichier de travail de l'utilisateur (aucune donnée reprise) : 26 colonnes, ordre
+  Nom, Prenom, **Departement d'attache (C)**, Grade (D), … OBSERVATIONS, Score, NOTE / VALIDATION,
+  CONTRÔLE GRADE (C), RIB, SCORE RIB, BANQUE ; ≈ 1 200 enseignants, ≈ 8 200 fichiers par traitement ;
+  NOTE / VALIDATION vide à ce jour.
+- **Correction de D-023** : la colonne « Département d'attache » est placée **avant** « Grade » (disposition réelle),
+  et non après.
+- **Colonnes SI supplémentaires à volonté** (demande de l'utilisateur) : l'écran d'export « Format modèle OCR »
+  propose de cocher n'importe quelle autre colonne importée du SI ; elles sont ajoutées **à droite** des colonnes
+  du modèle, titrées « SI – <titre d'origine> ». Le préfixe évite qu'`excel_io.resolve_columns` (colonnes
+  retrouvées par titre) ne confonde par exemple « RIB » du SI avec la colonne RIB contrôlée. Choix mémorisé.
+  Test dédié en phase 1 (toutes les colonnes SI cochées → colonnes du modèle inchangées).
+
+### D-032 — Migration v1.x (phase 2) adaptée au fichier réel
+- NOTE / VALIDATION étant vide, la migration reprend surtout les **valeurs** : pour chaque enseignant, les cellules
+  qui diffèrent du résultat OCR recalculé (reprise du cache, Q5) sont proposées comme **corrections manuelles à
+  confirmer** (jamais appliquées sans validation), et les éventuelles notes deviennent des validations.
+
+---
+
+## Phase 1 — 23/11/2026
+
+### D-033 — Copie chiffrée de TOUS les fichiers du ZIP (pas seulement des fichiers rattachés)
+- **Raison** : un fichier non attribué doit pouvoir être rattaché à la main plus tard, même si le ZIP a été déplacé.
+  Volume quasi identique (presque tous les fichiers sont rattachés). Déduplication par empreinte SHA-256.
+  Complète D-016.
+
+### D-034 — Interface en JavaScript standard (modules natifs), sans Alpine.js (remplace D-004)
+- **Raison** : la version « CSP » d'Alpine limite fortement les expressions ; un petit utilitaire maison (`h()`,
+  ≈ 150 lignes dans `web/js/core.js`) suffit, sans dépendance ni `unsafe-eval`, et marche dans tous les navigateurs.
+- **Écarté** : Alpine standard (exige `unsafe-eval`), HTMX.
+
+### D-035 — Icônes de statut en caractères Unicode (✓ ⚠ ✗ ✎) plutôt que Lucide
+- **Raison** : aucune dépendance, rendu identique partout ; l'information n'est jamais portée par la couleur seule.
+
+### D-036 — Tabulator 6.7.1 (MIT) copié dans `web/vendor/tabulator/` avec sa licence (applique D-005)
+
+### D-037 — Le programme n'écrit rien dans son dossier : code Python précompilé
+- Constaté sous Wine : Python écrivait des `__pycache__` dans le dossier de l'application. Le paquet contient
+  désormais le code précompilé (`.pyc` en mode « unchecked-hash », jamais revalidé) et le programme interdit toute
+  écriture de bytecode (`sys.dont_write_bytecode`, `PYTHONDONTWRITEBYTECODE=1`). Effet secondaire : démarrage
+  22 s → 5 s sous Wine. Vérifié : aucun fichier modifié dans le dossier après un parcours complet.
+
+### D-038 — Modèle de l'export construit par programme, référentiel inchangé
+- La disposition réelle (Département d'attache en C, avant Grade, D-031) est obtenue en insérant la colonne dans
+  une copie de `referentiels/Template_OCR.xlsx` au moment de l'export. Le référentiel n'a pas été remplacé (pas
+  d'accord explicite reçu) ; NOTE / VALIDATION, CONTRÔLE GRADE, RIB, SCORE RIB, BANQUE sont ajoutées par `excel_io`
+  exactement comme en v1.8. Test : les 26 titres sont identiques à ceux du fichier de travail réel.
+
+### D-039 — Télémétrie FastAPI désactivée explicitement (complète D-010)
+- FastAPI 0.165 contient un module de télémétrie OpenTelemetry (inactif sans SDK). Il est en plus désactivé
+  (`telemetry={tracing, metrics, logs: False}`) ; test « aucun appel réseau sortant ».
+
+### D-040 — Pas d'icône dans la zone de notification ; bouton « Quitter l'application »
+- Une icône de zone de notification exige une bibliothèque Go avec cgo ou des appels Win32 complexes. Le bouton
+  « Quitter l'application » (en haut à droite) arrête proprement le serveur ; un nouveau double-clic relance.
+
+### D-041 — Doublons probables : décision enregistrée, fusion des fiches en phase 2
+- « Même personne » / « Personnes différentes » est enregistré et historisé ; la fusion effective (reprise des pièces,
+  résultats, corrections) sera faite en phase 2 avec la fiche enseignant.
+
+### D-042 — Grille calculée à la demande (pas encore de table matérialisée `teacher_grid`)
+- Suffisant pour le volume actuel ; la table matérialisée prévue (ARCHITECTURE § 3.6) sera ajoutée si le test de
+  charge 4 000 enseignants (phase 4) dépasse 2 s.
+
+### D-043 — Rattachement : présélection indexée + décision par `engine.match_files`
+- Pour 8 000 fichiers × 4 000 enseignants, appeler `match_files` sur tout serait trop lent. Un index des mots des
+  noms de fichiers présélectionne les candidats avec exactement le même critère que le moteur (mot identique ou
+  similarité ≥ 88 % pour 5 lettres et plus), puis `match_files` décide. Test : résultats identiques au moteur.
+
+### D-044 — Processus de lecture en mode « spawn » partout
+- Même comportement sous Linux (tests) que sous Windows ; évite les blocages de `fork` avec des fils actifs.
+
+## Correctif 2.0.1 — 24/11/2026 (retours du premier test sur le PC de l'utilisateur)
+
+### D-045 — Import des pièces : boutons « Choisir un fichier ZIP… » et « Choisir un dossier… »
+- Demande de l'utilisateur. Le fichier (ou chaque fichier du dossier) est envoyé en flux direct au serveur local
+  (`PUT`, corps brut, 4 envois en parallèle pour un dossier) dans `%LOCALAPPDATA%\ControleDossiers\tmp`, importé
+  (copie chiffrée) puis supprimé. Pas de fichier temporaire système (l'envoi « multipart » écrivait dans %TEMP%).
+  Chemins reçus nettoyés (aucun fichier ne peut sortir du dossier temporaire). Le chemin saisi reste possible.
+- Avertissement tant qu'aucun extrait SI n'est validé : les pièces importées avant sont rattachées automatiquement
+  à la validation de l'extrait.
+
+### D-046 — Lecture CSV robuste à tous les enregistrements d'Excel
+- Constaté : un CSV réel provoquait une « Erreur inattendue ». Reproduit sur 3 variantes : Texte Unicode (UTF-16),
+  Windows-1252 avec octet non défini, fins de ligne Macintosh. Désormais : détection UTF-8 (avec/sans BOM),
+  UTF-16 (avec/sans BOM), Windows-1252 sans échec, fins de ligne CR/LF/CRLF, caractères nuls retirés, séparateur
+  `;` `,` tabulation `|`. 9 variantes testées. Toute autre erreur de lecture donne un message clair.
+
+### D-047 — Référence d'erreur sans donnée personnelle
+- Une erreur imprévue affiche « Erreur inattendue (référence : TypeErreur fichier.py:ligne) » : l'utilisateur peut la
+  transmettre sans rien révéler. Le journal technique masque CIN et RIB aussi dans les traces d'erreur.
+
+### D-048 — Dossier `exemples` dans le paquet
+- Extrait SI fictif + ZIP de pièces fictives assortis, générés à la fabrication, pour s'entraîner sans risque.
+
+## Correctif 2.0.2 — 24/11/2026
+
+### D-049 — Mise à jour : une nouvelle copie remplace l'instance encore ouverte
+- Constaté : après avoir extrait la 2.0.1, l'utilisateur voyait toujours la 2.0.0, car l'ancien serveur tournait
+  encore et l'instance unique rouvrait simplement le navigateur dessus.
+- Désormais `/api/health` donne le dossier de l'instance. Si `ControleDossiers.exe` est lancé depuis un autre
+  dossier, le lanceur demande l'arrêt de l'instance ouverte (`/api/system/stop`, protégé par l'identifiant
+  d'instance lu dans `server.json`, accessible seulement à l'utilisateur), attend son arrêt puis démarre la sienne.
+  Une version antérieure à 2.0.2, qui ne sait pas s'arrêter ainsi, déclenche un message expliquant de cliquer sur
+  « Quitter l'application ». Les fichiers de l'interface sont toujours revalidés par le navigateur
+  (`Cache-Control: no-cache`). Scénarios testés sous Wine : 2.0.1 → 2.0.2 (message puis relance), 2.0.2 → autre
+  copie 2.0.2 (remplacement automatique, données conservées), même copie (navigateur rouvert).
+
+## Correctif 2.0.3 — 24/11/2026
+
+### D-050 — Écrans servis sous `/v/<version>/`
+- Constaté : après mise à jour, Chrome réutilisait des écrans de l'ancienne version gardés en mémoire (envoi du ZIP
+  refusé : « Method Not Allowed »). Les fichiers de l'interface sont désormais servis sous une adresse qui contient
+  le numéro de version : un ancien écran ne peut plus jamais être réutilisé.
+
+### D-051 — Encodage de l'extrait SI : lecture fidèle des fichiers mixtes + correction des accents sur demande
+- Constaté sur l'extrait réel : lignes UTF-8 et Windows-1252 mêlées, et textes déjà abîmés dans le SI
+  (« PÃ´le », « dâ€™ », arabe « Ø…Ù… »). 1) Les fichiers mixtes sont lus octet par octet (séquence UTF-8 valide →
+  UTF-8, sinon Windows-1252) : lecture fidèle, sans modification. 2) Les textes abîmés dans le fichier lui-même
+  (accents, apostrophes, guillemets, arabe, y compris abîmés deux fois) sont signalés à l'écran de correspondance
+  avec des exemples ; la correction n'est appliquée que si l'utilisateur coche « Corriger ces accents à l'import »
+  (le Département d'attache est une donnée SI que le programme ne modifie jamais de lui-même), et le choix est
+  noté dans le journal d'audit. Un texte correct n'est jamais modifié (testé).
+
+## Correctif 2.0.4 — 24/11/2026
+
+### D-052 — Temps restant calculé sur le débit réel
+- Constaté : « environ 35 h 43 » affiché ; la durée mesurée incluait l'attente des fichiers dans la file (×2 environ).
+  Désormais : fichiers restants ÷ fichiers réellement terminés par seconde (40 dernières lectures).
+
+### D-053 — Reprise des lectures v1.8 pendant un traitement + rappel au lancement
+- Constaté : traitement lancé sans avoir repris les 1 423 lectures de la v1.8. La reprise est possible à tout moment
+  (même pendant un traitement) et recalcule les fichiers restant à lire ; au lancement d'un traitement, une fenêtre
+  propose « Reprendre puis traiter » tant que des lectures v1.8 ne sont pas reprises.
+
+### Essai de coupure (24/11/2026, sous Wine, pièces scannées fictives)
+- Traitement lancé, tous les processus tués brutalement (kill -9) après 3 fichiers lus sur 12 ; relance par
+  double-clic, connexion : reprise automatique, 7/7 dossiers, 12/12 fichiers, 0 erreur, les 3 fichiers déjà lus
+  non relus, résultats corrects (contrat « Oui – signé et légalisé » attendu retrouvé).
+
+## Correctif 2.0.5 — 24/11/2026
+
+### D-054 — Tesseract limité à un fil par processus de lecture (OMP_THREAD_LIMIT=1)
+- Constaté : traitement réel très long. Tesseract (compilé avec OpenMP) lançait plusieurs fils dans chacun des
+  3 processus de lecture, qui se disputaient les cœurs. Mesuré sur 6 contrats scannés fictifs, 3 lectures en
+  parallèle : Linux 15,7 s → 10,4 s ; Windows (Wine) 21,5 s → 15,1 s, soit ≈ 30 % plus rapide. **Résultats
+  identiques à l'octet près** (même empreinte des pages lues) : aucune règle ni lecture n'est modifiée ; le moteur
+  n'est pas touché (variable d'environnement transmise aux processus). 4 processus au lieu de 3 : pas de gain mesuré.
+- Au démarrage de la file, les fichiers restant à lire sont recalculés (lectures v1.8 reprises entre-temps).
+- Essai de coupure brutale refait sur la 2.0.5 : reprise automatique, 7/7 dossiers, 12/12 fichiers, 0 erreur.
+
+## Version 2.1.0 — 25/11/2026 (demandes de l'utilisateur du 25/11/2026)
+
+### D-055 — Périodes : année universitaire en cours et semestres
+- Paramètre « Année universitaire en cours » (par défaut septembre → août). Semestres par défaut S1 01/09 → 31/01,
+  S2 01/02 → 31/07, bornes modifiables par département (onglet « Périodes et autorisations »). Une période =
+  année + semestre (vide = toute l'année ; une ligne « toute l'année » rend actif sur les deux semestres).
+
+### D-056 — Listes des vacataires actifs par période (facultatives)
+- Import Excel/CSV aux colonnes libres ; seule l'identification est requise (CIN, matricule, passeport ou nom +
+  prénom) ; année/semestre lus dans le fichier s'ils existent, sinon choisis à l'import ; pôle, département,
+  matières, heures conservés s'ils existent. Modes « compléter » (ajoute) et « remplacer » (liste exhaustive qui
+  remplace l'ancienne) ; rien n'est supprimé (lignes retirées gardées en historique) ; annulation de la dernière
+  liste ; personnes absentes du SI conservées puis rattachées automatiquement au prochain import SI ou à la main.
+- Deux notions (accord Q1) : « présent dans le SI » et « actif sur la période ». Filtre global « Période » ; si une
+  liste existe pour l'année en cours, le filtre par défaut affiche les actifs de la période en cours (semestre
+  calculé avec les bornes du département de chacun). Indicateurs par période : actifs, par pôle, nouveaux /
+  n'intervenant plus (vs période précédente), avec / sans autorisation de l'année, non reconnus. Traitement OCR :
+  bouton « actifs de la période en cours ». Badge « Actif période en cours ».
+
+### D-057 — Contrôle des autorisations par année universitaire (règle A13, Annexe A)
+- Historique de toutes les autorisations lues (année, date, heures, pièce), par enseignant et par année ; verdict par
+  rapport à l'année en cours, à titre d'information (accord Q5 : sans effet sur les pièces manquantes ni le score).
+  Encadrants : même contrôle, volume horaire non exigé (accord Q4). Année absente : déduite de la date avec la règle
+  du moteur (bascule en juillet, A7), pour rester cohérent avec la colonne ANNEE ; marquée « à vérifier ».
+- Dossiers traités avant la v2.1 : historique reconstitué depuis le cache au démarrage (aucune relecture OCR).
+  Vérifié sous Wine : mise à jour 2.0.5 → 2.1.0 avec données, 7/7 dossiers conservés, verdicts calculés.
+- Le moteur n'est pas modifié : l'application réutilise `extract.autorisation_fields` et le classement des pages.
+
+### D-058 — Téléphones au format +212 et RIB en notation scientifique
+- Affichage et exports : « +212 6 63 04 95 96 » (0 initial, 00212, 212, numéro de 9 chiffres dont le 0 a été perdu
+  par Excel) ; numéros étrangers laissés tels quels. La valeur brute du SI reste enregistrée (historique, écarts).
+- RIB du SI au format scientifique (« 1,45E+23 ») : chiffres perdus dans le fichier → signalé « illisible » avec la
+  consigne d'exporter l'extrait en .xlsx.
+
+### Export personnalisable : maintenu en phase 3 (décision de l'utilisateur du 25/11/2026).
+
+
+## Phase 2 — version 2.2.0 (26/11/2026)
+
+### D-059 — Coordonnées pour la visionneuse (application de D-019)
+- `reader.signature_zones` ajoute `box` / `legal_box` / `label_box` ; `img_size` (repère de l'image analysée) par page.
+  Lignes OCR compactées gardées sous `hl_lines` par la fonction de lecture de l'application (`services/ocr_worker.py`,
+  identique à `engine._read_job` sinon) : aucune fonction d'analyse du moteur ne lit cette clé. Vérifié : 66 tests
+  métier verts, résultats identiques au moteur (test d'équivalence).
+- Pages lues avant la v2.2 : boîtes calculées à la demande pour la seule page ouverte (même image, même langue),
+  enregistrées dans le cache ; les verdicts enregistrés ne sont jamais modifiés (test).
+
+### D-060 — Visionneuse : image rendue par le serveur dans le repère du moteur
+- PDF texte 150 dpi ; PDF scanné 300 dpi + même préparation et rotation que l'OCR ; images idem ; DOCX : texte affiché.
+  Zoom et rotation côté navigateur ; zones en surimpression (signature orange, légalisation bleue, texte vert).
+  Clic 🔍 sur une valeur → pièces du type attendu, la plus probable d'abord, « source suivante » pour les autres.
+
+### D-061 — Corrections : contrôles et corrections déduites
+- Un RIB saisi entraîne la banque (code banque) et le score 100 % (corrections « auto », annulées avec le RIB). Score de
+  fiabilité et observations ne se corrigent pas à la main. Grade : « Conforme (contrôle manuel) », « Non justifié
+  (contrôle manuel) » ou « Non conforme → proposé : <libellé exact> ».
+
+### D-062 — Anomalies recalculées par empreinte
+- Après chaque analyse, import SI, correction, validation, changement d'année ; au démarrage pour tous les dossiers.
+  Le filtre global (département, pôle, période) s'applique aux compteurs et à la liste.
+
+### D-063 — Sauvegardes (application de D-017)
+- Compteur de modifications de la base ; copie SQLCipher par l'API de sauvegarde, même clé ; fichiers `.cdb` datés ;
+  rétention testée sur 200 jours simulés. Restauration : sauvegarde « avant-restauration » puis remplacement atomique,
+  reconnexion demandée. `.cdsave` : ZIP non compressé (contenu déjà chiffré). Dossier des sauvegardes réglable.
+
+### D-064 — Reprise du fichier v1.8 et fusion des doublons (applications de D-032 et D-041)
+- Reprise : rapprochement par CIN puis nom + prénom ; propositions cochables ; mêmes contrôles qu'une saisie (les valeurs
+  refusées sont listées) ; « Conforme » de la v1.8 → « Conforme (contrôle manuel) ».
+- Fusion : la fiche présente dans le SI est conservée ; l'autre passe « fusionnée » (jamais supprimée, jamais réintégrée
+  par un import SI ni une liste).
+
+### D-065 — Fiche : raccourcis J / K (suivant / précédent dans l'ordre de la grille ou de « À traiter ») et
+  Ctrl + Entrée (valider) ; le panneau de détail de la phase 1 est remplacé par la fiche.
+
+### D-066 — Connexion : bouton « œil » et avertissement Verr. Maj (proposé le 24/11/2026).
+
+## Version 2.2.1 — 26/11/2026
+
+### D-067 — Qualité de l'extrait SI et exclusions définitives (demande de l'utilisateur, règle A16)
+- Détection des lignes suspectes (identité sans lettres, lignes de test, fiches quasi vides). Décision par cas ou par
+  lot : « Exclure définitivement » ou « C'est un vrai vacataire ».
+- **Exclure = archiver, pas effacer** (CLAUDE.md règle 7 : une suppression de données demande un accord explicite) :
+  statut « exclu », absente de la grille, de l'OCR, des anomalies, des exports, des listes d'activité et de la reprise
+  v1.8 ; identifiants mémorisés (table `si_exclusion`) ; ligne ignorée à chaque import SI suivant ; réintégration
+  possible. Un effacement physique pourra être ajouté si l'utilisateur le demande explicitement.
+- Mots de test : uniquement s'ils forment à eux seuls le nom ou le prénom (« Ben Exemple » n'est pas suspect).
+
+### Correctif de la 2.2.0
+- La carte « Reprise de votre fichier de l'ancienne version (v1.8) » n'était pas affichée (modification non appliquée à
+  l'écran, alors que le serveur et les tests étaient prêts). Corrigé ; le parcours de bout en bout vérifie désormais
+  toutes les cartes de l'onglet Imports et fait une reprise v1.8 dans l'interface. Visionneuse : plus d'image cassée
+  quand un dossier n'a aucune pièce.
+
+## Version 2.3.0 — phase 3 (pilotage et diffusion)
+
+### D-068 — Tableau de bord : une seule définition par indicateur (règle A17)
+- Chaque indicateur est un prédicat sur les lignes de la grille (valeurs affichées) ; la grille accepte le paramètre
+  `kpi` : cliquer un indicateur ouvre exactement les enseignants comptés, avec un bandeau « Retirer ce filtre ».
+- Le tableau de bord devient l'écran d'accueil (message d'aide tant que rien n'est importé).
+- Critères de priorité paramétrables (réglage `priority_criteria`), 50 dossiers affichés au plus.
+
+### D-069 — Table `dashboard_snapshot` (migration M5, purement additive)
+- Nécessaire à la courbe « évolution import après import » validée au cahier des charges ; aucune table existante
+  n'est modifiée. Point enregistré après chaque import SI validé et chaque fin de lecture OCR (une erreur n'interrompt
+  jamais l'import ou la lecture).
+
+### D-070 — Graphiques : Chart.js 4.6.1 copié dans `web/vendor/chartjs/` (licence MIT jointe)
+- Version stable la plus récente datant de plus de deux semaines ; aucune ressource externe ; animations désactivées.
+
+### D-071 — PDF (tableau de bord, listes) avec PyMuPDF (`fitz.Story`), déjà embarqué
+- Aucune dépendance supplémentaire. Les graphiques sont envoyés par le navigateur sous forme d'images PNG (taille
+  et type contrôlés côté serveur).
+
+### D-072 — Exports personnalisables
+- Champs = colonnes de la grille (identité, contrôle des pièces, verdicts, scores, badges, périodes, autorisations)
+  + toutes les colonnes de l'extrait SI ; ordre libre ; filtre global + indicateur facultatif ; Excel (palette de
+  l'Excel, légende, filtres automatiques, volet figé), CSV (UTF-8 avec BOM, « ; » : ouverture directe dans Excel),
+  PDF (liste A4 paysage).
+- **Masquage CIN / RIB coché par défaut** (et toute colonne SI sensible) ; décocher est un choix explicite, journalisé.
+- Modèles enregistrés ; une colonne SI reconnue est mémorisée par son champ (`sif:rib`…) : le modèle reste valable si
+  le nouveau SI renomme ses colonnes. Modèles fournis : « Paie » (non masqué, Excel), « COMEX » (PDF), « Dossiers
+  incomplets » (Excel) — modifiables, supprimables, non recréés après suppression.
+- L'export « Format modèle OCR » est inchangé.
+
+### D-073 — Partage A : lien réseau local en lecture seule
+- 2ᵉ serveur Uvicorn dans un fil séparé, `0.0.0.0:8742` (port modifiable), **démarré uniquement quand « Partage actif »
+  est activé**, arrêté à la désactivation, à la fermeture et à « Quitter » ; relancé automatiquement à la connexion
+  suivante si l'utilisateur l'avait laissé actif. Il n'expose que `/s/<jeton>/…` et des fichiers statiques nommés :
+  l'application elle-même reste sur 127.0.0.1.
+- Jeton de 256 bits remis **une seule fois**, stocké haché (SHA-256), vérifié à chaque requête (révocation et
+  expiration immédiates : lendemain de la date d'expiration). Aucun cookie, méthodes GET/HEAD seulement, CSP stricte.
+- Rubriques : tableau de bord, liste, fiches (les fiches impliquent la liste). Périmètre = filtre global au moment de
+  la création (+ indicateur facultatif), figé dans le lien et appliqué côté serveur. CIN/RIB masqués sauf cases
+  explicites ; données SI brutes et handicap jamais partagés ; pièces visibles seulement sur option, sous forme
+  d'images des pages (pas de fichier d'origine).
+- Journal des consultations : date, adresse IP, rubrique (le jeton est retiré du chemin enregistré).
+- Les liens ne fonctionnent que si l'application est ouverte et déverrouillée sur le PC.
+
+### D-074 — Partage B : instantané protégé
+- Fichier HTML unique et autonome (aucune ressource externe, CSP dans la page), contenu chiffré AES-256-GCM, clé
+  PBKDF2-SHA256 600 000 itérations (recommandation OWASP), déchiffrement WebCrypto dans le navigateur (fonctionne en
+  `file://`, Chrome / Edge / Firefox).
+- Titre et date d'expiration en clair, **liés au contenu chiffré** (donnée associée) : modifier la date rend le fichier
+  illisible. Expiration obligatoire ; mot de passe de 10 caractères au moins ; graphiques en barres HTML (fichier léger).
+- L'interface et la page expliquent honnêtement : un fichier copié ne peut pas être révoqué, la date limite dépend de
+  l'horloge de l'ordinateur qui l'ouvre.
+
+## Version 3.0.0 — phase 4 (paramètres et finitions)
+
+### D-075 — Référentiels modifiables sans toucher aux règles du moteur (CLAUDE.md règle 1)
+- Table des grades, codes banques, mots-clés, indices de nom de fichier, seuil du score : la version courante enregistrée
+  (table `referential_version`, déjà prévue au schéma) **remplace les listes** du moteur dans le processus principal
+  (`config.KEYWORDS`, `FILENAME_HINTS`, `BANK_CODES`, `SCORE_THRESHOLD`, table des grades passée à `analyse_teacher`).
+  Le code des règles est inchangé ; les 66 tests métier tournent sur les valeurs d'origine (remises entre les tests).
+- Chaque enregistrement = nouvelle version (commentaire, date, journal d'audit) ; « revenir » crée une version de plus
+  (rien n'est effacé). Valeurs d'origine = fichiers livrés (config.py, Table_grades_FR_AR.xlsx), jamais modifiés.
+- Les verdicts déjà calculés ne changent pas d'eux-mêmes : bouton « Recalculer les dossiers déjà traités » (nouvelle
+  portée de traitement `recalcul`, lectures en cache : rapide).
+- Mot-clé saisi en clair → motif normalisé (sans accents, minuscules, caractères spéciaux neutralisés) ; les motifs
+  existants restent visibles et modifiables (poids) ou supprimables.
+
+### D-076 — Paramètres en quatre rubriques : Général, Référentiels, Apparence, Sauvegardes
+- Port local enregistré dans `preferences.json` (non chiffré, sans donnée personnelle) car il est lu **avant** la
+  connexion ; pris au lancement suivant. Nouveau code de secours sur confirmation du mot de passe.
+
+### D-077 — Thème sombre facultatif (suite de l'analyse du 25/11/2026)
+- Thème clair par défaut (cahier des charges § 11) ; thème sombre en option : presque-noir chaud et crème ; les cellules
+  de statut gardent **exactement** les couleurs de l'Excel, avec un texte foncé (contraste AA). Couleur principale
+  refusée si le contraste du texte blanc est inférieur à 4,5:1. Logo PNG/JPEG uniquement (pas de SVG).
+
+### D-078 — Test de charge
+- Générateur fictif `tests/load/` : 4 000 enseignants, 60 000 pages, résultats, corrections, validations.
+  Mesures (Linux) : import SI 4 000 lignes 1 s, grille 0,2 s, tableau de bord 0,2 s, exports Excel 3 s / PDF 2 s,
+  « Format modèle OCR » 8 s, instantané 0,6 s ; navigateur : grille de 4 000 lignes affichée en 1,5 s. Aucune
+  optimisation n'a été nécessaire. Test permanent `test_charge.py` (seuils : tableau de bord et grille < 2 s).
+  Non mesuré : la durée de l'OCR de 60 000 pages réelles (dépend du PC ; voir l'estimation affichée pendant le traitement).
+
+### D-079 — Durcissement
+- Fichiers tableaux ≤ 60 Mo et ≤ 600 Mo décompressés ; pièce d'un ZIP ≤ 500 Mo ; compression > 200:1 refusée ; corps de
+  requête ≤ 64 Mo (hors envoi des pièces et restauration). Audit des 30 dépendances du runtime : aucune vulnérabilité
+  connue. Détails : `docs/SECURITE.md`.
+- Preuve d'absence d'appel réseau : test « parcours API » avec connexions et DNS interdits, et parcours complet sous Wine
+  dans un espace réseau vide (`unshare -n`).
+
+### D-080 — Guide d'utilisation
+- Rédigé en HTML (`build/guide/guide.html`), illustré des captures fictives du parcours de bout en bout et mis en page en
+  PDF avec PyMuPDF (`build/guide/build_guide.py`) : il se régénère à chaque version. Livré à côté de
+  ControleDossiers.exe et ouvrable depuis l'application (lien en bas de l'écran, route `/guide`).
+
+## Version 3.1.0 — journal des opérations (demande du 26/11/2026)
+
+### D-081 — Journal des opérations : enregistrement automatique avant / après
+- Choix validé par l'utilisateur : nouvel onglet + historique sur la fiche ; dépendances montrées et annulées ensemble
+  après confirmation ; aucune limite de durée.
+- Chaque action de l'utilisateur est une **opération** (table `operation`, migration M6, purement additive). Des
+  déclencheurs SQL enregistrent l'état avant / après de chaque ligne modifiée (`op_change`) dans 22 tables métier ;
+  ils ne s'activent que pendant une opération **du fil appelant** (fonction SQL `cd_op()` liée au fil) : les écritures
+  du traitement en arrière-plan d'un autre fil ne sont jamais mélangées à une action de l'utilisateur.
+- Un traitement OCR (y compris « recalcul ») est une opération : l'annuler rend les résultats précédents.
+
+### D-082 — Annuler, rétablir, dépendances
+- Annuler = remettre l'état « avant » des lignes, dans une nouvelle opération « annulation » ; annuler une annulation
+  = « Rétablir ». Rien n'est effacé du journal ; le journal d'audit reste un registre non modifiable.
+- Dépendance : mêmes lignes modifiées plus tard ; enseignant (ou pièce, import, période) créé par l'opération ;
+  validation postérieure à une correction ou à un traitement du même dossier. Calcul transitif ; liste montrée et
+  confirmée (si le journal a changé entre-temps, la confirmation est refusée) ; exécution **tout ou rien** (une seule
+  transaction). Une donnée dépendante créée avant la 3.1 (hors journal) bloque l'annulation avec un message clair.
+- Effets de bord après une annulation : référentiels réappliqués au moteur, serveur de partage remis en accord avec
+  « Partage actif », import de pièces annulé marqué « annulé ».
+
+### D-083 — Modifier
+- Proposé pour : correction (valeur, commentaire), validation (commentaire), anomalie (motif), exclusion SI (motif),
+  rattachement d'un fichier (autre enseignant) ; seulement si l'opération est toujours en vigueur (aucune opération plus
+  récente sur les mêmes lignes). La modification est une nouvelle opération annulable. Pour les autres opérations :
+  bouton « Ouvrir » vers l'écran concerné.
+
+### D-084 — Actions sans retour possible
+- Affichées dans le journal avec leur raison, sans bouton : exports (le fichier a quitté l'application), instantané
+  envoyé, sauvegardes, mot de passe et code de secours, port local (préférence hors base).
+
+### D-085 — Visionneuse « plan technique » (maquette validée le 26/11/2026)
+- Fond quadrillé clair, cadre cyan foncé `#0b8fa3` (le cyan de la référence, `#1ad1e6`, trop pâle sur blanc), repères
+  ronds aux coins des zones, étiquettes à plat (texte foncé sur blanc), remplissage des zones légèrement renforcé par
+  rapport à la maquette. Couleurs des zones et des statuts inchangées ; le reste de l'interface garde ses ombres légères.
+
+## Version 3.2.0 — refonte visuelle (demande du 26/11/2026 : « améliorer l'interface », sans direction imposée)
+
+### D-086 — Choix de conception (pris en autonomie, à la demande de l'utilisateur)
+- Aucun outil externe (consigne de l'utilisateur ; la recherche Firecrawl, facultative, n'a pas été utilisée) ; aucun
+  paquet ajouté ; mêmes fichiers, mêmes identifiants (les tests de bout en bout passent sans modification de sélecteur).
+- **Page d'accueil (connexion, premier lancement, mot de passe oublié)** : présentation de l'application à gauche
+  (couleur principale, quadrillage discret rappelant la visionneuse « plan technique », 3 promesses : lecture
+  automatique, données locales chiffrées, actions réversibles), formulaire à droite ; empilée sur mobile.
+- **Navigation** regroupée par étape du travail (Pilotage, Préparer, Contrôler, Diffuser, Administrer). Bandeau du haut
+  blanc avec un liseré de la couleur principale (au lieu d'un aplat bleu : moins fatigant pour un usage prolongé).
+- **Jetons de style** : gris neutres, une seule couleur d'accent (paramétrable), coins 8 à 14 px, contrôles de 36 px,
+  ombres très légères, chiffres tabulaires dans les tableaux et indicateurs, focus visible (anneau de couleur). Palette
+  des statuts **inchangée** (Excel). Police système conservée (cahier des charges § 11).
+- **Indicateurs** : cartes de largeur égale, chiffre plus grand, flèche au survol (fin des contours bleus partout).
+- **Mobile (≤ 900 px)** : menu escamotable (☰), filtre global replié derrière un bouton, une colonne, journal des
+  opérations en cartes, tableaux de valeurs sans débordement ; vérifié à 390 px (aucun défilement horizontal).
+- Animations courtes (≤ 0,16 s) désactivées si Windows demande de réduire les animations.
+
+
+## Version 3.3.0 — reclassement des pièces, ajout manuel, tableau de bord « cabinet » (demande du 26/11/2026)
+
+### D-087 — Rattachement manuel, reclassement d'une page, ajout d'une pièce sur un champ
+- **Rattachement des fichiers non rattachés (anomalie signalée)** : la liste de suggestions était partagée entre toutes
+  les lignes et se vidait quand le choix d'une suggestion relançait la recherche avec le libellé complet (« NOM Prénom –
+  Département ») ; le bouton « Rattacher » ne retrouvait alors plus l'enseignant (« Choisissez un enseignant dans la
+  liste proposée »). Correction : une liste propre à chaque ligne (`teacherPicker`), libellés choisis mémorisés, recherche
+  serveur sur la partie avant « – ». Même composant dans Périodes et autorisations (noms non reconnus).
+- **Reclasser une page** (cas : un CV classé « diplôme » par l'OCR, champ CV à « Non ») : dans la visionneuse de la
+  fiche, sous la page, « Type de cette page » (ou « toute la pièce ») → CV, Diplôme, CIN, RIB, Contrat, attestations,
+  autorisation… ou « Classement automatique ». Le choix est enregistré (table `page_type_override`, migration 7), le
+  dossier est **recalculé immédiatement à partir des lectures déjà faites** (pas de nouvelle lecture OCR). Les règles du
+  moteur ne changent pas : seul le type de la page est imposé ; les pages suivantes sans titre suivent toujours la
+  règle de continuité (A3) ; une page imposée est marquée ✎ dans la liste des pages.
+- **Ajouter une pièce sur un champ** : bouton 📎 à côté des champs liés à une pièce (CV, Diplôme, CIN, RIB, Contrat,
+  Attestation, Pièce justificative, Autorisation) → choix du fichier (PDF, image, Word), type proposé selon le champ ;
+  la pièce est chiffrée, rattachée à l'enseignant, son type est imposé, puis elle est lue par l'OCR (file d'attente).
+- Les deux actions sont des opérations du journal (« Reclassement de pièce », « Pièce ajoutée à la main ») : annuler
+  rend le classement automatique (ou retire la pièce) et recalcule le dossier dans la même opération (tout ou rien).
+- La correction manuelle d'un champ reste possible et reste prioritaire sur la valeur recalculée.
+
+### D-088 — Tableau de bord niveau « cabinet » (IBCS / ISO 24896)
+- Recherche Firecrawl (requête générique sur les standards de reporting des cabinets, aucune donnée du projet) :
+  principes IBCS « SUCCESS » retenus — **message d'abord** (titre de la note = constat principal, « Messages clés »),
+  titres qui disent la mesure, l'unité et le périmètre, **étiquettes de valeur sur les barres** plutôt qu'axes et
+  quadrillages, échelles cohérentes, une couleur d'accent (couleur principale) + couleurs sémantiques (vert / orange /
+  rouge réservées aux seuils), aucun effet 3D ni camembert.
+- **Indicateurs phares** (5 cartes) : Prêts pour paiement, Dossiers complets, Dossiers validés, Couverture OCR,
+  Anomalies bloquantes ; chacune avec numérateur / dénominateur, barre de progression, écart avec le calcul précédent
+  (▲ / ▼ / = stable, vert si l'évolution va dans le bon sens) et courbe de tendance (historique des instantanés,
+  colonne `kpis_json`, migration 7). Un clic ouvre la liste exacte des enseignants comptés.
+- **Nouvel indicateur « Prêt pour paiement »** (définition proposée, à valider par l'utilisateur) : contrat signé et
+  légalisé (ou corrigé « Oui – signé et légalisé ») **et** RIB certain (100 %) **et** autorisation de l'année présente.
+  Autres ajouts : « Corrigés à la main », « Score de fiabilité sous le seuil », « Sans aucune pièce ».
+- **Analyses** : entonnoir de traitement (SI → au moins une pièce → lu → complet → prêt → validé), conformité par
+  domaine (barres sur fond 100 %, seuils 80 % / 50 %), pièces manquantes en **Pareto** (barres + part cumulée),
+  fiabilité de la lecture, évolution import après import (prêts, complets, validés), avancement de la validation,
+  secteur d'origine, **matrice des départements** (carte de chaleur ; un clic filtre le tableau de bord).
+- **Note PDF** : page 1 = titre-constat, messages clés, indicateurs phares, conformité ; page 2-3 = graphiques (rangés
+  par hauteur) ; dernière page = matrice des départements, priorités, définitions.
+- Tout reste local : Chart.js déjà embarqué, courbes de tendance en SVG généré sur place.
+
+### D-089 — PDF : un rendu par page explicite
+- Avec une seule mise en page (« Story ») MuPDF 1.26 redessinait, sur les pages suivant un saut de page, les fonds
+  d'entête de tableau déjà posés (traits bleus fantômes). `html_to_pdf` met désormais en page chaque partie séparée par
+  `<!--saut-de-page-->` indépendamment (test `test_pdf_saut_de_page_sans_fonds_fantomes`).
+
+## Version 3.4.0 — aperçu et réserve des fichiers non attribués (demande du 27/11/2026)
+
+### D-090 — Réserve des fichiers non attribués (choix validé : « nom du fichier + contenu lu »)
+- **Mettre en réserve** un fichier dont l'enseignant n'existe pas dans l'extrait SI (bouton « Réserve » de la ligne, de
+  l'aperçu, ou sélection cochée avec un motif facultatif). Il quitte « Fichiers non attribués » (visible comme traité) et
+  apparaît dans la carte **Réserve** ; « Remettre à traiter » l'y renvoie. Tables `document_reserve`, `reserve_match`,
+  `reserve_read_error` (migration 8, ajouts seulement) ; actions dans le journal des opérations (annulables).
+- **Lecture du contenu** : chaque fichier en réserve est lu une fois par l'OCR, en arrière-plan, uniquement quand aucun
+  traitement n'est en cours (même cache chiffré que les traitements ; reprise après arrêt ; un fichier illisible est
+  signalé et n'est pas relu en boucle).
+- **Rapprochement** après chaque import SI validé (dans la même opération que l'import), après chaque lecture de fond,
+  et sur demande (« Rechercher les correspondances maintenant ») :
+  * **certain → rattaché directement** : nom ET prénom dans le nom du fichier (règle du rattachement automatique,
+    inchangée) ; ou **un seul** n° de CIN de l'extrait SI trouvé dans le contenu lu (lien « contenu », traité comme un
+    lien automatique : « retirer » sur la fiche l'annule durablement) ;
+  * **probable → proposé** (« Confirmer » / « Rejeter ») : nom proche dans le nom du fichier (nom sans le prénom, règle
+    « possible » existante), nom et prénom trouvés dans le contenu lu, plusieurs CIN de l'extrait dans le même fichier.
+  * Une proposition rejetée n'est jamais reproposée ; confirmer rend les autres propositions du fichier sans objet.
+  * Les rattachements faits depuis la réserve sont listés (« Rattachés depuis la réserve ») avec leur raison, et
+    signalés par un message après l'import SI.
+- Règles du moteur inchangées (aucun changement de classement ni de verdict).
+
+### D-091 — Aperçu pour trancher, liste qui ne bouge plus
+- **Aperçu** : panneau latéral (plein écran sur téléphone) avec les pages du fichier, zoom, rotation, et les actions
+  (rattacher à un enseignant, mettre en réserve / remettre à traiter, confirmer une proposition), puis fichier précédent /
+  suivant (flèches du clavier, Échap pour fermer). Un fichier pas encore lu est affiché directement depuis la pièce
+  chiffrée (pages comptées dans le fichier).
+- **Position conservée** : après « Rattacher » ou « Réserve », seule la ligne traitée disparaît (le compteur se met à
+  jour) ; la liste n'est plus rechargée, elle ne remonte plus en haut. Dans l'aperçu, le fichier suivant s'affiche.
+- Les suggestions « nom proche » déjà calculées par le rattachement automatique s'affichent sous le nom du fichier
+  (clic = enseignant choisi).
+
+## Version 3.4.1 — sauvegardes automatiques toutes les 3 minutes (demande du 27/11/2026)
+
+### D-092 — Intervalle de 3 minutes, palier horaire dans la rétention
+- Les sauvegardes automatiques ont lieu toutes les **3 minutes** (au lieu de 30), toujours **seulement si des données
+  ont changé** ; même copie chiffrée cohérente (API de sauvegarde SQLCipher), en arrière-plan. Mesure : base fictive de
+  4 000 enseignants (15,6 Mo) copiée en 0,24 s (test `test_sauvegarde_automatique_rapide`).
+- Rétention : « les 48 dernières » ne couvrent plus que 2 h 24 à ce rythme ; pour garder une journée entière de points
+  de retour (comme avant), ajout d'**une sauvegarde par heure sur 24 heures**. Paliers jour (30 j) et semaine (6 mois)
+  inchangés. Le palier ajouté ne fait que **garder plus** de fichiers (environ 128 au plus au lieu de 104) ; il ne
+  supprime rien de plus qu'avant.
+
+## Version 3.5.0 — anomalies de la fiche, extraction, profils et statuts manuels, Accueil, finition premium (02/12/2026)
+
+### D-093 — Pièce rattachée mais jamais lue (anomalies signalées)
+- Cause commune des deux anomalies : un fichier rattaché à la main n'avait jamais été lu par l'OCR. Il n'avait pas de
+  pages (ni boutons de page, ni « Type de cette page »), et tout reclassement dans ce dossier ne pouvait pas être
+  recalculé (une pièce non lue) : rien ne changeait à l'écran.
+- Correction : pages comptées dans le fichier (pièce affichée telle quelle, marquée « non lue ») ; le type peut être
+  imposé ; si le dossier contient une pièce non lue, le reclassement lance aussitôt la lecture de ce dossier et le
+  recalcule à la fin. Bandeau « N pièce(s) pas encore lue(s) » et bouton « Lire maintenant » sur la fiche.
+
+### D-094 — Visionneuse : rotation centrée et zoom ergonomique
+- Composant commun (fiche et aperçu) : la page tourne autour de son centre et reste entière à l'écran (boîte de la
+  page tournée recalculée) ; « Largeur » / « Page » ; zoom par boutons, Ctrl + molette ou pincement ancré sous le
+  curseur, double-clic, pourcentage affiché (clic = revenir à l'ajustement) ; glisser pour se déplacer ; raccourcis
+  + − 0 R. Les zones surlignées tournent et zooment avec la page.
+
+### D-095 — Profil ajouté à la main (choix validé : « garder, puis fusionner »)
+- « + Ajouter un enseignant » (onglet Enseignants) : nom, prénom, au moins un identifiant (CIN ou matricule),
+  département, pôle, grade (libellé exact de la table), statut. Colonne `teacher.origin='manuel'` (migration 9).
+- Jamais marqué « sorti » par un import SI qui l'ignore ; dès qu'un extrait contient la même personne (identifiant ou
+  nom), il devient le profil du SI (pièces, corrections, validations conservées). Badge « Ajouté à la main ».
+
+### D-096 — Nom / prénom modifiables ; pièce changée d'enseignant
+- ✎ à côté du nom sur la fiche : nom et prénom saisis à la main (`teacher.name_manual`), gardés par les imports SI
+  suivants (les autres données SI restent à jour ; l'identité de rapprochement avec le SI ne change pas). Les fichiers
+  sont de nouveau rapprochés avec ce nom.
+- « Changer d'enseignant… » sur la pièce affichée (cas signalé : AMINE Mohamed a reçu les fichiers de personnes dont
+  le prénom composé est « Mohamed Amine ») : la pièce est retirée (lien « retiré » : le rattachement automatique ne la
+  remet plus) et rattachée à l'autre enseignant, ou remise dans « Fichiers non attribués ». Règle A1 inchangée.
+
+### D-097 — Statut actif / inactif imposé par période (choix : « me le signaler pour statuer »)
+- Fiche › « Statut actif / inactif par période… » : pour chaque année connue (et l'année précédente) × année / S1 / S2,
+  « Actif », « Inactif » ou « Listes » (revenir aux listes d'activité). Table `activity_override` (migration 9).
+- Le statut imposé l'emporte sur les listes pour sa période. Si une liste importée ensuite pour la même période dit
+  l'inverse, le conflit est signalé (message après l'import, carte « Statuts à trancher » dans Périodes et
+  autorisations) : « Garder mon choix » ou « Appliquer la liste ». Tant que vous n'avez pas tranché, votre choix reste
+  appliqué.
+
+### D-098 — Rubrique « Accueil » (choix : une rubrique de l'application, la connexion restant sur sa page)
+- Premier écran après connexion : message principal (part des dossiers prêts pour paiement), anneaux de progression
+  animés (couverture OCR, complets, validés, prêts pour paiement → liste exacte au clic), « À faire maintenant »
+  (fichiers non attribués, réserve, anomalies bloquantes, dossiers à valider, statuts à trancher, dossiers non lus),
+  traitement OCR en direct, messages clés, activité récente, raccourcis.
+
+### D-099 — Finition premium de l'interface
+- Entrées de vue en fondu montant et cascade, silhouette de chargement, barre du haut en verre dépoli, retours
+  tactiles des boutons, fenêtres / notifications / panneaux à apparition élastique, survols en relief, compteurs
+  animés. Courbes douces, 0,2 à 0,5 s ; tout est coupé quand Windows demande de réduire les animations. Aucune
+  bibliothèque ajoutée.
+
+### D-100 — Extraction des pièces
+- Fiche › « ⤓ Extraire les pièces… » (cases à cocher, toutes par défaut) et ⤓ sur la pièce affichée : fichiers
+  d'origine déchiffrés ; une pièce → le fichier, plusieurs → ZIP « Pieces - NOM Prénom.zip ». Inscrit au journal d'audit
+  et au journal des opérations (action sans retour possible).
+
+## Version 3.5.1 — rattachements automatiques douteux signalés (demande du 02/12/2026)
+
+### D-101 — Règle de rattachement inchangée, cas douteux signalés pour décision
+- Choix de l'utilisateur : la règle A1 (nom ET prénom présents dans le chemin du fichier, dans n'importe quel ordre)
+  reste telle quelle ; les cas comme « LAKMICHI Mohamed Amine » rattaché à AMINE Mohamed doivent lui être signalés.
+- Un lien **seulement automatique** (ni confirmé, ni retiré) est signalé quand : le prénom précède le nom dans le chemin
+  du fichier (aucune occurrence du nom suivie du prénom), ou le même fichier est rattaché automatiquement à plusieurs
+  enseignants.
+- Signalement : anomalie « Rattachement automatique à vérifier » (À traiter, gravité « à vérifier »), bandeau sur la
+  fiche avec « C'est bien lui » (le lien devient un rattachement confirmé, plus jamais signalé) ou « Changer
+  d'enseignant… », compteur dans « À faire maintenant » de l'Accueil. Calculé après chaque import de pièces, import SI,
+  traitement et action sur la pièce. Annulable depuis le journal des opérations.
+
+## Version 3.5.2 — sauvegarde complète qui ne s'exécutait pas (signalé le 04/12/2026)
+
+### D-102 — Export de la sauvegarde complète en arrière-plan
+- Cause : avec les pièces réelles (plusieurs Go), le fichier était fabriqué en un seul bloc pendant la requête, puis
+  le navigateur devait le garder entièrement en mémoire avant de l'enregistrer : échec silencieux ; et le fichier
+  occupait deux fois l'espace disque (copie temporaire + téléchargement).
+- Désormais : préparation en arrière-plan avec barre de progression, écriture directe dans le dossier des sauvegardes
+  (emplacement affiché, à copier sur une clé USB ou un disque externe), téléchargement en flux par le navigateur (lien
+  direct, sans passage en mémoire), espace disque vérifié avant de commencer (message clair sinon). Format .cdsave
+  inchangé. Mesure : 1,2 Go prêt en 3 s, téléchargé en 9 s.
+
+### D-103 — Fermeture de la base sans lecture concurrente
+- Constat en testant la 3.5.2 : le rattrapage lancé au démarrage (historique des autorisations, recalcul des
+  anomalies) pouvait encore lire la base au moment où elle était fermée (déconnexion, « Quitter », restauration) :
+  arrêt brutal possible. La fermeture attend désormais la fin de ce rattrapage (60 s au plus).
+
+## Version 3.5.3 — lecture bloquée, suppression, fonds d'écran (05/12/2026)
+
+### D-104 — Processus de lecture arrêté : réserve reconstruite, fichier relu, raison affichée
+- Constat (« Lire maintenant » tourne sans effet) : si un processus de lecture s'arrête brutalement sur un fichier
+  difficile, toute la réserve de processus devient inutilisable ; ensuite chaque lecture échouait en silence jusqu'au
+  redémarrage (la lecture de fond de la réserve, plusieurs centaines de scans, rend ce cas plus probable).
+- Correction : réserve reconstruite automatiquement, fichier relu une fois ; au second échec il est marqué illisible
+  et la raison est affichée sur la fiche (bandeau « pas encore lue(s) ») ; après « Lire maintenant », un message dit
+  si des pièces n'ont pas pu être lues au lieu d'annoncer « Pièces lues ».
+
+### D-105 — Supprimer une pièce ou un profil (réversible)
+- Pièce : « Supprimer » au-dessus de la pièce affichée ; retirée de tous les dossiers et listes (le fichier chiffré reste
+  sur le disque pour pouvoir annuler). Profil : « Supprimer le profil… » sur la fiche, ses pièces remises dans « Fichiers
+  non attribués » ou supprimées aussi ; s'il figure dans l'extrait SI, il est aussi écarté des imports suivants
+  (exclusion définitive, réintégrable). Tout s'annule depuis le Journal des opérations.
+
+### D-106 — Fonds d'écran choisis par l'utilisateur
+- Photo « feuilles de papier » en clair, « lignes et cadre » en sombre, voilées (62 % / 52 %) pour garder les
+  contrastes ; cartes opaques (données et pièces lisibles comme avant) ; menu et filtres en verre dépoli. Choix
+  « Image » / « Uni » dans Paramètres › Apparence. Images copiées dans l'application (aucun appel réseau).
+
+## Version 3.5.4 — lecture impossible quand l'application est dans un dossier au nom accentué (05/12/2026)
+
+### D-107 — Chemin des dictionnaires Tesseract sans accent
+- Message reçu : « RuntimeError: Failed to init API, possibly an invalid tessdata path » ; le dossier de l'application est
+  dans un OneDrive dont le nom contient des accents. Sous Windows, Tesseract n'accepte pas ce chemin : toutes les
+  lectures échouaient (Wine n'a pas cette limite, d'où un défaut invisible en test).
+- Correction : si le chemin contient des accents, nom court Windows du dossier, sinon copie des dictionnaires (≈ 50 Mo,
+  une fois) dans le dossier des données locales (%LOCALAPPDATA%\ControleDossiers\tessdata), sinon dossier public.
+  Le dossier de l'application n'est toujours pas modifié. Au démarrage, les fichiers marqués illisibles pour cette
+  raison sont remis en lecture.
+
+### D-108 — Audit visuel : lisibilité du thème sombre et finitions de l'Accueil
+- Audit de l'interface 3.5.4 (ordinateur 1440 px et téléphone 390 px, thèmes clair et sombre, 15 écrans, mesure
+  automatique du contraste de chaque texte visible). Le thème clair est conforme AA ; 7 éléments du thème sombre
+  étaient sous le seuil (1,7 à 2,7:1) et le focus clavier sombre était à environ 2:1.
+- Corrections CSS uniquement (bloc final de `app.css`) : couleurs claires pour « Bloquant » / « À vérifier », le bouton
+  actif de la visionneuse, le sous-onglet actif, les icônes des tuiles et les chiffres rouges de la matrice ; contour de
+  focus bleu clair ; chiffre clé de l'Accueil sans l'ombre qui délavait le dégradé ; piste des anneaux visible à 0 % ;
+  tuiles « Aller à » alignées en haut. Palette des statuts Excel, comportement et logique inchangés.
+- Captures avant/après : `docs/captures/audit_d108/`.
+
+## Version 3.6.0 — trois thèmes au choix (demande du 06/12/2026)
+
+### D-109 — Thèmes Majorelle, Merzouga et Tadelakt (choix de l'utilisateur sur maquettes)
+- Choix validé par l'utilisateur sur la page de comparaison des directions visuelles : Majorelle (direction C), puis
+  Merzouga et Tadelakt parmi quatre candidats. Chaque thème existe en clair et en sombre (Paramètres › Apparence).
+- **Une structure commune** pour que changer de thème ne demande rien de réapprendre : rail d'icônes à gauche (libellés
+  courts sous l'icône, libellé complet au survol ; menu escamotable à libellés complets sous 900 px), panneaux arrondis
+  sans contour, boutons en pastille, bandeau de l'Accueil en aplat avec le motif du thème en filigrane (fichiers SVG
+  locaux `img/motif-*.svg`), indicateurs de l'Accueil en chiffres et barres segmentées (un segment par dossier jusqu'à
+  12 ; les anneaux vides à 0 % ne disaient rien). Les thèmes ne changent que des jetons (`css/themes.css`).
+- **Icônes** : un jeu SVG unique embarqué dans `index.html` (`icon()` dans `core.js`) remplace les caractères Unicode
+  (⌂ ▦ ⚙ ☰ 🗎 …) dont la taille et la graisse variaient selon la police Windows.
+- **Palette des statuts Excel inchangée** dans les six variantes ; aucun accent ne ressemble à un statut (bleu
+  Majorelle profond, prune, brun espresso). Contrastes AA mesurés pour chaque variante (texte, texte secondaire, liens,
+  texte blanc des boutons et du bandeau, repères graphiques à 3:1).
+- **Couleur principale** (cahier des charges § 11) : par défaut celle du thème ; « Choisir ma propre couleur » la
+  remplace (accent et bandeau). Reprise des réglages existants : l'ancienne couleur d'origine `#1f4e79` est traitée comme
+  « couleur du thème », toute autre couleur enregistrée reste un choix de l'utilisateur. Réglage `appearance` : ajout
+  des clés `skin` et `primary_custom` (aucune migration de base).
+- Police système conservée (Segoe UI Variable sous Windows 11, Segoe UI sinon) : aucun fichier ajouté. Le fond
+  photographique (3.5.3) reste proposé, voilé par le fond du thème. Avant connexion, la page d'accueil reprend le dernier
+  thème vu sur ce PC (stockage local du navigateur : nom du thème et mode seulement).
+- Parcours de bout en bout : un clic au centre d'une ligne de la grille pouvait tomber sur la poignée de
+  redimensionnement d'une colonne (géométrie modifiée par le rail) ; le parcours clique désormais sur la cellule du nom.
+  Ajouts : choix de Merzouga puis Tadelakt dans le parcours, deux tests de l'API (`test_themes_*`).
+
+## Version 3.7.0 — animations et touches signature (demande du 06/12/2026)
+
+### D-110 — Trois animations et six touches signature (validées par l'utilisateur sur démonstration)
+- **Aucune bibliothèque ajoutée** : la maquette utilisait Motion ; l'application utilise directement les API du
+  navigateur (Web Animations, View Transitions de Edge/Chrome), suffisantes ici. Rien à copier dans `web/vendor/`, aucun
+  appel réseau. Code dans `js/motion.js` et `css/motion.css`. Tout est coupé quand Windows demande de réduire les
+  animations : l'état final s'affiche directement. Aucune règle métier touchée ; palette des statuts Excel inchangée.
+- **A1 · Liste → fiche** : le nom cliqué (Enseignants, À traiter, priorités du tableau de bord) glisse jusqu'au titre de
+  la fiche ; J / K et « dossier suivant » font glisser la fiche latéralement. Navigateur sans View Transitions : affichage
+  direct, comme avant.
+- **A2 · Lecture en direct** (Traitement OCR et « Lire maintenant » de la fiche) : page balayée et fil des événements
+  réellement envoyés par la file (dossier en cours, fichier lu, dossier analysé, pause). Le moteur ne publie pas la
+  position des zones page par page : les cadres qui s'allument marquent un fichier lu, sans prétendre montrer sa position
+  (le publier demanderait de modifier le moteur, hors de cette demande).
+- **A3 · Valider** : un tampon « Validé » se pose sur la fiche, puis **le dossier suivant de la liste s'ouvre** (première
+  validation seulement, s'il existe un suivant ; la fenêtre de validation l'annonce). La validation elle-même ne change pas.
+- **S1 · Compteurs à ressort** (Accueil, Tableau de bord) : le chiffre monte avec un léger dépassement, puis l'écart avec
+  le calcul précédent apparaît (donnée déjà calculée par le serveur, avec sa date en infobulle).
+- **S2 · Zone source** : au clic sur 🔍, le cadre de la zone se trace puis son étiquette apparaît (au premier affichage
+  seulement, pas à chaque zoom).
+- **S3 · États vides illustrés** : À traiter, Fichiers non attribués, Partages, File d'attente OCR et Accueil « Tout est
+  à jour » (dessins SVG au trait aux couleurs du thème, phrase qui dit quoi faire ensuite).
+- **S4 · Liseré actif** : un trait lumineux fait le tour de la carte du traitement (Accueil, Traitement OCR) tant que
+  l'OCR travaille ; il s'arrête en pause et à la fin.
+- **S5 · Recherche rapide Ctrl K** (et bouton « Rechercher » en haut) : fiches par nom, prénom, CIN ou matricule (CIN et
+  matricule à partir de 4 caractères) et écrans. `/api/teachers/lookup` cherche aussi dans le CIN et le matricule et
+  renvoie seulement les 4 derniers caractères du CIN (`cin_tail`), jamais le CIN complet. Test : `test_recherche_rapide_*`.
+- **S6 · RIB vérifié en tapant** (correction manuelle du RIB) : chiffres rangés par blocs banque / ville / compte / clé,
+  clé modulo 97 confirmée d'une coche dès le 24ᵉ chiffre. Affichage seulement : le serveur refait le même contrôle à
+  l'enregistrement, comme avant.
+- Parcours de bout en bout adapté à A3 (tampon, ouverture du dossier suivant, retour avec K, validation vérifiée).
+
+## Version 3.7.1 — import de pièces en vrac sur un profil (07/12/2026)
+
+### D-111 — « Importer des pièces… » sur la fiche
+- Un ou plusieurs fichiers (PDF, images, Word) ou un ZIP qui les contient, rattachés d'un coup au dossier (500 Mo au
+  plus par envoi, 60 Mo par fichier ; formats non pris en charge ignorés et listés). Type reconnu à la lecture (aucun
+  type imposé). À la fin de l'envoi, l'application demande « Lancer la lecture OCR ? » ; « Lire maintenant » lit les
+  pièces non lues et recalcule le dossier. Opération annulable du journal.
+
+## Qualité — contrôle automatique sur un vrai Windows (feuille de route, phase 1, 14/12/2026)
+
+### D-112 — Contrôle Windows à chaque modification (GitHub Actions)
+- Constat : trois pannes réelles (pool de lecture cassé, chemin tessdata avec accents, export de sauvegarde) ont
+  échappé aux tests Linux et Wine. Wine ne reproduit pas fidèlement Windows (pages de code, chemins courts 8.3).
+- `.github/workflows/controle-windows.yml`, à chaque envoi touchant le code, les tests ou la fabrication :
+  1. **paquet** (Linux) : fabrique le dossier portable exactement comme une livraison (`build/ci/preparer_runtime.sh`
+     puis `build/build_portable.py`) ;
+  2. **tests** (Windows Server 2025) : toute la suite pytest, lancée depuis
+     `C:\CI\OneDrive - Université Exemple\Contrôle des dossiers` (nom à accents, comme le dossier OneDrive réel) ;
+  3. **parcours** (Windows) : décompresse le paquet dans ce même dossier, lance le vrai `ControleDossiers.exe`
+     (premier démarrage), déroule `tests/e2e/parcours.py`, puis vérifie par empreinte SHA-256 que le dossier du
+     programme n'a pas été modifié. Captures (fictives) conservées 7 jours.
+- Versions des dépendances figées dans `build/ci/requirements-runtime.txt` (celles du paquet 3.7.1) et
+  `build/ci/requirements-tests.txt` : le runtime livré et les tests utilisent les mêmes versions.
+- Les échecs sont résumés en annotations (`build/ci/resume_tests.py`) lisibles sans ouvrir les journaux.
+- Réseau : utilisé seulement pour fabriquer et tester sur les machines de GitHub ; l'application livrée n'en fait
+  toujours aucun usage (règle 4 inchangée). Données fictives uniquement.
+- Coût : le dépôt est public depuis le 14/12/2026 (choix de l'utilisateur) ⇒ minutes GitHub Actions gratuites. S'il
+  redevenait privé, un passage complet coûterait ≈ 1 h de quota (Windows compte double) ; les envois qui ne touchent que la documentation ne déclenchent rien, et un envoi plus récent annule le
+  passage en cours sur la même branche.
+- Règle 8 de `CLAUDE.md` complétée : pas de livraison sans contrôle Windows vert.
+
+## Version 3.8.0 — fiabilité sur le terrain (feuille de route, phase 2, 14/12/2026)
+
+### D-113 — Diagnostic, rapport d'incident anonymisé, erreurs de l'écran, délais
+- **Diagnostic** (`services/diagnostic.py`, Paramètres › Diagnostic, `GET /api/diagnostic`) : programme, dictionnaires
+  Tesseract (présence, taille, chemin sans accent effectif), **test de lecture réel dans le pool de lecture**
+  (`ocr_worker.selftest` : image fabriquée sur place ; pool cassé → reconstruit une fois ; délai 90 s), écriture et
+  place disque (données, sauvegardes), intégrité de la base (`PRAGMA quick_check`), sauvegardes, pièces non lues et
+  erreurs de lecture, erreurs des dernières 24 h, système. Fait en arrière-plan 20 s après le déverrouillage ; un point
+  « À vérifier » ou « Erreur » apparaît dans « À faire » de l'Accueil (lien vers l'onglet).
+- **Rapport d'incident** (`POST /api/diagnostic/report`) : ZIP de 5 fichiers texte (LISEZ-MOI, diagnostic, journal
+  récent, erreurs de l'écran, compteurs). Anonymisation : noms et prénoms de **tous** les enseignants de la base (formes
+  exactes et sans accents, toute casse) → [nom], noms de fichiers → [fichier].ext, e-mails, chemins personnels
+  (C:\Users\…, /home/…), CIN / RIB (4 derniers caractères) et suites de 10 chiffres ou plus. Jamais de pièce, de base
+  ni de secret. Remplace l'envoi de captures d'écran contenant des données réelles.
+- **Erreurs de l'écran** : `window.onerror` et promesses non gérées → `POST /api/client-error` (public, en-tête
+  `X-Requested-With` exigé ; 20 par minute au plus ; champs tronqués et masqués) → journal technique, et un message à
+  l'utilisateur au plus toutes les 10 s.
+- **Délais** : `api()` abandonne après 5 min (configurable par appel ; aucun délai pour les envois de fichiers) avec un
+  message qui dit quoi faire ; l'attente de lecture de la fiche signale « continue en arrière-plan » au lieu d'annoncer
+  à tort « dossier recalculé » ; le suivi de la sauvegarde complète signale une absence de progression de 10 min.
+- **Erreurs tracées** : cache OCR illisible, pièce introuvable, zones de signature, nombre de pages inconnu étaient
+  ignorés sans trace ; ils sont maintenant journalisés (type d'erreur seulement, jamais de nom). Un ZIP refusé
+  (endommagé) n'est plus journalisé comme une erreur du programme.
+- Tests : `tests/app/test_diagnostic.py` (16, dont lecture réelle avec Tesseract, pool cassé, Tesseract qui refuse le
+  chemin, disque plein, rapport sans aucune donnée personnelle, ZIP endommagé, sauvegarde tronquée, cache abîmé) ;
+  parcours complet : diagnostic sans erreur avec vrai Tesseract et rapport vérifié sans nom ni CIN fictifs.

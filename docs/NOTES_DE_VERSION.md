@@ -1,0 +1,185 @@
+# Notes de version — Contrôle des dossiers vacataires
+
+## 3.8.0 — diagnostic et rapport d'incident
+- **Paramètres › Diagnostic** : l'application vérifie elle-même Tesseract et ses dictionnaires, le processus de lecture
+  (test de lecture réel), la place disque, la base, les sauvegardes et les erreurs récentes. Chaque point est marqué
+  OK, À vérifier ou Erreur, avec la marche à suivre. Le diagnostic est aussi fait à chaque démarrage ; un problème
+  s'affiche sur l'Accueil.
+- **« Préparer le rapport d'incident »** : un ZIP à envoyer au support à la place des captures d'écran. Il ne contient
+  aucune pièce, base ou mot de passe ; noms, noms de fichiers, CIN et RIB y sont masqués.
+- Plus de bouton qui tourne sans fin : au-delà de 5 minutes sans réponse, un message explique quoi faire. La lecture des
+  pièces depuis la fiche dit clairement quand elle continue en arrière-plan.
+- Les erreurs de l'écran sont enregistrées (masquées) dans le journal technique et signalées une fois.
+- Contrôle automatique sur un vrai Windows à chaque modification (dossier au nom accentué, vrai ControleDossiers.exe).
+
+## 3.7.1 — import de pièces en vrac
+- Fiche enseignant › **« ⇪ Importer des pièces… »** : un ou plusieurs fichiers, ou un ZIP, ajoutés d'un coup au dossier ;
+  l'application propose ensuite de lancer la lecture OCR.
+
+## 3.7.0 — animations et touches signature
+- **Recherche rapide** : Ctrl K (ou « Rechercher » en haut) ouvre une fiche par nom, CIN ou matricule, ou va à un écran.
+- **Valider** pose un tampon « Validé », puis ouvre le dossier suivant de la liste.
+- Le nom cliqué dans la liste glisse jusqu'à la fiche ; J / K font glisser la fiche vers le dossier suivant / précédent.
+- **Lecture en direct** pendant le traitement OCR (page balayée, fil des dossiers et fichiers lus) et liseré lumineux
+  autour de la carte tant que l'OCR travaille.
+- Correction du RIB : les chiffres se rangent par blocs et la clé est vérifiée pendant la saisie.
+- Indicateurs qui comptent jusqu'à leur valeur, puis l'écart avec le calcul précédent ; zone source qui se dessine dans la
+  visionneuse ; écrans vides illustrés.
+- Tout s'arrête si Windows est réglé pour réduire les animations. Aucune règle de contrôle ne change.
+
+## 3.6.0 — trois thèmes au choix
+- **Paramètres › Apparence** : choisissez votre thème, **Majorelle** (bleu profond), **Merzouga** (sable et prune) ou
+  **Tadelakt** (chaux et brun), chacun en mode clair ou sombre. Le thème s'affiche dès le clic ; « Enregistrer » le garde.
+- Nouvelle présentation commune aux trois thèmes : menu en icônes à gauche (plus de place pour les données), panneaux
+  arrondis, Accueil avec un bandeau coloré et des indicateurs en barres segmentées, icônes nettes partout.
+- Les couleurs des statuts restent exactement celles de l'Excel. La couleur principale suit le thème, sauf si vous
+  cochez « Choisir ma propre couleur ».
+
+## 3.5.4 — lecture OCR dans un dossier au nom accentué
+- Correction : l'application placée dans un dossier dont le nom contient des accents (ex. OneDrive « Université
+  Privé… ») ne pouvait plus lire les pièces (« Failed to init API… tessdata »). Les fichiers concernés sont relus.
+
+## 3.5.3 — lecture des pièces fiabilisée, suppression, fonds d'écran
+- « Lire maintenant » : si la lecture d'un fichier fait tomber un processus, l'application le relance et relit le
+  fichier ; un fichier vraiment illisible est signalé avec la raison sur la fiche.
+- **Supprimer** une pièce ou un profil d'enseignant (annulable depuis le Journal des opérations).
+- **Fonds d'écran** en thème clair et sombre (Paramètres › Apparence : Image ou Uni).
+
+## 3.5.2 — sauvegarde complète corrigée
+- « Exporter une sauvegarde complète » fonctionne avec de gros volumes de pièces : préparation en arrière-plan avec
+  barre de progression, fichier enregistré dans le dossier des sauvegardes (emplacement affiché) puis bouton
+  « Télécharger ». L'espace disque est vérifié avant de commencer.
+- Fermeture plus sûre (Quitter, restauration) quand un calcul de démarrage est encore en cours.
+
+## 3.5.1 — rattachements automatiques à vérifier
+- La règle de rattachement automatique ne change pas, mais les cas douteux vous sont signalés : prénom avant le nom
+  dans le nom du fichier (ex. « NOM Mohamed Amine » rattaché à AMINE Mohamed), ou fichier rattaché à plusieurs
+  enseignants. Où : À traiter (« Rattachement automatique à vérifier »), bandeau sur la fiche, Accueil.
+- Sur la fiche : « C'est bien lui » (plus jamais signalé) ou « Changer d'enseignant… ».
+
+## 3.5.0 — fiche corrigée, extraction, profils et statuts manuels, Accueil, interface premium
+**Corrections**
+- « Appliquer » le type d'une page fonctionne aussi quand le dossier contient une pièce jamais lue : la lecture est
+  lancée et le dossier recalculé. Les pièces jamais lues ont désormais leurs pages et le choix du type.
+- Visionneuse : la rotation garde la page entière et centrée ; zoom à la molette (Ctrl), au double-clic, glisser
+  pour se déplacer, « Largeur » / « Page ».
+
+**Nouveautés**
+- **Accueil** : nouvelle rubrique d'accueil (situation, anneaux de progression, à faire maintenant, activité récente).
+- **Extraire les pièces** d'un enseignant (une, plusieurs ou toutes ; fichier ou ZIP).
+- **Changer d'enseignant** une pièce mal rattachée ; **modifier le nom et le prénom** d'un profil.
+- **Ajouter un enseignant** à la main (gardé, puis fusionné au SI quand il y apparaît).
+- **Statut actif / inactif par période** (en cours ou passée) ; conflits avec les listes importées signalés.
+- Interface plus fluide : transitions, animations, retours visuels (désactivés si Windows réduit les animations).
+
+**Migration des données** : automatique (migration 9).
+
+## 3.4.1 — sauvegardes automatiques toutes les 3 minutes
+- Sauvegardes automatiques toutes les **3 minutes** (au lieu de 30), seulement si des données ont changé.
+- On garde les 48 dernières, **une par heure sur 24 heures** (nouveau : une journée entière de points de retour), une par
+  jour sur 30 jours et une par semaine sur 6 mois. Paramètres › Sauvegardes affiche le nouvel intervalle.
+- Aucune migration de données.
+
+## 3.4.0 — aperçu et réserve des fichiers non attribués
+**Nouveautés (Imports › Fichiers non attribués)**
+- **Aperçu** : bouton « Aperçu » (ou clic sur le nom) → le fichier s'affiche dans un panneau à droite (pages, zoom,
+  rotation) avec « Rattacher » et « Mettre en réserve » ; « Suivant » / « Précédent » (ou les flèches du clavier).
+- **La liste ne remonte plus en haut** : après « Rattacher » ou « Réserve », seule la ligne traitée disparaît.
+- **Réserve** : pour les fichiers dont l'enseignant n'existe pas dans l'extrait SI (un par un, ou cochés avec un motif).
+  Ils sont lus par l'OCR en arrière-plan puis, à chaque nouvel import SI : **rattachés automatiquement** si la
+  correspondance est certaine (nom ET prénom dans le nom du fichier, ou n° de CIN de l'extrait trouvé dans le contenu),
+  **proposés** sinon (« Confirmer » / « Rejeter »). « Remettre à traiter » pour sortir un fichier de la réserve.
+- Suggestions « nom proche » sous le nom du fichier (clic = enseignant choisi).
+
+**Migration des données** : automatique (migration 8 : réserve, propositions).
+
+## 3.3.0 — reclassement des pièces, ajout manuel, tableau de bord « cabinet »
+**Corrections**
+- **Rattachement des fichiers non rattachés** (Imports) : choisir un enseignant dans la liste puis « Rattacher » ne
+  donne plus « Choisissez un enseignant dans la liste proposée ». Même correction pour les noms non reconnus des listes
+  d'activité.
+- Note PDF du tableau de bord : plus de traits bleus parasites sur les pages 2 et suivantes.
+
+**Nouveautés**
+- **Reclasser une page** depuis la fiche : dans la visionneuse (🔍), sous la page, « Type de cette page » → par exemple
+  **CV** pour un CV que l'OCR avait pris pour un diplôme ; cochez « toute la pièce » pour toutes ses pages. Le dossier est
+  recalculé tout de suite (sans relire), le champ CV passe à « Oui ». « Classement automatique » rend le choix de l'OCR.
+- **Ajouter une pièce sur un champ** : bouton 📎 à côté de CV, Diplôme, CIN, RIB, Contrat, Attestation, Pièce
+  justificative, Autorisation → choisissez le fichier ; il est rattaché, classé dans ce type et lu par l'OCR.
+- Les deux actions s'annulent depuis le Journal des opérations ; la correction manuelle d'un champ reste possible.
+- **Tableau de bord refondu** (standards de reporting des cabinets, IBCS) : « Messages clés » en tête, 5 indicateurs
+  phares avec écart et tendance (dont le nouveau **« Prêts pour paiement »** : contrat valide + RIB certain +
+  autorisation de l'année), entonnoir de traitement, conformité par domaine, Pareto des pièces manquantes, fiabilité,
+  évolution, matrice des départements (cliquable), indicateurs détaillés repliables. Note PDF en 4 pages (titre =
+  constat principal).
+
+**Migration des données** : automatique (migration 7 : types de page imposés, historique des indicateurs). Les
+tendances se construisent à partir des prochains imports et lectures.
+
+## 3.2.0 — refonte visuelle
+- Nouvelle page d'accueil (connexion) qui présente l'application ; écran de premier lancement et « mot de passe oublié »
+  assortis.
+- Menu regroupé par étape (Pilotage, Préparer, Contrôler, Diffuser, Administrer) ; bandeau plus sobre ; boutons, champs,
+  tableaux, indicateurs et fenêtres harmonisés ; lecture plus confortable. Couleurs des statuts inchangées.
+- Utilisable sur téléphone ou tablette : menu ☰, filtre global repliable, journal des opérations en cartes.
+- Aucune donnée ni fonction modifiée ; aucune migration.
+
+## 3.1.0 — journal des opérations
+**Nouveautés**
+- Onglet **Journal des opérations** : toutes vos actions (corrections, validations, anomalies, imports SI, imports de
+  pièces, rattachements, fusions, exclusions, listes d'activité, traitements OCR, référentiels, paramètres, modèles
+  d'export, partages…) avec **Annuler**, **Rétablir** et, selon le cas, **Modifier**. Les opérations plus récentes qui
+  dépendent de celle que vous annulez sont listées et annulées avec elle après votre confirmation. Aucune limite de
+  durée ; rien n'est effacé du journal. Les actions sans retour possible (exports, instantanés, sauvegardes, mot de
+  passe) y figurent pour information.
+- Sur chaque fiche enseignant : « Opérations sur ce dossier (annuler / modifier) ».
+- Visionneuse « plan technique » : fond quadrillé, cadre cyan, repères aux coins des zones, étiquettes plus lisibles.
+
+**Migration des données** : automatique (tables du journal ajoutées). Les actions faites avant la 3.1 n'apparaissent
+pas dans le journal.
+
+## 3.0.0 — livraison finale (phase 4)
+**Nouveautés**
+- **Paramètres › Référentiels** : table des grades FR/AR, codes banques, mots-clés de classement des pièces, indices dans
+  les noms de fichiers, seuil du score de fiabilité. Chaque modification crée une version (commentaire, date), toujours
+  réversible (« Revenir à cette version », y compris aux valeurs d'origine). Un grade sans règle connue donne
+  « Non justifié (contrôle manuel) ». « Tester le classement » sur un texte ; « Recalculer les dossiers déjà traités »
+  (réutilise les lectures, rapide).
+- **Paramètres › Apparence** : thème clair (par défaut) ou **sombre**, couleur principale (refusée si le texte blanc
+  devient illisible), nom affiché, logo.
+- **Paramètres › Général** : port local, **nouveau code de secours**, critères de priorité du tableau de bord.
+- **Guide d'utilisation** (PDF, 25 pages, captures fictives), ouvrable depuis le bas de l'écran.
+- Durcissement : tailles des fichiers reçus bornées, archives piégées refusées, corps de requête borné, journaux
+  vérifiés sans CIN ni RIB, absence d'appel réseau vérifiée (voir `docs/SECURITE.md`).
+- Test de charge : 4 000 enseignants et 60 000 pages fictifs (tableau de bord 0,2 s, grille 0,2 s côté serveur,
+  1,5 s affichée dans le navigateur).
+
+**Corrections**
+- Lien de partage sans adresse réseau détectée : le nom du PC est proposé.
+
+**Migration des données** : automatique au premier lancement (aucune table modifiée ; les référentiels d'origine restent
+en vigueur tant que vous n'en enregistrez pas une nouvelle version).
+
+## 2.3.0 — phase 3 (pilotage et diffusion)
+- Tableau de bord (écran d'accueil) : 25 indicateurs cliquables, graphiques, évolution import après import, priorités,
+  export PDF.
+- Exports personnalisables (champs, ordre, Excel en couleurs / CSV / PDF, masquage CIN/RIB) et modèles enregistrés.
+- Partage sur le réseau local en lecture seule (expiration, révocation, journal) ; instantané protégé par mot de passe.
+- Migration : table `dashboard_snapshot` ajoutée.
+
+## 2.2.1 — correctif
+- Qualité de l'extrait SI : fiches suspectes, exclusions définitives mémorisées. Carte de reprise v1.8 réaffichée.
+
+## 2.2.0 — phase 2 (fiche enseignant et traitement)
+- Fiche enseignant avec visionneuse et zones surlignées ; corrections historisées ; validation ; À traiter ;
+  contrôle croisé SI ↔ pièces ; journal d'audit filtrable ; sauvegardes toutes les 30 minutes et restauration ;
+  reprise du fichier Excel v1.8 ; fusion des doublons.
+
+## 2.1.0
+- Listes d'activité par période, contrôle de l'autorisation de l'année universitaire, téléphones au format +212,
+  alerte « RIB en notation scientifique ».
+
+## 2.0.x — phase 1 (socle)
+- Connexion et chiffrement, import SI (Excel/CSV) avec correspondance et écarts, import des pièces (ZIP ou dossier),
+  traitement OCR en tâche de fond (reprise après coupure), liste des enseignants, export « Format modèle OCR »,
+  paquet portable Windows.

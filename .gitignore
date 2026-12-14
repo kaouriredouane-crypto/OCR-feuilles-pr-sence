@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# runtime Windows et modèles Tesseract : reconstruits (Annexe B), jamais versionnés
+build/winpy/
+moteur/tessdata/
+tessdata/
+dist/
+*.exe

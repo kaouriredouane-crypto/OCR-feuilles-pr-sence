@@ -41,7 +41,8 @@ Le lanceur actuel démarre `runtime\pythonw.exe app\main.py` sans console (varia
 (`rundll32 url.dll,FileProtocolHandler <url>` ou `cmd /c start`), gérer l'instance unique.
 
 ## B5. Tests sous Wine
-- Installation : `apt-get install -y wine64 wine xvfb xdotool imagemagick` ; toujours `export WINEDEBUG=-all`.
+- Installation : `apt-get install -y wine64 wine xvfb xdotool imagemagick` ; toujours `export WINEDEBUG=-all` et
+  lancer Wine **sans `TMPDIR`** (`env -u TMPDIR wine …`, voir B6).
 - Moteur en ligne de commande : `wine runtime/python.exe app/main.py 'Z:\chemin\fichier.xlsx' 'Z:\chemin\source.zip'`.
 - Interface web : lancer le serveur sous Wine (`wine runtime/python.exe app/main.py --serve`), il écoute
   `127.0.0.1` partagé avec Linux → piloter un **navigateur headless Linux** (Playwright/Chromium installé via pip)
@@ -60,9 +61,22 @@ Le lanceur actuel démarre `runtime\pythonw.exe app\main.py` sans console (varia
 | Excel ouvert par l'utilisateur | verrou `~$fichier.xlsx` | détecter et afficher « Fermez le fichier » |
 | ZIP OneDrive à noms cp437 | drapeau UTF-8 absent | ré-encoder cp437 → utf-8 (déjà dans `engine.Source`) |
 | Arabe inversé dans les mots OCR | ordre visuel | comparer le mot et son inverse (déjà dans le moteur) |
-| `free(): invalid pointer` dès le moindre `wine cmd` | changement du noyau / du bac à sable de l'environnement (constaté après une longue pause, réinstallation sans effet) | essayer un environnement neuf ; sinon tester le même code sous Linux (Python identique, mêmes tests), le signaler explicitement à l'utilisateur et lui demander de tester le ZIP sur son PC avant de continuer |
+| `free(): invalid pointer` dès le moindre `wine cmd` (constaté le 23/11/2026, Wine 9.0 et 10.0 d'Ubuntu) | le Wine d'Ubuntu fait `free()` sur la valeur de `getenv("TMPDIR")` quand `TMPDIR` est définie (analyse gdb) | **lancer Wine sans `TMPDIR`** : `env -u TMPDIR wine …` (et `env -u TMPDIR wineboot -i` pour créer le préfixe) |
+| `init_sys_streams: Invalid handle` en lançant Python sous Wine en arrière-plan | sortie redirigée vers un fichier Linux | rediriger par un tube : `wine python.exe x.py 2>&1 \| cat > log &` |
+| `LOCALAPPDATA` ignorée sous Wine | Wine impose sa propre valeur | le cache est dans `~/.wine/drive_c/users/<user>/AppData/Local` |
+| `free(): invalid pointer` (autre cause possible) | changement du noyau / du bac à sable de l'environnement (constaté après une longue pause, réinstallation sans effet) | essayer un environnement neuf ; sinon tester le même code sous Linux (Python identique, mêmes tests), le signaler explicitement à l'utilisateur et lui demander de tester le ZIP sur son PC avant de continuer |
 
 ## B7. Livraison
 `ControleDossiers/` = `ControleDossiers.exe` + `runtime/` + `app/` + `tessdata/` + `referentiels/` +
 `Guide_utilisation.pdf` → `zip -qr -9 ControleDossiers.zip ControleDossiers` → `unzip -tq` → test sous Wine
 sur un jeu de données fictif → livraison. Windows SmartScreen avertira (exécutable non signé) : le guide l'explique.
+
+## B9. Contrôle automatique sur un vrai Windows (D-112)
+`.github/workflows/controle-windows.yml` refait à chaque envoi : fabrication du paquet (Linux), suite pytest sur
+Windows depuis un dossier à accents, premier lancement du vrai `ControleDossiers.exe` et parcours complet, puis
+vérification que le dossier du programme n'a pas été modifié. Préparer le runtime à la main revient à :
+```bash
+bash build/ci/preparer_runtime.sh      # build/winpy : Python 3.12 win-64 + roues figées (build/ci/requirements-runtime.txt)
+python build/build_portable.py dist
+```
+Wine reste utile pour essayer vite en local ; le contrôle Windows fait foi avant une livraison.

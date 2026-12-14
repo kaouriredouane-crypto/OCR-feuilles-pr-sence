@@ -1,0 +1,161 @@
+# Contrôle automatique sur un vrai Windows (feuille de route, phase 1 ; D-112).
+# 1. paquet   : fabrique le dossier portable (comme une livraison) sur Linux.
+# 2. tests    : toute la suite pytest sur Windows, lancée depuis un dossier dont le nom contient des accents
+#               (comme le dossier OneDrive de l'utilisateur).
+# 3. parcours : décompresse le paquet dans un dossier à accents, lance le vrai ControleDossiers.exe et déroule le
+#               parcours complet dans un navigateur ; vérifie que le dossier du programme n'est pas modifié.
+# Données fictives uniquement (tests/fixtures, tests/e2e). Le réseau n'est utilisé que pour fabriquer et tester,
+# jamais par l'application livrée.
+name: Contrôle Windows
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+    paths: ["app/**", "moteur/**", "build/**", "tests/**", "referentiels/**", ".github/workflows/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: controle-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOSSIER_ACCENTS: 'C:\CI\OneDrive - Université Exemple\Contrôle des dossiers'
+
+jobs:
+  paquet:
+    name: Fabrication du paquet portable
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - uses: actions/setup-go@v6
+        with: { go-version: "1.24", cache: false }
+      - name: Dépendances de fabrication
+        run: python -m pip install -q -r build/ci/requirements-tests.txt
+      - name: Modèles Tesseract
+        run: bash build/get_tessdata.sh moteur/tessdata
+      - name: Runtime Python Windows
+        run: bash build/ci/preparer_runtime.sh
+      - name: Dossier portable et ZIP
+        run: python build/build_portable.py dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ControleDossiers
+          path: dist/ControleDossiers.zip
+          retention-days: 7
+          compression-level: 0
+
+  tests:
+    name: Tests sur Windows (dossier avec accents)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Dépendances
+        run: python -m pip install -q -r build/ci/requirements-tests.txt
+      - name: Modèles Tesseract
+        shell: bash
+        run: bash build/get_tessdata.sh moteur/tessdata
+      - name: Copie du dépôt dans un dossier à accents
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:DOSSIER_ACCENTS | Out-Null
+          Copy-Item -Recurse -Force -Path (Join-Path $env:GITHUB_WORKSPACE '*') -Destination $env:DOSSIER_ACCENTS
+      - name: Tests (pytest)
+        shell: pwsh
+        run: |
+          Set-Location (Join-Path $env:DOSSIER_ACCENTS 'tests')
+          $env:TESSDATA_DIR = Join-Path $env:DOSSIER_ACCENTS 'moteur\tessdata'
+          python -m pytest -q -p no:cacheprovider --junitxml=rapport.xml
+          $code = $LASTEXITCODE
+          python ..\build\ci\resume_tests.py rapport.xml --aucun-saut
+          if ($LASTEXITCODE -ne 0) { $code = 1 }
+          exit $code
+
+  parcours:
+    name: Parcours complet avec ControleDossiers.exe
+    needs: paquet
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Outils du parcours (navigateur headless)
+        run: |
+          python -m pip install -q -r build/ci/requirements-tests.txt
+          python -m playwright install chromium
+      - uses: actions/download-artifact@v7
+        with: { name: ControleDossiers, path: paquet }
+      - name: Installation dans un dossier à accents (comme OneDrive)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:DOSSIER_ACCENTS | Out-Null
+          Expand-Archive -Path paquet\ControleDossiers.zip -DestinationPath $env:DOSSIER_ACCENTS -Force
+          python build\ci\empreinte.py (Join-Path $env:DOSSIER_ACCENTS 'ControleDossiers') empreinte.json
+      - name: Premier lancement de ControleDossiers.exe
+        shell: pwsh
+        run: |
+          $prog = Join-Path $env:DOSSIER_ACCENTS 'ControleDossiers'
+          Start-Process -FilePath (Join-Path $prog 'ControleDossiers.exe') -WorkingDirectory $prog
+          $info = Join-Path $env:LOCALAPPDATA 'ControleDossiers\server.json'
+          $t0 = Get-Date
+          for ($i = 0; $i -lt 300; $i++) {
+            if (Test-Path $info) {
+              $port = (Get-Content $info -Raw | ConvertFrom-Json).port
+              try {
+                Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:$port/api/health" | Out-Null
+                $s = [math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
+                Write-Host "serveur prêt en $s s sur le port $port"
+                "PORT=$port" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+                exit 0
+              } catch { }
+            }
+            Start-Sleep -Milliseconds 500
+          }
+          Write-Host "::error::ControleDossiers.exe n'a pas démarré en 150 s"
+          Get-ChildItem -Recurse (Join-Path $env:LOCALAPPDATA 'ControleDossiers') -Filter *.log |
+            ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+          exit 1
+      - name: Parcours complet (création du compte, imports, OCR, fiche, exports, sauvegardes)
+        shell: pwsh
+        run: |
+          Set-Location tests
+          # RUNNER_TEMP (D:\a\_temp) ne contient pas d'espace ; cmd évite que PowerShell transforme la sortie d'erreur
+          cmd /c "python e2e\parcours.py http://127.0.0.1:%PORT% %RUNNER_TEMP%\parcours > parcours.log 2>&1"
+          $code = $LASTEXITCODE
+          Get-Content parcours.log
+          if (Select-String -Quiet -Pattern 'PARCOURS OK' -Path parcours.log) {
+            $n = (Get-ChildItem "$env:RUNNER_TEMP\parcours\captures" -Filter *.png -ErrorAction SilentlyContinue).Count
+            Write-Host "::notice::PARCOURS OK sur Windows ($n captures)"
+          } else { $code = 1 }
+          if ($code -ne 0) {
+            Get-Content parcours.log -Tail 15 | Where-Object { $_.Trim() } |
+              ForEach-Object { Write-Host "::error::$($_.Trim())" }
+          }
+          exit $code
+      - name: Le dossier du programme n'a pas été modifié
+        shell: pwsh
+        run: python build\ci\empreinte.py (Join-Path $env:DOSSIER_ACCENTS 'ControleDossiers') empreinte.json --comparer
+      - name: Journaux de l'application en cas d'échec
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse (Join-Path $env:LOCALAPPDATA 'ControleDossiers') -Filter *.log -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_.FullName -Tail 60 }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: captures-parcours
+          path: ${{ runner.temp }}/parcours/captures
+          retention-days: 7
+          if-no-files-found: ignore
