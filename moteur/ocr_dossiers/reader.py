@@ -1,7 +1,9 @@
 """Lecture des fichiers : texte natif (PDF/DOCX) ou OCR Tesseract (scans, images).
 
 Tout fonctionne hors ligne. Chaque page produit un dict :
-  {"text", "method" ("texte"|"ocr"), "conf" (0-100), "page", "rot", "script", "lines", "zones"}
+  {"text", "method" ("texte"|"ocr"), "conf" (0-100), "page", "rot", "skew", "script", "lines", "zones"}
+"skew" = inclinaison corrigée avant lecture, en degrés (3.9, D-115) : la page lue = _rotate(_straighten(_prepare(image),
+skew), rot) ; la visionneuse refait le même calcul pour que les zones surlignées tombent au bon endroit.
 "lines" = liste de lignes OCR avec boîtes de mots (pour lire les zones manuscrites).
 """
 import io
@@ -9,7 +11,7 @@ import os
 import re
 import statistics
 
-from PIL import Image, ImageOps, ImageFilter
+from PIL import Image, ImageFilter, ImageOps, ImageStat
 
 DPI = 300
 MIN_TEXT_CHARS = 40          # en dessous : la page PDF est considérée comme scannée
@@ -46,6 +48,39 @@ def _prepare(img):
         r = 2200 / m
         img = img.resize((int(w * r), int(h * r)), Image.LANCZOS)
     return img
+
+
+# Redressement des pages légèrement de travers (3.9, D-115 ; accord de l'utilisateur du 14/12/2026).
+# Mesuré sur le corpus fictif (tests/qualite_ocr) : pages inclinées de 4,5° lues justes à 82 % → 99 %, aucun effet
+# ailleurs. Sans numpy (le runtime Windows l'évite) : on fait tourner une vignette de −8° à +8° et on garde l'angle
+# où les lignes de texte sont les plus nettes (variance maximale du profil horizontal, calculé par Pillow en réduisant
+# l'image à 1 pixel de large). Les quarts de tour restent l'affaire de l'OSD (_osd / _rotate).
+SKEW_MIN = 0.8               # en dessous : page laissée telle quelle (pas de rééchantillonnage inutile)
+SKEW_MAX = 8.0
+
+
+def skew_angle(img):
+    """Angle (degrés, sens de Image.rotate) qui remet les lignes de texte à l'horizontale ; 0.0 si rien de net."""
+    g = ImageOps.invert(img.convert("L"))
+    g.thumbnail((700, 700))
+    g = g.point(lambda p: 255 if p > 90 else 0)
+    if not g.getbbox():
+        return 0.0
+
+    def sharpness(a):
+        r = g.rotate(a, resample=Image.BILINEAR, expand=False)
+        return ImageStat.Stat(r.resize((1, r.height), Image.BOX)).var[0]
+
+    steps = int(SKEW_MAX * 2)
+    best = max((x / 2 for x in range(-steps, steps + 1)), key=sharpness)          # pas de 0,5°
+    best = max((best + x / 10 for x in range(-4, 5)), key=sharpness)              # affiné à 0,1°
+    return round(best, 1) if abs(best) >= SKEW_MIN else 0.0
+
+
+def _straighten(img, skew):
+    if not skew:
+        return img
+    return img.rotate(skew, resample=Image.BICUBIC, expand=True, fillcolor="white" if img.mode == "RGB" else 255)
 
 
 def _osd(img):
@@ -148,6 +183,8 @@ def ocr_image(img):
     """OCR complet d'une image. Essaie la page telle quelle, puis la rotation proposée par
     l'OSD, puis (si la lecture reste mauvaise) les autres rotations ; garde la meilleure."""
     img = _prepare(img)
+    skew = skew_angle(img)
+    img = _straighten(img, skew)
     osd_rot, script, osd_conf = _osd(img)
     lang = "ara+fra" if script == "Arabic" else "fra+ara"
     tried = {}
@@ -171,7 +208,7 @@ def ocr_image(img):
             if best[0] >= 80:
                 break
     conf, text, lines, im = best
-    return {"text": text, "conf": round(conf, 1), "method": "ocr", "rot": best_rot, "img_size": list(im.size),
+    return {"text": text, "conf": round(conf, 1), "method": "ocr", "rot": best_rot, "skew": skew, "img_size": list(im.size),
             "script": script, "lines": lines, "image": im}
 
 

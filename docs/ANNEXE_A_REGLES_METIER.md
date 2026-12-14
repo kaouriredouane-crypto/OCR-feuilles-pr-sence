@@ -19,6 +19,8 @@ Chaque règle a été demandée ou validée par l'utilisateur. Les tests corresp
 - OCR Tesseract : détection d'orientation (OSD) ; on essaie la page telle quelle, puis la rotation OSD, puis (si la
   qualité reste < 60) les autres rotations ; on garde la meilleure. Langue `ara+fra` si écriture arabe détectée,
   sinon `fra+ara`. Modèles `tessdata_best` pour fra/ara.
+- Avant l'OSD, une page légèrement de travers (inclinaison estimée entre 0,8° et 8°) est redressée (3.9,
+  [tests/test_redressement.py]) ; l'angle est gardé par page (`skew`) pour la visionneuse.
 - Cache des lectures par empreinte du fichier (+ version de lecture) : un fichier déjà lu n'est jamais relu ;
   seules les pages concernées par une nouvelle détection (signatures v3, RIB v1) sont relues.
 - Arabe : l'OCR peut rendre les mots à l'envers ; normalisation des formes de alif/hamza/ta marbuta/ya.
@@ -283,3 +285,6 @@ correction MRZ non ambiguë, sauvegardes à nom unique.
 2.2 (application, 26/11/2026, accord Q6) : coordonnées des cases de signature et de légalisation conservées pour la
 visionneuse (`reader.signature_zones` : `box`, `legal_box`, `label_box` ; `img_size` par page) — **aucune règle ni aucun
 verdict modifié**, les 66 tests inchangés et verts.
+3.9 (application, 14/12/2026, accord de l'utilisateur) : redressement des pages de travers avant lecture
+(`reader.skew_angle`, `_straighten`) — **aucune règle ni aucun verdict modifié** ; sur le corpus fictif dégradé
+(tests/qualite_ocr), pages inclinées lues justes à 99 % au lieu de 82 %.
