@@ -3,20 +3,22 @@
  "sorties": {
   "Contrat_ESSAI_Omar_ar.pdf": {
    "analyse": {
+    "confiances": [
+     95,
+     95
+    ],
     "detail": [
      [
       "Contrat_ESSAI_Omar_ar.pdf",
       1,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Contrat_ESSAI_Omar_ar.pdf",
       2,
       "Contrat – page de signature : signature vacataire présente ; cachet de légalisation présent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [
@@ -69,20 +71,22 @@
   },
   "Contrat_EXEMPLE_Salma_inst.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95
+    ],
     "detail": [
      [
       "Contrat_EXEMPLE_Salma_inst.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Contrat_EXEMPLE_Salma_inst.pdf",
       2,
       "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -133,20 +137,22 @@
   },
   "Contrat_EXEMPLE_Salma_inst_NB.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95
+    ],
     "detail": [
      [
       "Contrat_EXEMPLE_Salma_inst_NB.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Contrat_EXEMPLE_Salma_inst_NB.pdf",
       2,
       "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -197,20 +203,22 @@
   },
   "Contrat_EXEMPLE_Salma_inst_gris.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95
+    ],
     "detail": [
      [
       "Contrat_EXEMPLE_Salma_inst_gris.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Contrat_EXEMPLE_Salma_inst_gris.pdf",
       2,
       "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -261,20 +269,22 @@
   },
   "Contrat_FICTIF_Youssef_both.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95
+    ],
     "detail": [
      [
       "Contrat_FICTIF_Youssef_both.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Contrat_FICTIF_Youssef_both.pdf",
       2,
       "Contrat – page de signature : signature vacataire présente ; cachet de légalisation présent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [
@@ -327,20 +337,22 @@
   },
   "Contrat_FICTIF_Youssef_both_NB.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95
+    ],
     "detail": [
      [
       "Contrat_FICTIF_Youssef_both_NB.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Contrat_FICTIF_Youssef_both_NB.pdf",
       2,
       "Contrat – page de signature : signature vacataire présente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -391,20 +403,22 @@
   },
   "Contrat_FICTIF_Youssef_both_gris.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95
+    ],
     "detail": [
      [
       "Contrat_FICTIF_Youssef_both_gris.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Contrat_FICTIF_Youssef_both_gris.pdf",
       2,
       "Contrat – page de signature : signature vacataire présente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -455,20 +469,22 @@
   },
   "Contrat_MODELE_Hind_vac_black.pdf": {
    "analyse": {
+    "confiances": [
+     95,
+     95
+    ],
     "detail": [
      [
       "Contrat_MODELE_Hind_vac_black.pdf",
       1,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Contrat_MODELE_Hind_vac_black.pdf",
       2,
       "Contrat – page de signature : signature vacataire présente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -519,20 +535,22 @@
   },
   "Contrat_TESTEUR_Karim_none.pdf": {
    "analyse": {
+    "confiances": [
+     95,
+     95
+    ],
     "detail": [
      [
       "Contrat_TESTEUR_Karim_none.pdf",
       1,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Contrat_TESTEUR_Karim_none.pdf",
       2,
       "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -583,20 +601,22 @@
   },
   "Contrat_TESTEUR_Karim_none_NB.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95
+    ],
     "detail": [
      [
       "Contrat_TESTEUR_Karim_none_NB.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Contrat_TESTEUR_Karim_none_NB.pdf",
       2,
       "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -647,13 +667,15 @@
   },
   "Contrat_numerique_esign.pdf": {
    "analyse": {
+    "confiances": [
+     100
+    ],
     "detail": [
      [
       "Contrat_numerique_esign.pdf",
       1,
       "Contrat – page de signature : signature vacataire présente ; cachet de légalisation peu visible",
-      "Texte du PDF",
-      100
+      "Texte du PDF"
      ]
     ],
     "douteuses": [],
@@ -699,13 +721,15 @@
   },
   "Contrat_numerique_vide.pdf": {
    "analyse": {
+    "confiances": [
+     100
+    ],
     "detail": [
      [
       "Contrat_numerique_vide.pdf",
       1,
       "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
-      "Texte du PDF",
-      100
+      "Texte du PDF"
      ]
     ],
     "douteuses": [],
@@ -751,34 +775,36 @@
   },
   "Convention_UPM_FICTIF_Nadia_aucun.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95,
+     95,
+     94
+    ],
     "detail": [
      [
       "Convention_UPM_FICTIF_Nadia_aucun.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_aucun.pdf",
       2,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_aucun.pdf",
       3,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_aucun.pdf",
       4,
       "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
-      "OCR",
-      94
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -839,34 +865,36 @@
   },
   "Convention_UPM_FICTIF_Nadia_complet.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95,
+     95,
+     94
+    ],
     "detail": [
      [
       "Convention_UPM_FICTIF_Nadia_complet.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_complet.pdf",
       2,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_complet.pdf",
       3,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_complet.pdf",
       4,
       "Contrat – page de signature : signature vacataire présente ; cachet de légalisation présent ; mention de légalisation lue",
-      "OCR",
-      94
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -926,34 +954,36 @@
   },
   "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     95,
+     95,
+     95
+    ],
     "detail": [
      [
       "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf",
       2,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf",
       3,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf",
       4,
       "Contrat – page de signature : signature vacataire présente ; cachet de légalisation absent",
-      "OCR",
-      95
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -1014,34 +1044,36 @@
   },
   "Convention_UPM_FICTIF_Nadia_sans_signature.pdf": {
    "analyse": {
+    "confiances": [
+     94,
+     94,
+     95,
+     93
+    ],
     "detail": [
      [
       "Convention_UPM_FICTIF_Nadia_sans_signature.pdf",
       1,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_sans_signature.pdf",
       2,
       "Contrat",
-      "OCR",
-      94
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_sans_signature.pdf",
       3,
       "Contrat",
-      "OCR",
-      95
+      "OCR"
      ],
      [
       "Convention_UPM_FICTIF_Nadia_sans_signature.pdf",
       4,
       "Contrat – page de signature : signature vacataire absente ; cachet de légalisation présent ; mention de légalisation lue",
-      "OCR",
-      93
+      "OCR"
      ]
     ],
     "douteuses": [],
@@ -1102,55 +1134,57 @@
   },
   "dossier_texte": {
    "analyse": {
+    "confiances": [
+     85,
+     85,
+     85,
+     85,
+     85,
+     85,
+     85
+    ],
     "detail": [
      [
       "CIN_X.jpg",
       1,
       "Carte d'identité",
-      "OCR",
-      85
+      "OCR"
      ],
      [
       "CV_X.pdf",
       1,
       "CV",
-      "OCR",
-      85
+      "OCR"
      ],
      [
       "Licence_X.pdf",
       1,
       "Autre",
-      "OCR",
-      85
+      "OCR"
      ],
      [
       "Master_X.pdf",
       1,
       "Autre",
-      "OCR",
-      85
+      "OCR"
      ],
      [
       "Autorisation_X.pdf",
       1,
       "Autorisation",
-      "OCR",
-      85
+      "OCR"
      ],
      [
       "RIB_X.pdf",
       1,
       "RIB",
-      "OCR",
-      85
+      "OCR"
      ],
      [
       "Attestation_doctorat_X.pdf",
       1,
       "Diplôme",
-      "OCR",
-      85
+      "OCR"
      ]
     ],
     "douteuses": [

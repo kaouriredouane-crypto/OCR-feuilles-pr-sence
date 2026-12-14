@@ -893,8 +893,8 @@ qu'après validation de l'utilisateur.
 - **Référence du moteur** (`tests/test_reference_moteur.py`, `tests/fixtures/reference_moteur.json`) : la sortie
   complète d'`analyse_teacher` (valeurs, cellules douteuses, notes, détail par page) sur les 16 contrats fictifs et un
   dossier complet fictif en texte est figée. L'**analyse** doit être identique sur Linux et Windows ; le **texte brut**
-  lu par Tesseract n'est comparé que sur la plateforme où la référence a été enregistrée (le rendu d'un scan bruité
-  diffère de quelques caractères sous Windows). Régénération (`CD_REGENERER_REFERENCE=1`) uniquement après une
+  lu par Tesseract et la confiance par page ne sont comparés que sur la plateforme où la référence a été enregistrée (sur un scan bruité, Windows lit
+  quelques caractères différemment et la confiance d'une page varie d'un point ; verdicts et valeurs identiques). Régénération (`CD_REGENERER_REFERENCE=1`) uniquement après une
   évolution de règle métier validée par l'utilisateur. Le moteur lui-même n'est pas modifié (`analyse_teacher` reste en
   l'état sans accord explicite).
 - **Analyse statique, zéro alerte exigée en CI** (job « Qualité du code ») : ruff (57 alertes corrigées : lignes

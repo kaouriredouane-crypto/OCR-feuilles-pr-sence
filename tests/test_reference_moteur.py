@@ -57,7 +57,10 @@ def _norm(x):
 def _sortie(files, nom, prenom, table):
     from ocr_dossiers import engine
     v, d, n, det = engine.analyse_teacher(nom, prenom, files, [], TODAY, "Infirmier (Bac+3)", table)
-    return _norm({"valeurs": v, "douteuses": d, "notes": n, "detail": det})
+    # la confiance OCR par page (dernier élément du détail) est une mesure de lecture : rangée à part, comparée
+    # avec le texte brut (elle varie d'un point entre Linux et Windows sur un scan bruité)
+    return _norm({"valeurs": v, "douteuses": d, "notes": n, "detail": [list(x[:-1]) for x in det],
+                  "confiances": [x[-1] for x in det]})
 
 
 def _calculer(table):
@@ -111,17 +114,20 @@ def test_analyse_identique_a_la_reference(sorties):
     actuel, ref = sorties
     attendu = ref["sorties"]
     assert sorted(actuel) == sorted(attendu)
-    ecarts = [e for k in sorted(attendu) for e in _ecarts(actuel[k]["analyse"], attendu[k]["analyse"], k)]
+    sans_conf = lambda a: {k: v for k, v in a.items() if k != "confiances"}  # noqa: E731
+    ecarts = [e for k in sorted(attendu)
+              for e in _ecarts(sans_conf(actuel[k]["analyse"]), sans_conf(attendu[k]["analyse"]), k)]
     assert not ecarts, "sortie du moteur modifiée :\n" + "\n".join(ecarts[:20])
 
 
 @pytest.mark.ocr
 def test_texte_lu_identique_a_la_reference(sorties):
-    """Le texte brut lu par Tesseract : comparé seulement sur la plateforme où la référence a été enregistrée
+    """Le texte brut lu par Tesseract et la confiance par page : comparé seulement sur la plateforme où la référence a été enregistrée
     (le rendu des images diffère légèrement entre Linux et Windows ; l'analyse, elle, doit rester identique)."""
     actuel, ref = sorties
     if sys.platform != ref["plateforme"]:
         return
-    ecarts = [e for k in sorted(ref["sorties"]) if "pages" in ref["sorties"][k]
-              for e in _ecarts(actuel[k]["pages"], ref["sorties"][k]["pages"], k)]
+    ecarts = [e for k in sorted(ref["sorties"])
+              for e in _ecarts(actuel[k].get("pages"), ref["sorties"][k].get("pages"), k)
+              + _ecarts(actuel[k]["analyse"]["confiances"], ref["sorties"][k]["analyse"]["confiances"], k + ".confiances")]
     assert not ecarts, "texte lu modifié :\n" + "\n".join(ecarts[:20])
