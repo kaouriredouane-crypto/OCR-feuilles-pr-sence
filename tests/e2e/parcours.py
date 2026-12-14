@@ -784,6 +784,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator("td", has_text="référentiel modifié").first).to_be_visible()
         expect(page.locator("td", has_text="opération annulée").first).to_be_visible()
         shot(page, "18_journal_audit")
+        audit_accessibilite(browser, url, problems)
         browser.close()
     # les refus volontaires (400 : RIB à clé fausse, motif manquant) sont affichés à l'utilisateur : attendus
     real = [p for p in problems if "favicon" not in p and "status of 400" not in p]
@@ -792,6 +793,53 @@ def main(url, work, zip_for_server=None, legacy=False):
         print("PROBLÈMES :\n" + "\n".join(real))
         sys.exit(1)
     print("PARCOURS OK")
+
+
+# ---------------------------------------------------------------- accessibilité (phase 5, D-116)
+SKINS = ["majorelle", "merzouga", "tadelakt"]
+VUES_A11Y = ["accueil", "tableau-de-bord", "imports", "traitement", "periodes", "enseignants", "a-traiter",
+             "exports", "partages", "parametres", "operations", "journal"]
+# règles graves seulement ; « aria-required-children » sur la grille vient de la bibliothèque Tabulator (balisage interne)
+A11Y_TOLERES = {("aria-required-children", "#grid")}
+
+
+def audit_accessibilite(browser, url, problems):
+    """axe-core (outil de test, non livré) sur chaque écran × 3 thèmes × clair / sombre : contrastes, libellés,
+    noms des boutons, zones atteignables au clavier. Échec si une alerte « grave » ou « critique » apparaît."""
+    axe = open(os.path.join(HERE, "vendor", "axe.min.js"), encoding="utf-8").read()
+    ctx = browser.new_context(viewport={"width": 1366, "height": 768}, locale="fr-FR", reduced_motion="reduce",
+                              bypass_csp=True)
+    page = ctx.new_page()
+    page.goto(url)
+    page.fill("#pw", PASSWORD)
+    page.click("text=Se connecter")
+    page.wait_for_selector("nav a[data-tab=accueil]")
+    page.evaluate("() => { location.hash = '#/enseignants'; }")
+    page.locator(".tabulator-row").first.focus()
+    page.keyboard.press("Enter")                     # clavier : Entrée sur une ligne ouvre la fiche
+    page.wait_for_function("() => location.hash.startsWith('#/fiche?id=')")
+    vues = VUES_A11Y + [page.evaluate("() => location.hash.slice(2)")]
+    n = 0
+    for skin in SKINS:
+        for mode in ("clair", "sombre"):
+            for v in vues:
+                page.evaluate("h => { location.hash = '#/' + h; }", v)
+                page.wait_for_timeout(900)
+                page.evaluate("([s, m]) => { const r = document.documentElement; r.dataset.skin = s;"
+                              " if (m === 'sombre') r.dataset.theme = 'sombre'; else delete r.dataset.theme; }", [skin, mode])
+                page.wait_for_timeout(200)
+                if not page.evaluate("() => typeof axe !== 'undefined'"):
+                    page.add_script_tag(content=axe)
+                found = page.evaluate("""async () => (await axe.run(document, { runOnly: { type: 'tag',
+                    values: ['wcag2a', 'wcag2aa', 'wcag21aa'] }, resultTypes: ['violations'] })).violations
+                    .filter(x => x.impact === 'serious' || x.impact === 'critical')
+                    .flatMap(x => x.nodes.map(nd => [x.id, nd.target.join(' '), x.help]))""")
+                n += 1
+                for rule, target, aide in found:
+                    if (rule, target) not in A11Y_TOLERES:
+                        problems.append(f"accessibilité {skin}/{mode} #{v.split('?')[0]} : {rule} sur {target} ({aide})")
+    ctx.close()
+    print(f"accessibilité : {n} écrans contrôlés (3 thèmes × clair / sombre)")
 
 
 if __name__ == "__main__":

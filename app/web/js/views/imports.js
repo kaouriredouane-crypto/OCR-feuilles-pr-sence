@@ -283,12 +283,12 @@ async function renderMigration(card) {
 }
 
 function renderMigrationPreview(card, d) {
-  const boxes = d.proposals.map((p) => h("input", { type: "checkbox", checked: true, "data-i": p.index }));
+  const boxes = d.proposals.map((p) => h("input", { type: "checkbox", checked: true, "data-i": p.index, "aria-label": "Reprendre cette valeur" }));
   const withVal = h("input", { type: "checkbox", checked: true });
   fill(card, h("h2", "Reprise du fichier v1.8 – à confirmer"),
     h("div.kpis", kpi(d.rows, "lignes"), kpi(d.n_proposals, "valeurs différentes"), kpi(d.n_validations, "validations (NOTE)"), kpi(d.n_unknown, "enseignants non reconnus")),
     d.n_unknown ? h("details", h("summary", "Non reconnus"), h("p.small", d.unknown.join(", "))) : null,
-    d.proposals.length ? h("div.scroll", h("table.simple", h("thead", h("tr", h("th", h("input", { type: "checkbox", checked: true, onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) })),
+    d.proposals.length ? h("div.scroll", h("table.simple", h("thead", h("tr", h("th", h("input", { type: "checkbox", checked: true, "aria-label": "Tout cocher", onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) })),
       h("th", "Enseignant"), h("th", "Champ"), h("th", "Application"), h("th", "Fichier v1.8"))),
       h("tbody", d.proposals.map((p, i) => h("tr", h("td", boxes[i]), h("td", p.nom), h("td", p.label), h("td.small", p.current || "—"), h("td.small", h("b", p.excel))))))) : h("p.muted", "Aucune valeur différente."),
     h("label", { style: "display:block;margin-top:.5rem" }, withVal, ` Reprendre les ${d.n_validations} validation(s)`),
@@ -316,10 +316,10 @@ async function renderQuality(card) {
     const lvl = { "identité invalide": "st-ko", "ligne de test probable": "st-av", "fiche incomplète": "" };
     put(card, h("p", "Lignes du SI qui ne ressemblent pas à un vrai vacataire. ", h("b", "« Exclure définitivement »"),
       " retire la fiche partout et ignorera automatiquement cette ligne dans tous les prochains extraits SI (réversible ci-dessous)."),
-    h("div.scroll", h("table.simple", h("thead", h("tr", h("th", h("input", { type: "checkbox", onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) })),
+    h("div.scroll", h("table.simple", h("thead", h("tr", h("th", h("input", { type: "checkbox", "aria-label": "Tout cocher", onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) })),
       ["Fiche", "Niveau", "Raisons", ""].map((t) => h("th", t)))),
     h("tbody", rows.map((r) => {
-      const b = h("input", { type: "checkbox", "data-id": r.id, checked: r.niveau === "identité invalide" });
+      const b = h("input", { type: "checkbox", "data-id": r.id, "aria-label": "Choisir cette ligne", checked: r.niveau === "identité invalide" });
       boxes.push(b);
       return h("tr", h("td", b), h("td", h("a", { href: `#/fiche?id=${r.id}` }, `« ${r.nom || ""} ${r.prenom || ""} »`), h("div.small.muted", r.departement || "")),
         h("td." + (lvl[r.niveau] || "x"), r.niveau), h("td.small", r.raisons.join(" ; ")),

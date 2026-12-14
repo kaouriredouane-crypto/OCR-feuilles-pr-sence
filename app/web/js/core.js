@@ -82,6 +82,10 @@ export function h(sel, attrs, ...kids) {
     else el.setAttribute(k, v === true ? "" : v);
   }
   for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
+  // accessibilité (phase 5) : colonne d'actions sans titre → titre lu par le lecteur d'écran seulement ;
+  // zone à défilement → atteignable au clavier (flèches pour la faire défiler)
+  if (el.tagName === "TH" && !el.firstChild) el.append(h("span.sr-only", "Actions"));
+  if (el.classList.contains("scroll") && !el.hasAttribute("tabindex")) el.tabIndex = 0;
   return el;
 }
 export const clear = (el) => { while (el.firstChild) el.firstChild.remove(); return el; };

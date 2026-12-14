@@ -65,7 +65,7 @@ function renderJob(j) {
   const pcF = j.files_total ? Math.round(100 * j.files_done / j.files_total) : 100;
   fill(panel, h("h2", `Traitement n° ${j.id} – ${j.state}`),
     h("p", `Dossiers analysés : ${j.done} / ${j.total}`, j.errors ? ` (${j.errors} avec un fichier illisible ou une erreur)` : ""),
-    h("div.progress", { role: "progressbar", "aria-valuenow": pcT, "aria-valuemin": 0, "aria-valuemax": 100 }, h("div", { style: `width:${pcT}%` })),
+    h("div.progress", { role: "progressbar", "aria-label": "Avancement de la lecture", "aria-valuenow": pcT, "aria-valuemin": 0, "aria-valuemax": 100 }, h("div", { style: `width:${pcT}%` })),
     h("p.small", `Fichiers à lire : ${j.files_done} / ${j.files_total} (les autres sont déjà en cache)`),
     h("div.progress", h("div", { style: `width:${pcF}%` })),
     j.state === "en cours" ? h("p", "Temps restant estimé : ", h("b", duration(j.eta_seconds)), j.workers ? h("span.muted", ` – ${j.workers} lecture(s) en parallèle`) : null) : null,

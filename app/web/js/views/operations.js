@@ -4,8 +4,8 @@ import { api, h, put, fill, toast, showError, modal, dateTimeFR } from "../core.
 const STATE = { active: ["en vigueur", "valide"], "annulée": ["annulée", "sorti"] };
 
 export async function render(main) {
-  const kinds = h("select", { id: "op-kind" }, h("option", { value: "" }, "Toutes les opérations"));
-  const st = h("select", { id: "op-state" }, h("option", { value: "" }, "Tous les états"), h("option", { value: "active" }, "En vigueur"),
+  const kinds = h("select", { id: "op-kind", "aria-label": "Type d'opération" }, h("option", { value: "" }, "Toutes les opérations"));
+  const st = h("select", { id: "op-state", "aria-label": "État de l'opération" }, h("option", { value: "" }, "Tous les états"), h("option", { value: "active" }, "En vigueur"),
     h("option", { value: "annulée" }, "Annulées"));
   const q = h("input", { type: "search", id: "op-q", placeholder: "Rechercher (enseignant, fichier, référentiel…)", style: "min-width:280px" });
   const du = h("input", { type: "date", id: "op-du" }), au = h("input", { type: "date", id: "op-au" });
@@ -91,8 +91,8 @@ async function modify(o, onChange) {
 
 function teacherPicker(current) {
   const wrap = h("div");
-  const inp = h("input", { placeholder: "Nom ou prénom de l'enseignant…", style: "width:100%" });
-  const sel = h("select", { size: 5, style: "width:100%;margin-top:.3rem" });
+  const inp = h("input", { "aria-label": "Rechercher l'enseignant", placeholder: "Nom ou prénom de l'enseignant…", style: "width:100%" });
+  const sel = h("select", { "aria-label": "Enseignant trouvé", size: 5, style: "width:100%;margin-top:.3rem" });
   wrap.dataset.value = current;
   inp.addEventListener("input", async () => {
     if (inp.value.trim().length < 2) return;

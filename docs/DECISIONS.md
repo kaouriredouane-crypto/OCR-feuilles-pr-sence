@@ -937,3 +937,27 @@ qu'après validation de l'utilisateur.
   validés, valeur lue par l'OCR comparée à la valeur finale (correction active sinon valeur lue acceptée) ; corrections
   « auto : » exclues ; taux affiché à partir de 10 dossiers validés lus pour le champ ; « non lu » = valeur saisie
   faute de lecture. Calcul à la demande, rien n'est stocké, suit le filtre global.
+
+### D-116 — Phase 5 : ergonomie et accessibilité (3.10.0)
+- **Choix de l'utilisateur (14/12/2026)** : toutes les options d'apparence sont gardées (3 thèmes × clair / sombre,
+  couleur libre, fond, logo) ; en contrepartie, chaque combinaison de thème est contrôlée automatiquement.
+- **Audit automatique** (axe-core 4.10.3, MPL-2.0, `tests/e2e/vendor/` : outil de test, non livré, jamais chargé par
+  l'application) ajouté au parcours de bout en bout : 13 écrans × 3 thèmes × clair / sombre = 78 contrôles, échec sur
+  toute alerte « grave » ou « critique » (WCAG 2.1 AA). Tolérance documentée : `aria-required-children` sur `#grid`
+  (balisage interne de Tabulator). La couleur libre n'est pas balayée : elle est déjà refusée si trop claire.
+- **Audit initial** : 1 défaut de contraste (bouton « primary-soft » en sombre, 2,2:1 → couleur `--link`), 4 listes
+  déroulantes et 4 cases à cocher sans nom, 1 barre de progression sans nom, 2 zones à défilement inaccessibles au
+  clavier (désormais `tabindex=0` pour tout `.scroll`, dans `h()`), en-têtes de colonnes d'actions vides (texte
+  « Actions » pour lecteur d'écran ; alerte mineure d'axe restante, non bloquante), boutons-icônes de la fiche
+  nommés d'après le champ, lignes de la grille atteignables et ouvrables au clavier, filtres de la grille nommés.
+- **Clics sur les 5 tâches réelles** (relevés sur le parcours fictif, chemin le plus court) :
+  | Tâche | Chemin | Clics |
+  |---|---|---|
+  | Chercher un enseignant | Ctrl K, saisie, Entrée (depuis n'importe quel écran) | 0 clic, 2 touches |
+  | Traiter une anomalie | À traiter → nom → 🔍 → ✎ + Enregistrer → Valider (passe seul au dossier suivant de la liste) | 5, puis 3 par dossier suivant |
+  | Contrôler une lecture OCR | fiche → 🔍 sur le champ (page et zone surlignée) ; J / K pour le dossier suivant | 1 par champ |
+  | Importer SI et pièces | Imports → fichier SI → correspondance → Valider ; « Choisir un fichier ZIP… » | 5 à 6 |
+  | Exporter / partager | Exports → modèle → Télécharger ; Partages → Nouveau → Créer | 3 ; 3 à 4 |
+  Conclusion : les parcours sont déjà courts ; le gain retenu est la place à l'écran de la fiche (filtre global replié,
+  seulement sur la fiche : il ne sert qu'à l'ordre ◀ ▶) et l'usage au clavier. Pas de refonte de la CSS : risque de
+  régression visuelle sans gain mesurable.

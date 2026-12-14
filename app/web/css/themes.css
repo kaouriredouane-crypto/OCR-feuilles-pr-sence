@@ -245,3 +245,5 @@ html[data-skin] .home-tile, html[data-skin] .home-insights, html[data-skin] .hom
 /* fiche : la colonne des valeurs prend la place disponible (les verdicts longs passaient sur 5 à 6 lignes) */
 html[data-skin] table.valeurs { width: 100%; }
 html[data-skin] table.valeurs td.nowrap { width: 1%; white-space: nowrap; }
+/* phase 5 : bouton « clair » lisible en sombre (contraste 2,2 → au moins 4,5) */
+html[data-skin][data-theme="sombre"] button.primary-soft { color: var(--link); }

@@ -64,9 +64,9 @@ function renderLeft(left) {
     h("div.card",
       h("div.row", h("h1", { style: "margin:0;flex:1" }, `${t.nom} ${t.prenom}`,
         h("button.icon.rename", { id: "rename-teacher", title: "Modifier le nom et le prénom", "aria-label": "Modifier le nom et le prénom", onclick: renameTeacher }, "✎")),
-        h("button", { onclick: () => go(-1), title: "Dossier précédent (K)", disabled: i <= 0 }, "◀"),
+        h("button", { onclick: () => go(-1), title: "Dossier précédent (K)", "aria-label": "Dossier précédent", disabled: i <= 0 }, "◀"),
         h("span.muted.small", i >= 0 ? `${i + 1} / ${o.length}` : ""),
-        h("button", { onclick: () => go(1), title: "Dossier suivant (J)", disabled: i < 0 || i >= o.length - 1 }, "▶")),
+        h("button", { onclick: () => go(1), title: "Dossier suivant (J)", "aria-label": "Dossier suivant", disabled: i < 0 || i >= o.length - 1 }, "▶")),
       h("p", [t.departement, t.pole, t.grade_si && `Grade SI : ${t.grade_si}`, t.statut_si].filter(Boolean).join(" · ")),
       h("div", (F.validation ? [F.validation.changes.length ? "Validé puis modifié" : "Validé"] : []).concat(F.corrected.length ? ["Corrigé"] : []).map(badge)),
       h("p.small.muted", F.computed_at ? `Pièces analysées le ${dateTimeFR(F.computed_at)} · score de fiabilité ${F.score ?? "—"} %` : "Pas encore traité par l'OCR."),
@@ -165,10 +165,10 @@ function valuesTable() {
       h("td" + (st ? ".st-" + st : ""), st && STATUS_ICON[st] ? STATUS_ICON[st] + " " : "", String(v === "" ? "—" : v) + (["score", "rib_score"].includes(k) && v !== "" ? " %" : ""),
         corr ? h("div.small.muted", `✎ corrigé le ${dateFR(corr.at)}${corr.verified ? " – saisie manuelle vérifiée" : ""}${corr.comment ? " – " + corr.comment : ""} (OCR : ${corr.ocr || "vide"})`) : null),
       h("td.nowrap",
-        h("button.icon", { title: "Voir la pièce source", onclick: () => showSource(k, v) }, "🔍"),
-        F.editable.includes(k) ? h("button.icon", { title: "Corriger", onclick: () => edit(tr, k, v) }, "✎") : null,
-        corr ? h("button.icon", { title: "Annuler la correction (retour à la valeur OCR)", onclick: () => revert(k) }, "↺") : null,
-        (F.field_types || {})[k] ? h("button.icon", { title: "Ajouter la pièce manquante pour ce champ", onclick: () => addPiece(k, label) }, "📎") : null));
+        h("button.icon", { title: "Voir la pièce source", "aria-label": `Voir la pièce source : ${label}`, onclick: () => showSource(k, v) }, "🔍"),
+        F.editable.includes(k) ? h("button.icon", { title: "Corriger", "aria-label": `Corriger : ${label}`, onclick: () => edit(tr, k, v) }, "✎") : null,
+        corr ? h("button.icon", { title: "Annuler la correction (retour à la valeur OCR)", "aria-label": `Annuler la correction : ${label}`, onclick: () => revert(k) }, "↺") : null,
+        (F.field_types || {})[k] ? h("button.icon", { title: "Ajouter la pièce manquante pour ce champ", "aria-label": `Ajouter la pièce manquante : ${label}`, onclick: () => addPiece(k, label) }, "📎") : null));
     tbody.append(tr);
   }
   return h("table.simple.valeurs", tbody);
