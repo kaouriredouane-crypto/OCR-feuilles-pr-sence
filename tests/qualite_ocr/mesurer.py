@@ -36,6 +36,29 @@ PRUDENCE = ("invalide", "vérifier", "non vérifi", "illisible")   # valeurs qui
 VIDE = (None, "", "Non", "Oui")          # « Oui » pour la CIN : pièce présente mais n° non écrit (prudence)
 
 
+def _tessdata_ascii(src):
+    """Tesseract (Windows) refuse un chemin de dictionnaires avec accents (même cas que l'application, D-107) :
+    nom court Windows, sinon copie dans le dossier temporaire (chemin sans accent)."""
+    if src.isascii():
+        return src
+    if sys.platform == "win32":
+        import ctypes
+        buf = ctypes.create_unicode_buffer(1024)
+        if ctypes.windll.kernel32.GetShortPathNameW(src, buf, 1024) and buf.value.isascii():
+            return buf.value
+    import shutil
+    import tempfile
+    dst = os.path.join(tempfile.gettempdir(), "cd_qualite_tessdata")
+    if not dst.isascii():
+        return src
+    os.makedirs(dst, exist_ok=True)
+    for nom in os.listdir(src):
+        if nom.endswith(".traineddata") and not os.path.isfile(os.path.join(dst, nom)):
+            with open(os.path.join(src, nom), "rb") as a, open(os.path.join(dst, nom), "wb") as b:
+                shutil.copyfileobj(a, b)
+    return dst
+
+
 def _init(tessdata, sans_redressement=False):
     from ocr_dossiers import reader
     reader.set_tessdata(tessdata)
@@ -69,7 +92,7 @@ def _issue(champ, ref, val, douteux):
 
 def main(argv):
     from ocr_dossiers import grades
-    tessdata = os.environ.get("TESSDATA_DIR", os.path.join(ROOT, "moteur", "tessdata"))
+    tessdata = _tessdata_ascii(os.environ.get("TESSDATA_DIR", os.path.join(ROOT, "moteur", "tessdata")))
     out = next((a for a in argv if a.endswith(".json")), None)
     niveaux = list(corpus.NIVEAUX)
     if "--niveaux" in argv:
