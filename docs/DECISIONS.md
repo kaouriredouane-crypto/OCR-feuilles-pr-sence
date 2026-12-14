@@ -857,7 +857,7 @@ qu'après validation de l'utilisateur.
 - Les échecs sont résumés en annotations (`build/ci/resume_tests.py`) lisibles sans ouvrir les journaux.
 - Réseau : utilisé seulement pour fabriquer et tester sur les machines de GitHub ; l'application livrée n'en fait
   toujours aucun usage (règle 4 inchangée). Données fictives uniquement.
-- Coût : dépôt privé ⇒ minutes GitHub Actions décomptées (Windows compte double). Un passage complet ≈ 1 h de
-  quota ; les envois qui ne touchent que la documentation ne déclenchent rien, et un envoi plus récent annule le
+- Coût : le dépôt est public depuis le 14/12/2026 (choix de l'utilisateur) ⇒ minutes GitHub Actions gratuites. S'il
+  redevenait privé, un passage complet coûterait ≈ 1 h de quota (Windows compte double) ; les envois qui ne touchent que la documentation ne déclenchent rien, et un envoi plus récent annule le
   passage en cours sur la même branche.
 - Règle 8 de `CLAUDE.md` complétée : pas de livraison sans contrôle Windows vert.
