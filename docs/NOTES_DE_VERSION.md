@@ -1,5 +1,18 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.10.0 — ergonomie et accessibilité
+- **Fiche enseignant** : le filtre global est replié sur une ligne (« Filtre global ▾ », un clic le déplie) ; les
+  valeurs lues et la visionneuse remontent dans l'écran.
+- **Liste des enseignants au clavier** : Tab atteint les lignes, flèches haut / bas pour passer d'une ligne à l'autre,
+  Entrée ouvre la fiche (comme le clic).
+- **Lisibilité** : le bouton « Importer des pièces… » de la fiche était trop pâle en mode sombre (les 3 thèmes) ; il
+  est maintenant lisible.
+- **Lecteurs d'écran et clavier** : chaque bouton-icône de la fiche (🔍, ✎, 📎, ↺, ◀ ▶) dit à quel champ il
+  s'applique ; listes déroulantes, cases à cocher et filtres de la grille ont un nom ; les tableaux qui défilent
+  (journal d'audit, périodes…) se font défiler au clavier.
+- À chaque modification, les 13 écrans sont contrôlés automatiquement dans les 3 thèmes, en clair et en sombre
+  (contrastes, noms des boutons, accès au clavier), sur Windows.
+
 ## 3.9.0 — qualité de la lecture mesurée
 - **Tableau de bord › « Lecture correcte par champ »** : pour chaque champ (RIB, banque, n° de CIN, date, heures,
   année, spécialité, grade, contrat…), la part des dossiers validés où la valeur lue par l'OCR était la bonne, par

@@ -31,7 +31,7 @@ function renderParams() {
   const addRow = (dep, b) => tbody.append(h("tr", h("td", dep), ...boundsInputs(b, "dep:" + dep),
     h("td", h("button", { onclick: (e) => e.target.closest("tr").remove() }, "Retirer"))));
   depRows.forEach(([d, b]) => addRow(d, b));
-  const depSel = h("select", h("option", { value: "" }, "Ajouter un département…"),
+  const depSel = h("select", { "aria-label": "Ajouter un département" }, h("option", { value: "" }, "Ajouter un département…"),
     S.departements_connus.filter((d) => !S.departements[d]).map((d) => h("option", { value: d }, d)));
   depSel.addEventListener("change", () => { if (depSel.value) { addRow(depSel.value, S.defaut); depSel.remove(depSel.selectedIndex); depSel.value = ""; } });
   fill(cards.params, h("h2", "Année universitaire et semestres"),
@@ -71,7 +71,7 @@ function renderImportStart() {
 }
 
 function renderOptions(info) {
-  const rows = info.headers.map((hd) => h("tr", h("td", h("b", hd)), h("td", h("select", { "data-h": hd },
+  const rows = info.headers.map((hd) => h("tr", h("td", h("b", hd)), h("td", h("select", { "data-h": hd, "aria-label": `Champ pour la colonne ${hd}` },
     h("option", { value: "" }, "— conservée telle quelle —"),
     info.fields.map((f) => h("option", { value: f.field, selected: info.mapping[hd] === f.field }, f.label)))),
     h("td.small.muted", (info.sample.map((r) => r[hd]).filter(Boolean)[0] || "").toString().slice(0, 30))));

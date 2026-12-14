@@ -63,16 +63,28 @@ export async function render(main) {
       headerFilterPlaceholder: "filtrer…", formatter: fmtCell, maxWidth: c.field === "obs" ? 520 : 340,
       sorter: ["score", "rib_score", "n_files"].includes(c.field) ? "number" : "string", tooltip: true,
       headerFilterFunc: c.field === "badges" ? undefined : "like",
+      headerFilterParams: c.field === "badges" ? undefined : { elementAttributes: { "aria-label": `Filtrer : ${c.title}` } },
     })),
-    rowFormatter: (row) => { const r = row.getData()._row; row.getElement().classList.toggle("row-jaune", r === "jaune"); row.getElement().classList.toggle("row-bleu", r === "bleu"); },
+    rowFormatter: (row) => { const r = row.getData()._row; row.getElement().tabIndex = 0; row.getElement().classList.toggle("row-jaune", r === "jaune"); row.getElement().classList.toggle("row-bleu", r === "bleu"); },
     initialSort: [{ column: "nom", dir: "asc" }],
   });
   const upd = () => { count.textContent = `${table.getDataCount("active")} enseignant(s) affiché(s) sur ${data.length}`; };
   table.on("dataFiltered", upd); table.on("tableBuilt", upd);
   const saveOrder = () => { try { sessionStorage.setItem("cd-ordre-grille", JSON.stringify(table.getData("active").map((d) => d.id))); } catch { /* ignoré */ } };
   table.on("dataFiltered", saveOrder); table.on("dataSorted", saveOrder); table.on("tableBuilt", () => setTimeout(saveOrder, 0));
-  table.on("rowClick", (e, row) => { if (!e.ctrlKey && !e.shiftKey && !e.metaKey) { saveOrder();
-    const c = row.getCell("nom"); markShared(c ? c.getElement() : row.getElement()); location.hash = `#/fiche?id=${row.getData().id}`; } });
+  const openRow = (row) => { saveOrder();
+    const c = row.getCell("nom"); markShared(c ? c.getElement() : row.getElement()); location.hash = `#/fiche?id=${row.getData().id}`; };
+  table.on("rowClick", (e, row) => { if (!e.ctrlKey && !e.shiftKey && !e.metaKey) openRow(row); });
+  // clavier (phase 5) : Tab atteint chaque ligne, Entrée ouvre la fiche, flèches haut / bas passent d'une ligne à l'autre
+  gridEl.addEventListener("keydown", (e) => {
+    const el = e.target.closest && e.target.closest(".tabulator-row");
+    if (!el || e.target !== el) return;
+    if (e.key === "Enter") { const row = table.getRows("active").find((r) => r.getElement() === el); if (row) { e.preventDefault(); openRow(row); } }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const sib = e.key === "ArrowDown" ? el.nextElementSibling : el.previousElementSibling;
+      if (sib && sib.classList.contains("tabulator-row")) { e.preventDefault(); sib.focus(); }
+    }
+  });
   let t;
   search.addEventListener("input", () => {
     clearTimeout(t);

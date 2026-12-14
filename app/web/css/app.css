@@ -88,6 +88,15 @@ main { min-width: 0; outline: none; }
 .filters label { display: flex; flex-direction: column; font-size: .78em; font-weight: 500; color: var(--muted); gap: .2rem; }
 .filters select, .filters input { width: 100%; min-width: 0; min-height: 34px; font-size: 13px; padding-left: .5rem; }
 .filters select { padding-right: 1.4rem; }
+/* phase 5 : sur la fiche, le filtre global (qui ne sert qu'à l'ordre ◀ ▶) se replie sur une ligne :
+   les valeurs et la visionneuse remontent sur un écran de portable */
+body[data-view="fiche"] .filters { padding: 0; margin-bottom: .9rem; }
+body[data-view="fiche"] .filters-toggle { display: flex; width: 100%; justify-content: flex-start; gap: .6rem; border: 0;
+  background: transparent; min-height: 38px; border-radius: var(--radius); }
+body[data-view="fiche"] .filters-toggle .chev { margin-left: auto; transition: transform .15s; }
+body[data-view="fiche"] .filters.open .filters-toggle .chev { transform: rotate(180deg); }
+body[data-view="fiche"] .filters:not(.open) .filters-body { display: none; }
+body[data-view="fiche"] .filters.open .filters-body { padding: .2rem .8rem .7rem; }
 
 /* ---- éléments */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
@@ -760,3 +769,8 @@ button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, v
 .diag-erreur { border-color: #e7a3ad; }
 .diag-remedy { font-size: .92rem; }
 @media (max-width: 600px) { .diag-item { grid-template-columns: 1fr; gap: .3rem; } }
+
+/* accessibilité (phase 5) : texte lu par le lecteur d'écran, invisible à l'écran */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.scroll:focus-visible { outline: 2px solid var(--link, var(--primary)); outline-offset: 2px; }
+.tabulator-row:focus-visible { outline-offset: -2px; }
