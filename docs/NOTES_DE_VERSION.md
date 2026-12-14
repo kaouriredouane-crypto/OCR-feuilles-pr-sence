@@ -1,5 +1,17 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.8.0 — diagnostic et rapport d'incident
+- **Paramètres › Diagnostic** : l'application vérifie elle-même Tesseract et ses dictionnaires, le processus de lecture
+  (test de lecture réel), la place disque, la base, les sauvegardes et les erreurs récentes. Chaque point est marqué
+  OK, À vérifier ou Erreur, avec la marche à suivre. Le diagnostic est aussi fait à chaque démarrage ; un problème
+  s'affiche sur l'Accueil.
+- **« Préparer le rapport d'incident »** : un ZIP à envoyer au support à la place des captures d'écran. Il ne contient
+  aucune pièce, base ou mot de passe ; noms, noms de fichiers, CIN et RIB y sont masqués.
+- Plus de bouton qui tourne sans fin : au-delà de 5 minutes sans réponse, un message explique quoi faire. La lecture des
+  pièces depuis la fiche dit clairement quand elle continue en arrière-plan.
+- Les erreurs de l'écran sont enregistrées (masquées) dans le journal technique et signalées une fois.
+- Contrôle automatique sur un vrai Windows à chaque modification (dossier au nom accentué, vrai ControleDossiers.exe).
+
 ## 3.7.1 — import de pièces en vrac
 - Fiche enseignant › **« ⇪ Importer des pièces… »** : un ou plusieurs fichiers, ou un ZIP, ajoutés d'un coup au dossier ;
   l'application propose ensuite de lancer la lecture OCR.

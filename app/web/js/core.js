@@ -9,9 +9,25 @@ export async function api(path, opts = {}) {
   }
   if (opts.form) o.body = opts.form;
   else if (opts.body !== undefined) { o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(opts.body); }
+  // délai maximal (phase 2, D-113) : plus aucun bouton ne tourne sans fin. 5 min par défaut ; aucun pour les envois
+  // de fichiers (leur durée dépend de la taille) ; opts.timeout en millisecondes pour un appel particulier.
+  const limit = opts.timeout !== undefined ? opts.timeout : (opts.form ? 0 : 300000);
+  const ctl = limit ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), limit) : null;
+  if (ctl) o.signal = ctl.signal;
   let r;
   try { r = await fetch("/api" + path, o); }
-  catch (e) { throw new Error("Le serveur ne répond pas. L'application est-elle toujours ouverte ?"); }
+  catch (e) {
+    if (ctl && ctl.signal.aborted) {
+      const m = Math.round(limit / 60000);
+      const err = new Error(`Le serveur n'a pas répondu en ${m >= 1 ? m + " min" : Math.round(limit / 1000) + " s"}. `
+        + "L'opération continue peut-être en arrière-plan : patientez puis actualisez la page (F5). "
+        + "Si cela se répète : Paramètres › Diagnostic.");
+      err.code = "timeout";
+      throw err;
+    }
+    throw new Error("Le serveur ne répond pas. L'application est-elle toujours ouverte ?");
+  } finally { if (timer) clearTimeout(timer); }
   if (opts.raw) {
     if (!r.ok) throw new Error((await safeJson(r)).detail || `Erreur ${r.status}`);
     return r;
@@ -22,6 +38,34 @@ export async function api(path, opts = {}) {
   return data;
 }
 async function safeJson(r) { try { return await r.json(); } catch { return {}; } }
+
+// ---- erreurs de l'écran (phase 2, D-113) : enregistrées dans le journal technique du serveur (masquées) et signalées
+// une fois, au lieu d'un écran qui reste figé sans explication.
+let lastErrorToast = 0;
+export function reportClientError(kind, message, extra = {}) {
+  const view = (location.hash.replace(/^#\//, "") || "accueil").split("?")[0];
+  const body = { kind, message: String(message || "").slice(0, 500), view, ...extra };
+  try {
+    fetch("/api/client-error", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Requested-With": "cd" }, body: JSON.stringify(body) }).catch(() => {});
+  } catch { /* jamais bloquant */ }
+  if (Date.now() - lastErrorToast > 10000 && document.getElementById("toasts")) {
+    lastErrorToast = Date.now();
+    toast("Une erreur inattendue s'est produite dans l'écran (elle est enregistrée). Actualisez la page (F5) ; si cela se répète : Paramètres › Diagnostic › Rapport d'incident.", "error");
+  }
+}
+export function installErrorCapture() {
+  window.addEventListener("error", (e) => {
+    if (!e.error && !e.message) return;                   // ressource introuvable (image…) : pas une erreur de code
+    reportClientError("fenêtre", e.message, { source: e.filename, line: e.lineno, col: e.colno,
+      stack: e.error && e.error.stack ? String(e.error.stack).slice(0, 2000) : undefined });
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e.reason;
+    reportClientError("promesse", r && r.message ? r.message : String(r),
+      { stack: r && r.stack ? String(r.stack).slice(0, 2000) : undefined });
+  });
+}
 
 // h("div.card#id", {attr}, enfants…)
 export function h(sel, attrs, ...kids) {

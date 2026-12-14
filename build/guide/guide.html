@@ -284,6 +284,16 @@ version sont aussi reprises (onglet Traitement OCR) pour ne pas relire les pièc
 <img src="CAPTURE:12b_reprise_v18"/>
 
 <h2 class="newpage">18. Que faire en cas de problème</h2>
+<p><b>Commencez par Paramètres › Diagnostic.</b> L'application y vérifie elle-même ce qui peut l'empêcher de fonctionner :
+le moteur de lecture (Tesseract) et ses dictionnaires, le processus de lecture, la place sur le disque, la base, les
+sauvegardes et les erreurs récentes. Chaque point est marqué <b>OK</b>, <b>À vérifier</b> ou <b>Erreur</b>, avec la marche à
+suivre. Ce diagnostic est aussi fait à chaque démarrage : s'il trouve un problème, l'Accueil l'affiche dans « À faire ».</p>
+<img src="CAPTURE:22_diagnostic"/>
+<p class="caption">Paramètres › Diagnostic : un voyant général, puis chaque contrôle avec son explication.</p>
+<p><b>Pour obtenir de l'aide, envoyez le rapport d'incident plutôt qu'une capture d'écran.</b> Bouton « Préparer le rapport
+d'incident » : un fichier ZIP est enregistré dans vos Téléchargements. Il contient le diagnostic, le journal technique
+et les erreurs de l'écran, <b>sans aucune pièce, base ou mot de passe</b> ; les noms des enseignants, les noms de fichiers,
+les CIN et les RIB y sont masqués. Vous pouvez ouvrir chaque fichier du ZIP avec le Bloc-notes pour le vérifier.</p>
 <table class="faq">
 <tr><th>Situation</th><th>Que faire</th></tr>
 <tr><td>J'ai oublié mon mot de passe</td><td>Écran de connexion › « Mot de passe oublié ? » › saisissez le code de secours et
@@ -301,8 +311,12 @@ est allumé avec l'application ouverte, que vous êtes sur le même réseau, et 
 « Réseaux privés » (§ 13).</td></tr>
 <tr><td>Un autre logiciel utilise le port 8741</td><td>L'application prend automatiquement le port libre suivant ; vous pouvez
 aussi choisir un port dans Paramètres › Général.</td></tr>
-<tr><td>Un message indique « Erreur inattendue (référence : …) »</td><td>Notez la référence et transmettez-la avec le fichier
-<i>%LOCALAPPDATA%\ControleDossiers\journaux\app.log</i> (il ne contient ni CIN ni RIB en clair).</td></tr>
+<tr><td>Un message indique « Erreur inattendue (référence : …) »</td><td>Paramètres › Diagnostic › « Préparer le rapport
+d'incident », puis envoyez le fichier ZIP obtenu avec la référence.</td></tr>
+<tr><td>Un bouton semble tourner sans fin</td><td>Après 5 minutes au plus, l'application affiche un message : l'opération
+continue peut-être en arrière-plan. Patientez puis actualisez la page (F5). Si cela se répète : Paramètres › Diagnostic.</td></tr>
+<tr><td>« Une erreur inattendue s'est produite dans l'écran »</td><td>Actualisez la page (F5). L'erreur est enregistrée : si elle
+revient, envoyez le rapport d'incident.</td></tr>
 <tr><td>Je change de PC</td><td>Sur l'ancien PC : sauvegarde complète <b>avec les pièces</b>. Sur le nouveau : installez
 l'application, créez un compte provisoire puis Paramètres › Sauvegardes › Restaurer.</td></tr>
 </table>

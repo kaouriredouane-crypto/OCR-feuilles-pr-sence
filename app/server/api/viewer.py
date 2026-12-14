@@ -1,4 +1,5 @@
 """Visionneuse : pages d'une pièce, image, texte, zones surlignées, source d'un champ."""
+import logging
 import os
 
 from fastapi import APIRouter
@@ -31,7 +32,8 @@ def pages(did: int):
     if not rows:                              # pas encore lue : pages comptées dans le fichier (aperçu, 3.4)
         try:
             n = V.page_count(st, d)
-        except Exception:
+        except Exception as e:                # fichier illisible : une page affichée, la cause est tracée (D-113)
+            logging.getLogger(__name__).warning("nombre de pages inconnu pour la pièce %s (%s)", d["id"], type(e).__name__)
             n = 1
         rows = [{"page_no": i, "typ": None, "method": None, "conf": None} for i in range(1, min(n, 500) + 1)]
     from ocr_dossiers import config as C

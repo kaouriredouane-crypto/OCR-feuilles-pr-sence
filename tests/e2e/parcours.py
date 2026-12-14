@@ -7,6 +7,7 @@ le détail, télécharge l'export « Format modèle OCR ». Captures d'écran da
 message d'erreur dans la console du navigateur ou réponse HTTP ≥ 500.
 """
 import os
+import re
 import sys
 import time
 
@@ -749,6 +750,24 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator(".modal button", has_text="Supprimer le profil").click()
         expect(page.locator(".toast.ok", has_text="Profil supprimé")).to_be_visible()
         expect(page.locator("h1", has_text="Enseignants")).to_be_visible()
+
+        # phase 2 (D-113) : diagnostic de l'installation (vrai processus de lecture + Tesseract) et rapport d'incident
+        page.goto(url + "/#/parametres?onglet=diagnostic")
+        expect(page.locator("#diag-list .diag-item").first).to_be_visible()
+        page.click("#diag-run")
+        expect(page.locator("#diag-run")).to_have_text("Relancer le diagnostic", timeout=200_000)
+        expect(page.locator(".diag-item[data-id=lecture]")).to_have_class(re.compile(r"diag-ok"))
+        expect(page.locator(".diag-item.diag-erreur")).to_have_count(0)
+        shot(page, "22_diagnostic")
+        with page.expect_download(timeout=120_000) as dl:
+            page.click("#diag-report")
+        rp = os.path.join(work, "rapport_incident.zip")
+        dl.value.save_as(rp)
+        with zipfile.ZipFile(rp) as zr:
+            assert "journal.txt" in zr.namelist()
+            blob = "".join(zr.read(n).decode("utf-8") for n in zr.namelist()).lower()
+        for s in ("youssef", "salma", "karim", "nadia", "zz100001", "zz100002"):     # noms et CIN fictifs
+            assert s not in blob, f"rapport d'incident : « {s} » non masqué"
 
         # 8. journal d'audit
         page.click("a[data-tab=journal]")

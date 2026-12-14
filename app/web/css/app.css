@@ -769,3 +769,19 @@ html[data-bg="image"][data-theme="sombre"] body { background: linear-gradient(rg
 button.primary-soft { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); font-weight: 600; }
 button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, var(--surface)); }
 .bulk-list { margin: .3rem 0 0; padding-left: 1.1rem; max-height: 160px; overflow: auto; overflow-wrap: anywhere; }
+
+/* ---- diagnostic de l'installation (phase 2, D-113) : voyant global et liste des contrôles */
+.diag-summary { display: flex; align-items: center; gap: .5rem; padding: .7rem .9rem; border-radius: 10px; font-weight: 600; margin: .6rem 0 .2rem; }
+.diag-summary.diag-ok { background: var(--ok); color: var(--ok-text); }
+.diag-summary.diag-attention { background: #FFE9A8; color: var(--av-text); }
+.diag-summary.diag-erreur { background: var(--ko); color: var(--ko-text); }
+.diag-list { display: grid; gap: .5rem; margin-top: .8rem; }
+.diag-item { display: grid; grid-template-columns: 6.5rem 1fr; gap: .8rem; align-items: start; padding: .6rem .7rem; border: 1px solid var(--line, #e3e6eb); border-radius: 10px; }
+.diag-item p { margin: .15rem 0 0; }
+.diag-badge { display: inline-block; text-align: center; padding: .15rem .4rem; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #eceff3; color: #3b4350; }
+.diag-ok .diag-badge { background: var(--ok); color: var(--ok-text); }
+.diag-attention .diag-badge { background: #FFE9A8; color: var(--av-text); }
+.diag-erreur .diag-badge { background: var(--ko); color: var(--ko-text); }
+.diag-erreur { border-color: #e7a3ad; }
+.diag-remedy { font-size: .92rem; }
+@media (max-width: 600px) { .diag-item { grid-template-columns: 1fr; gap: .3rem; } }

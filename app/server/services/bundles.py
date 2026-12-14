@@ -77,7 +77,10 @@ def _run_import(state, bid, path, delete_after):
             if b:
                 op["label"] += f" : {b['n_files']} fichier(s), dont {b['n_new_files']} nouveau(x)"
     except Exception as e:                                    # message lisible pour l'utilisateur
-        log.exception("import ZIP")
+        if isinstance(e, ValueError):                         # fichier refusé (ZIP endommagé…) : pas un bug (D-113)
+            log.warning("import ZIP refusé : %s", type(e).__name__)
+        else:
+            log.exception("import ZIP")
         msg = "ZIP illisible ou endommagé" if "zip" in type(e).__name__.lower() else str(e)
         with db.tx() as c:
             c.execute("UPDATE source_bundle SET state='erreur', error=? WHERE id=?", (msg, bid))

@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 
 COOKIE = "cd_session"
 PUBLIC = {"/api/health", "/api/session", "/api/auth/setup", "/api/auth/login", "/api/auth/recover",
-          "/api/system/stop"}
+          "/api/system/stop", "/api/client-error"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 MAX_BODY = 64 * 1024 * 1024
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
@@ -118,6 +118,7 @@ def create_app():
         backups,
         bundles,
         dashboard,
+        diagnostic,
         exports,
         fiche,
         imports,
@@ -132,7 +133,7 @@ def create_app():
     )
     for r in (auth.router, imports.router, bundles.router, jobs.router, teachers.router, exports.router, misc.router,
               periods.router, viewer.router, fiche.router, backups.router, dashboard.router, shares.router,
-              referentials.router, operations.router):
+              referentials.router, operations.router, diagnostic.router):
         app.include_router(r, prefix="/api")
 
     # Les fichiers de l'interface sont servis sous /v/<version>/ : après une mise à jour, le navigateur ne peut

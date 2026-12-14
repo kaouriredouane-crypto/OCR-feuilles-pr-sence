@@ -341,8 +341,8 @@ function makeViewer(box) {
           if (r.reanalysed) toast("Pièce reclassée : dossier recalculé.", "ok");
           else if (r.queued) {
             toast(`Type enregistré. ${r.unread} pièce(s) du dossier n'avaient jamais été lues : lecture en cours, puis recalcul…`, "ok");
-            await waitJob();
-            toast("Pièces lues : dossier recalculé avec le type choisi.", "ok");
+            if (await waitJob()) toast("Pièces lues : dossier recalculé avec le type choisi.", "ok");
+            else toast(STILL_READING, "error");
           } else toast("Type enregistré. Un traitement OCR est déjà en cours : cliquez sur « Lire maintenant » à sa fin pour recalculer ce dossier.", "ok");
           F = await api(`/teachers/${tid}/fiche`);
           renderLeft(document.querySelector(".fiche-left"));
@@ -392,27 +392,31 @@ async function addPiece(field, label) {
     const r = await api(`/teachers/${tid}/documents`, { method: "POST", form: fd });
     if (!r.queued) { toast(`Pièce ajoutée. ${r.message} Elle sera lue au prochain traitement.`, "ok"); return reloadFiche(); }
     toast("Pièce ajoutée : lecture en cours…", "ok");
-    for (let i = 0; i < 180; i++) {                          // attend la fin de la lecture (3 minutes au plus)
-      await new Promise((res) => setTimeout(res, 1000));
-      const j = await api("/jobs/current");
-      const job = j && (j.job || j);
-      if (!job || !job.state || !["en cours", "en attente"].includes(job.state)) break;
+    if (!(await waitJob(180))) {                              // attend la fin de la lecture (3 minutes au plus)
+      toast(STILL_READING, "error");
+      return reloadFiche();
     }
     toast("Pièce lue : dossier recalculé.", "ok");
     reloadFiche();
   } catch (e) { showError(e); }
 }
 
-// attend la fin du traitement OCR en cours (lecture des pièces du dossier), 10 minutes au plus
+// attend la fin du traitement OCR en cours (lecture des pièces du dossier), 10 minutes au plus.
+// Renvoie true si la lecture est finie, false si le délai est dépassé (la lecture continue alors en arrière-plan).
+const STILL_READING = "La lecture prend plus de temps que prévu : elle continue en arrière-plan. Revenez sur cette fiche "
+  + "un peu plus tard ou suivez-la dans l'onglet Traitement OCR.";
 async function waitJob(maxS = 600, onJob = null) {
+  let failures = 0;
   for (let i = 0; i < maxS; i++) {
     await new Promise((res) => setTimeout(res, 1000));
     let j = null;
-    try { j = await api("/jobs/current"); } catch { /* réessai */ }
+    try { j = await api("/jobs/current", { timeout: 30000 }); failures = 0; }
+    catch (e) { if (++failures >= 30) throw e; continue; }   // serveur muet 30 s de suite : on le dit
     const job = j && (j.job || j);
     if (onJob && job && job.state) onJob(job);
-    if (!job || !job.state || !["en cours", "en attente"].includes(job.state)) return;
+    if (!job || !job.state || !["en cours", "en attente"].includes(job.state)) return true;
   }
+  return false;
 }
 
 async function readNow() {
@@ -422,8 +426,9 @@ async function readNow() {
     // A2 (3.7) : la page balayée et le fil de lecture remplacent le bouton pendant l'attente
     const live = ocrLive(), btn = document.getElementById("read-now");
     if (btn) btn.replaceWith(live.el);
-    await waitJob(600, (j) => live.update(j));
+    const done = await waitJob(600, (j) => live.update(j));
     await reloadFiche();
+    if (!done) return toast(STILL_READING, "error");
     if (F.unread) toast(`${F.unread} pièce(s) n'ont pas pu être lues : la raison est indiquée sur la fiche.`, "error");
     else toast("Pièces lues : dossier recalculé.", "ok");
     const d = F.documents.find((x) => x.pages.length) || F.documents[0];

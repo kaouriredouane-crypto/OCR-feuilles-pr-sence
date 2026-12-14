@@ -3,7 +3,7 @@ import os
 import sys
 
 APP_NAME = "ControleDossiers"
-VERSION = "3.7.1"
+VERSION = "3.8.0"
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # .../app
 ROOT_DIR = os.path.dirname(APP_DIR)                                        # dossier portable (ou dépôt)

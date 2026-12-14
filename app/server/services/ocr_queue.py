@@ -34,7 +34,8 @@ def cache_get(state, ck):
         return None
     try:
         return json.loads(crypto.read_encrypted(p, state.keys["cache"], b"cache|" + ck.encode()))
-    except Exception:
+    except Exception as e:          # cache abîmé : la pièce sera relue (tracé pour le diagnostic, D-113)
+        log.warning("cache OCR illisible (%s) : la pièce sera relue", type(e).__name__)
         return None
 
 
@@ -276,7 +277,8 @@ class OcrRunner:
         for d in docs:
             try:
                 data = bundles.read_piece(self.state, d)
-            except Exception:
+            except Exception as e:
+                log.warning("réserve : pièce %s introuvable dans les données (%s)", d["id"], type(e).__name__)
                 reserve.mark_read_error(self.state.db, d["id"], "pièce introuvable dans les données")
                 continue
             futs[self._get_pool().submit(ocr_worker.read_job, d["rel_path"], data)] = d
@@ -418,7 +420,8 @@ class OcrRunner:
                 continue
             try:
                 data = bundles.read_piece(self.state, d)
-            except Exception:
+            except Exception as e:
+                log.warning("pièce %s introuvable dans les données (%s)", d["id"], type(e).__name__)
                 ot["pages"][d["id"]] = {"erreur": "pièce introuvable dans les données (réimportez le ZIP)"}
                 continue
             waiting[ck] = [(task_id, d["id"])]

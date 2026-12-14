@@ -861,3 +861,30 @@ qu'après validation de l'utilisateur.
   redevenait privé, un passage complet coûterait ≈ 1 h de quota (Windows compte double) ; les envois qui ne touchent que la documentation ne déclenchent rien, et un envoi plus récent annule le
   passage en cours sur la même branche.
 - Règle 8 de `CLAUDE.md` complétée : pas de livraison sans contrôle Windows vert.
+
+## Version 3.8.0 — fiabilité sur le terrain (feuille de route, phase 2, 14/12/2026)
+
+### D-113 — Diagnostic, rapport d'incident anonymisé, erreurs de l'écran, délais
+- **Diagnostic** (`services/diagnostic.py`, Paramètres › Diagnostic, `GET /api/diagnostic`) : programme, dictionnaires
+  Tesseract (présence, taille, chemin sans accent effectif), **test de lecture réel dans le pool de lecture**
+  (`ocr_worker.selftest` : image fabriquée sur place ; pool cassé → reconstruit une fois ; délai 90 s), écriture et
+  place disque (données, sauvegardes), intégrité de la base (`PRAGMA quick_check`), sauvegardes, pièces non lues et
+  erreurs de lecture, erreurs des dernières 24 h, système. Fait en arrière-plan 20 s après le déverrouillage ; un point
+  « À vérifier » ou « Erreur » apparaît dans « À faire » de l'Accueil (lien vers l'onglet).
+- **Rapport d'incident** (`POST /api/diagnostic/report`) : ZIP de 5 fichiers texte (LISEZ-MOI, diagnostic, journal
+  récent, erreurs de l'écran, compteurs). Anonymisation : noms et prénoms de **tous** les enseignants de la base (formes
+  exactes et sans accents, toute casse) → [nom], noms de fichiers → [fichier].ext, e-mails, chemins personnels
+  (C:\Users\…, /home/…), CIN / RIB (4 derniers caractères) et suites de 10 chiffres ou plus. Jamais de pièce, de base
+  ni de secret. Remplace l'envoi de captures d'écran contenant des données réelles.
+- **Erreurs de l'écran** : `window.onerror` et promesses non gérées → `POST /api/client-error` (public, en-tête
+  `X-Requested-With` exigé ; 20 par minute au plus ; champs tronqués et masqués) → journal technique, et un message à
+  l'utilisateur au plus toutes les 10 s.
+- **Délais** : `api()` abandonne après 5 min (configurable par appel ; aucun délai pour les envois de fichiers) avec un
+  message qui dit quoi faire ; l'attente de lecture de la fiche signale « continue en arrière-plan » au lieu d'annoncer
+  à tort « dossier recalculé » ; le suivi de la sauvegarde complète signale une absence de progression de 10 min.
+- **Erreurs tracées** : cache OCR illisible, pièce introuvable, zones de signature, nombre de pages inconnu étaient
+  ignorés sans trace ; ils sont maintenant journalisés (type d'erreur seulement, jamais de nom). Un ZIP refusé
+  (endommagé) n'est plus journalisé comme une erreur du programme.
+- Tests : `tests/app/test_diagnostic.py` (16, dont lecture réelle avec Tesseract, pool cassé, Tesseract qui refuse le
+  chemin, disque plein, rapport sans aucune donnée personnelle, ZIP endommagé, sauvegarde tronquée, cache abîmé) ;
+  parcours complet : diagnostic sans erreur avec vrai Tesseract et rapport vérifié sans nom ni CIN fictifs.

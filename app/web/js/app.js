@@ -1,5 +1,5 @@
 // Démarrage : création du compte / connexion, puis interface à onglets.
-import { S, api, h, clear, toast, showError, modal, getFilters, setFilters, confirmBox, fill, applyAppearance, icon, restoreLook } from "./core.js";
+import { S, api, h, clear, toast, showError, modal, getFilters, setFilters, confirmBox, fill, applyAppearance, icon, restoreLook, installErrorCapture } from "./core.js";
 import * as imports from "./views/imports.js";
 import * as ocr from "./views/ocr.js";
 import * as teachers from "./views/teachers.js";
@@ -268,4 +268,5 @@ async function quitApp() {
     h("p", "Vous pouvez fermer cet onglet. Pour la relancer : double-cliquez sur ControleDossiers.exe."))));
 }
 
+installErrorCapture();
 boot();

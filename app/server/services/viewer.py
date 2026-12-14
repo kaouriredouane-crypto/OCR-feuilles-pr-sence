@@ -149,7 +149,8 @@ def _ensure_lines(state, doc, page_no, entry):
         if p.get("sig") and not any("box" in z for z in p["sig"]):
             try:
                 sig = reader.signature_zones(entry["img"], lines)
-            except Exception:
+            except Exception as e:                # zones de signature facultatives : la page s'affiche quand même
+                log.warning("zones de signature non calculées (%s)", type(e).__name__)
                 sig = None
     pinfo, pages = _cached_page(state, doc, page_no)
     if pinfo is not None:                         # enregistré : la prochaine ouverture est immédiate

@@ -33,3 +33,21 @@ def read_job(name, data):
             p["hl_lines"] = compact_lines(p.get("lines"))
         out.append({k: v for k, v in p.items() if k not in ("image", "lines")})
     return out
+
+
+def selftest():
+    """Diagnostic (phase 2, D-113) : initialise Tesseract dans le processus de lecture et lit une courte image
+    fabriquée sur place. Prouve que le pool de lecture, les dictionnaires et Tesseract fonctionnent ensemble."""
+    import tesserocr
+    from ocr_dossiers import reader
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("L", (900, 160), 255)
+    try:
+        font = ImageFont.load_default(size=72)
+    except TypeError:                                    # Pillow ancien : police par défaut sans taille
+        font = ImageFont.load_default()
+    ImageDraw.Draw(img).text((30, 30), "CONTROLE 2026", fill=0, font=font)
+    api = reader._api("fra", tesserocr.PSM.SINGLE_LINE)
+    api.SetImage(img)
+    return {"text": api.GetUTF8Text().strip(), "version": tesserocr.tesseract_version().split("\n")[0],
+            "tessdata": reader.TESSDATA}

@@ -1,12 +1,15 @@
 // Paramètres (phase 4) : général (compte, OCR, port, priorités), référentiels historisés, apparence, sauvegardes.
-import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, SKINS, modal, S as SESSION } from "../core.js";
+import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, SKINS, modal, icon, S as SESSION } from "../core.js";
 
-const TABS = [["general", "Général"], ["referentiels", "Référentiels"], ["apparence", "Apparence"], ["sauvegardes", "Sauvegardes"]];
+const TABS = [["general", "Général"], ["referentiels", "Référentiels"], ["apparence", "Apparence"], ["sauvegardes", "Sauvegardes"],
+  ["diagnostic", "Diagnostic"]];
 const TKEY = "cd-parametres-onglet";
 
 export async function render(main) {
   let cur = "general";
   try { cur = sessionStorage.getItem(TKEY) || "general"; } catch { /* défaut */ }
+  const asked = new URLSearchParams(location.hash.split("?")[1] || "").get("onglet");   // ex. depuis l'Accueil
+  if (asked) cur = asked;
   const bar = h("nav.subtabs", { "aria-label": "Rubriques des paramètres" });
   const body = h("div");
   put(main, h("h1", "Paramètres"), bar, body);
@@ -18,6 +21,7 @@ export async function render(main) {
       if (id === "general") await renderGeneral(body);
       else if (id === "referentiels") await renderReferentials(body);
       else if (id === "apparence") await renderAppearance(body);
+      else if (id === "diagnostic") await renderDiagnostic(body);
       else { fill(body, backupsCard); await renderBackups(); }
     } catch (e) { showError(e); }
   };
@@ -340,10 +344,18 @@ async function renderBackups() {
 
 // sauvegarde complète préparée en arrière-plan (3.5.2) : progression, emplacement du fichier, téléchargement en flux
 async function followExport(token, box) {
+  let mark = "", since = Date.now();
   for (;;) {
     let j;
     try { j = await api(`/backups/export/${token}`); } catch (e) { showError(e); return; }
     if (j.state === "en cours") {
+      const now = `${j.done}/${j.bytes}`;                     // aucune progression pendant 10 min : on le dit (D-113)
+      if (now !== mark) { mark = now; since = Date.now(); }
+      else if (Date.now() - since > 600000) {
+        fill(box, h("div.notice.warn", "La préparation de la sauvegarde complète n'avance plus depuis 10 minutes. "
+          + "Vérifiez la place disque (Paramètres › Diagnostic), puis relancez-la ; si cela se répète, envoyez le rapport d'incident."));
+        return;
+      }
       const pc = j.total ? Math.round((100 * j.done) / j.total) : 3;
       fill(box, h("p.small", `Préparation de la sauvegarde complète… ${j.total ? `${j.done} / ${j.total} pièce(s), ${sizeFR(j.bytes)} sur ${sizeFR(j.size)}` : "copie de la base"}`),
         h("div.progress", h("div", { style: `width:${pc}%` })));
@@ -359,4 +371,54 @@ async function followExport(token, box) {
     toast("Sauvegarde complète prête.", "ok");
     return;
   }
+}
+
+// ------------------------------------------------------------------ diagnostic (phase 2, D-113)
+const DIAG_LABEL = { ok: "OK", info: "Info", attention: "À vérifier", erreur: "Erreur" };
+const DIAG_SUMMARY = {
+  ok: "Tout fonctionne normalement.",
+  attention: "L'application fonctionne, mais certains points sont à vérifier.",
+  erreur: "Un problème empêche une partie de l'application de fonctionner : suivez la marche à suivre indiquée.",
+};
+
+async function renderDiagnostic(body) {
+  const list = h("div.diag-list", { id: "diag-list" });
+  const summary = h("p.diag-summary", { id: "diag-summary", role: "status", "aria-live": "polite" });
+  const when = h("p.small.muted", { id: "diag-when" });
+  const runBtn = h("button.primary", { type: "button", id: "diag-run" }, "Relancer le diagnostic");
+  const draw = (d) => {
+    summary.className = "diag-summary diag-" + d.worst;
+    fill(summary, icon(d.worst === "ok" ? "check" : "alert"), " ", DIAG_SUMMARY[d.worst] || "");
+    fill(when, `Vérifié le ${dateTimeFR(d.at)}${d.deep ? "" : " (sans le test de lecture)"} · version ${d.version}.`);
+    fill(list, d.items.map((it) => h("div.diag-item.diag-" + it.status, { "data-id": it.id },
+      h("span.diag-badge", DIAG_LABEL[it.status] || it.status),
+      h("div", h("b", it.title), h("p", it.detail), it.remedy ? h("p.diag-remedy", h("b", "Que faire : "), it.remedy) : null))));
+  };
+  const run = async () => {
+    runBtn.disabled = true;
+    fill(runBtn, "Vérification en cours… (jusqu'à 1 min 30)");
+    try { draw(await api("/diagnostic?refresh=1", { timeout: 180000 })); }
+    catch (e) { showError(e); }
+    finally { runBtn.disabled = false; fill(runBtn, "Relancer le diagnostic"); }
+  };
+  runBtn.addEventListener("click", run);
+  const reportBtn = h("button", { type: "button", id: "diag-report" }, icon("down"), " Préparer le rapport d'incident");
+  reportBtn.addEventListener("click", async () => {
+    reportBtn.disabled = true;
+    try {
+      const name = await download("/diagnostic/report", {});
+      toast(`Rapport enregistré dans vos Téléchargements : ${name}. Envoyez ce fichier au support.`, "ok");
+    } catch (e) { showError(e); }
+    finally { reportBtn.disabled = false; }
+  });
+  fill(body,
+    h("div.card", h("h2", "Diagnostic de l'installation"),
+      h("p", "Vérifie Tesseract et ses dictionnaires, le processus de lecture, la place disque, la base, les sauvegardes et les erreurs récentes. Il est fait automatiquement à chaque démarrage."),
+      summary, when, h("div.row", runBtn), list),
+    h("div.card", h("h2", "Rapport d'incident"),
+      h("p", "Si quelque chose ne fonctionne pas, préparez ce rapport et envoyez-le au support à la place d'une capture d'écran."),
+      h("p.small", "Il contient le diagnostic, le journal technique récent et les erreurs de l'écran. Il ne contient aucune pièce, aucune base, aucun mot de passe ; les noms des enseignants, les noms de fichiers, les CIN et les RIB y sont masqués. Vous pouvez ouvrir chaque fichier du ZIP avec le Bloc-notes pour le vérifier."),
+      h("div.row", reportBtn)));
+  const d = await api("/diagnostic?refresh=0");
+  draw(d);
 }
