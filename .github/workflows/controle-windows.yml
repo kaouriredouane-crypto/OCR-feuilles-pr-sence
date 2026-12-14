@@ -1,7 +1,8 @@
 # Contrôle automatique sur un vrai Windows (feuille de route, phase 1 ; D-112).
 # 0. qualité  : analyse statique (ruff, mypy, eslint) — zéro alerte exigée (phase 3 ; D-114).
 # 1. paquet   : fabrique le dossier portable (comme une livraison) sur Linux.
-# 2. tests    : toute la suite pytest sur Windows, lancée depuis un dossier dont le nom contient des accents
+# 2. tests    : toute la suite pytest sur Windows, lancée depuis un dossier dont le nom contient des accents,
+#               puis la mesure de la qualité de la lecture (tests/qualite_ocr, D-115 : seuils exigés)
 #               (comme le dossier OneDrive de l'utilisateur).
 # 3. parcours : décompresse le paquet dans un dossier à accents, lance le vrai ControleDossiers.exe et déroule le
 #               parcours complet dans un navigateur ; vérifie que le dossier du programme n'est pas modifié.
@@ -95,6 +96,22 @@ jobs:
           python ..\build\ci\resume_tests.py rapport.xml --aucun-saut
           if ($LASTEXITCODE -ne 0) { $code = 1 }
           exit $code
+      - name: Qualité de la lecture (corpus fictif dégradé, D-115)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Set-Location $env:DOSSIER_ACCENTS
+          $env:TESSDATA_DIR = Join-Path $env:DOSSIER_ACCENTS 'moteur\tessdata'
+          python tests\qualite_ocr\mesurer.py qualite_lecture.json --exiger-juste 95 --exiger-faux 0 --github
+          $code = $LASTEXITCODE
+          Copy-Item qualite_lecture.json $env:GITHUB_WORKSPACE
+          exit $code
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: qualite-lecture
+          path: qualite_lecture.json
+          retention-days: 30
 
   parcours:
     name: Parcours complet avec ControleDossiers.exe

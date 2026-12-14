@@ -320,6 +320,10 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.evaluate("() => { document.querySelector('.dash-grid').scrollIntoView({block: 'start'}); window.scrollBy(0, -96); }")
         page.wait_for_timeout(300)
         shot(page, "19c_tableau_de_bord_analyses")
+        # 3.9 (D-115) : lecture correcte par champ ; peu de dossiers validés ici → note explicative, pas de faux taux
+        fb = page.locator(".chart-card", has=page.locator("h2", has_text="Lecture correcte par champ"))
+        expect(fb).to_be_visible()
+        expect(fb.locator(".chart-note")).to_contain_text("au moins 10 dossiers validés")
         page.evaluate("() => { document.querySelector('table.heatmap').closest('.card').scrollIntoView({block: 'start'}); window.scrollBy(0, -96); }")
         page.wait_for_timeout(300)
         shot(page, "19d_matrice_departements")

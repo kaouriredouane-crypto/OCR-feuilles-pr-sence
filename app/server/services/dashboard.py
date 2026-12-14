@@ -8,6 +8,7 @@ import re
 from collections import Counter
 
 from ..db import dumps, loads, now_iso
+from . import fiabilite
 from . import results as R
 
 
@@ -321,6 +322,7 @@ def compute(db, filters):
             "validation": list(val.items()), "funnel": funnel, "conformite": conformite,
             "evolution": evolution,
         },
+        "fiabilite": fiabilite.compute(db, [r["id"] for r in rows]),
         "priorites": prio[:50], "n_priorites": len(prio),
         "criteres": [{"key": k, "label": KPIS[k][0], "on": k in crit} for k in PRIORITY_CHOICES],
     }

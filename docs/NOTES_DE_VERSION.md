@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.9.0 — qualité de la lecture mesurée
+- **Tableau de bord › « Lecture correcte par champ »** : pour chaque champ (RIB, banque, n° de CIN, date, heures,
+  année, spécialité, grade, contrat…), la part des dossiers validés où la valeur lue par l'OCR était la bonne, par
+  exemple « RIB : 96 % (115/120) ». La mesure vient de vos propres vérifications : une valeur que vous avez corrigée
+  compte comme une erreur de lecture, une valeur que vous avez dû saisir parce que rien n'avait été lu compte comme
+  « non lu ». Elle s'affiche dès que 10 dossiers validés ont une valeur lue pour ce champ, et suit le filtre global.
+- Chaque modification de l'application est maintenant contrôlée sur un jeu de dossiers fictifs abîmés exprès
+  (scan, page de travers, tournée, floue, basse résolution, photo sombre) : au moins 95 % de valeurs justes et
+  aucune valeur fausse présentée comme sûre.
+
 ## 3.8.1 — code assaini (aucun changement visible)
 - Rien ne change à l'écran ni dans les résultats : le code de l'application a été rangé et vérifié.
 - Le résultat du contrôle sur un jeu de dossiers fictifs est désormais figé : toute modification involontaire du moteur

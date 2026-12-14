@@ -911,3 +911,24 @@ qu'après validation de l'utilisateur.
   animation.
 - Restructuration complète de la CSS (couches de corrections par version) **reportée** : gain faible, risque de
   régression visuelle réel ; à faire avec la phase 5 (UX), écran par écran, sous contrôle des captures.
+
+### D-115 — Phase 4 : qualité de la lecture mesurée (3.9.0)
+- **Banc de mesure** (`tests/qualite_ocr/`) : 6 dossiers fictifs (CIN avec zone MRZ, RIB, attestation de travail,
+  autorisation) rendus en images à 8 niveaux de dégradation (propre, scan, de travers 4,5°, tourné 90° et 180°, basse
+  résolution, flou, photo sombre) avec polices DejaVu fournies (rendu identique Linux / Windows). **Référence sans
+  annotation manuelle** : chaque dossier est aussi analysé sur son texte exact ; tout écart vient de la lecture seule.
+  Trois issues par champ : juste / prudent (vide, « à vérifier », signalé douteux, « illisible ») / **faux silencieux**
+  (valeur différente présentée comme sûre). `tests/test_qualite_corpus.py` garantit que la référence texte reste juste.
+- **CI** : la mesure tourne sur Windows après pytest ; exigés : ≥ 95 % de valeurs justes au global et **0 erreur
+  silencieuse** ; rapport JSON en artefact `qualite-lecture` (30 jours), résumé en annotation.
+- **Premiers résultats (Linux, 192 pièces)** : 96,5 % juste, 0 erreur silencieuse. Points faibles : n° de CIN écrit
+  dans 69 % des cas seulement (le moteur n'écrit le n° que s'il est certain : prudence voulue) et **pages de travers
+  (4,5°) : 82 %** — le moteur corrige les quarts de tour mais pas une inclinaison légère.
+- **Essai de redressement** (`tests/qualite_ocr/essai_redressement.py`, NON appliqué au moteur) : angle estimé sans
+  numpy (profil horizontal le plus net entre −8° et +8°), appliqué au-delà de 0,8°. Mesuré : pages de travers 82 % →
+  98,9 %, global 96,5 % → 98,6 %, autres niveaux inchangés, 0 erreur silencieuse ; coût ≈ 0,3 s par page lue.
+  **Proposition soumise à l'utilisateur** (modification du moteur `reader.py` : accord explicite requis).
+- **Fiabilité réelle** (`services/fiabilite.py`, tableau de bord « Lecture correcte par champ ») : sur les dossiers
+  validés, valeur lue par l'OCR comparée à la valeur finale (correction active sinon valeur lue acceptée) ; corrections
+  « auto : » exclues ; taux affiché à partir de 10 dossiers validés lus pour le champ ; « non lu » = valeur saisie
+  faute de lecture. Calcul à la demande, rien n'est stocké, suit le filtre global.

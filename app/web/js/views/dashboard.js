@@ -154,6 +154,18 @@ export async function render(main, ctx = {}) {
         x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 30, autoSkip: false } } },
       plugins: { cdLabels: { display: true, fmt: (v, _i, _ds, di) => (di === 1 ? `${v} %` : String(v)) } } },
     }, { note: c.pareto.length ? null : "Aucune pièce manquante parmi les dossiers lus.", height: 250 }));
+    const fb = (d.fiabilite || { champs: [] }).champs.filter((x) => x.pct !== null);
+    cards.push(chartCard("Lecture correcte par champ", "Dossiers validés : la valeur lue par l'OCR était-elle la bonne ? "
+      + "(non comptés : champs non lus, puis saisis à la main)", {
+      type: "bar", data: { labels: fb.map((x) => x.label), datasets: [{ data: fb.map((x) => x.pct),
+        backgroundColor: fb.map((x) => thr(x.pct)), borderRadius: 4, barPercentage: .62, grouped: false, order: 1 },
+        { data: fb.map(() => 100), backgroundColor: LIGHT, borderRadius: 4, barPercentage: .62, grouped: false, order: 2 }] },
+      options: { indexAxis: "y", layout: { padding: { right: 200 } }, scales: { x: { display: false, min: 0, max: 100 }, y: { grid: { display: false }, border: { display: false } } },
+        plugins: { cdLabels: { display: true, atEnd: true, datasets: [0],
+          fmt: (v, i) => `${v} %  (${fb[i].juste}/${fb[i].n})` + (fb[i].non_lu_pct ? ` · non lu ${fb[i].non_lu_pct} %` : "") } } },
+    }, { wide: true, height: Math.max(120, 34 * fb.length + 30),
+      note: fb.length ? null : `Mesure disponible quand au moins ${(d.fiabilite || {}).min || 10} dossiers validés ont une valeur lue pour un champ `
+        + `(dossiers validés pour ce filtre : ${(d.fiabilite || {}).dossiers || 0}).` }));
     cards.push(chartCard("Fiabilité de la lecture", "Répartition des dossiers lus selon le score de fiabilité", {
       type: "bar", data: { labels: c.scores.map((x) => x[0]), datasets: [{ data: c.scores.map((x) => x[1]),
         backgroundColor: [TONE.ko, TONE.warn, tint(NAVY, 55), NAVY], borderRadius: 4, barPercentage: .6 }] },
@@ -212,6 +224,7 @@ export async function render(main, ctx = {}) {
     hasData ? h("div.hero-grid", d.hero.map(heroCard)) : null,
     hasData ? h("div.dash-grid", byTitle("Entonnoir de traitement"), byTitle("Conformité par domaine")) : null,
     hasData ? h("div.dash-grid", byTitle("Pièces manquantes – analyse de Pareto"), byTitle("Fiabilité de la lecture")) : null,
+    hasData ? byTitle("Lecture correcte par champ") : null,
     matrix,
     h("div.dash-grid", evo, hasData ? h("div.stack-col", byTitle("Avancement de la validation"), byTitle("Secteur d'origine")) : null),
     h("details.card.kpi-details", { open: true }, h("summary", h("b", "Indicateurs détaillés"), h("span.muted.small", " — cliquez un indicateur pour ouvrir la liste exacte des enseignants comptés")),
