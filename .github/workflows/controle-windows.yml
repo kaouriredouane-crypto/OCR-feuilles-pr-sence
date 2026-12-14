@@ -28,10 +28,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with: { go-version: "1.24", cache: false }
       - name: Dépendances de fabrication
         run: python -m pip install -q -r build/ci/requirements-tests.txt
@@ -41,7 +41,7 @@ jobs:
         run: bash build/ci/preparer_runtime.sh
       - name: Dossier portable et ZIP
         run: python build/build_portable.py dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ControleDossiers
           path: dist/ControleDossiers.zip
@@ -55,8 +55,8 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - name: Dépendances
         run: python -m pip install -q -r build/ci/requirements-tests.txt
@@ -75,7 +75,8 @@ jobs:
           $env:TESSDATA_DIR = Join-Path $env:DOSSIER_ACCENTS 'moteur\tessdata'
           python -m pytest -q -p no:cacheprovider --junitxml=rapport.xml
           $code = $LASTEXITCODE
-          python ..\build\ci\resume_tests.py rapport.xml
+          python ..\build\ci\resume_tests.py rapport.xml --aucun-saut
+          if ($LASTEXITCODE -ne 0) { $code = 1 }
           exit $code
 
   parcours:
@@ -86,14 +87,14 @@ jobs:
     env:
       PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - name: Outils du parcours (navigateur headless)
         run: |
           python -m pip install -q -r build/ci/requirements-tests.txt
           python -m playwright install chromium
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with: { name: ControleDossiers, path: paquet }
       - name: Installation dans un dossier à accents (comme OneDrive)
         shell: pwsh
@@ -133,6 +134,10 @@ jobs:
           cmd /c "python e2e\parcours.py http://127.0.0.1:%PORT% %RUNNER_TEMP%\parcours > parcours.log 2>&1"
           $code = $LASTEXITCODE
           Get-Content parcours.log
+          if (Select-String -Quiet -Pattern 'PARCOURS OK' -Path parcours.log) {
+            $n = (Get-ChildItem "$env:RUNNER_TEMP\parcours\captures" -Filter *.png -ErrorAction SilentlyContinue).Count
+            Write-Host "::notice::PARCOURS OK sur Windows ($n captures)"
+          } else { $code = 1 }
           if ($code -ne 0) {
             Get-Content parcours.log -Tail 15 | Where-Object { $_.Trim() } |
               ForEach-Object { Write-Host "::error::$($_.Trim())" }
@@ -147,7 +152,7 @@ jobs:
         run: |
           Get-ChildItem -Recurse (Join-Path $env:LOCALAPPDATA 'ControleDossiers') -Filter *.log -ErrorAction SilentlyContinue |
             ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_.FullName -Tail 60 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: captures-parcours
