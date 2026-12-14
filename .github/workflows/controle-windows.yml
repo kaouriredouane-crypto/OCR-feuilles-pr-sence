@@ -6,6 +6,7 @@
 #               (comme le dossier OneDrive de l'utilisateur).
 # 3. parcours : décompresse le paquet dans un dossier à accents, lance le vrai ControleDossiers.exe et déroule le
 #               parcours complet dans un navigateur ; vérifie que le dossier du programme n'est pas modifié.
+# 4. publication (branche principale seulement) : version GitHub v<VERSION> avec le paquet testé (D-117).
 # Données fictives uniquement (tests/fixtures, tests/e2e). Le réseau n'est utilisé que pour fabriquer et tester,
 # jamais par l'application livrée.
 name: Contrôle Windows
@@ -193,3 +194,32 @@ jobs:
           path: ${{ runner.temp }}/parcours/captures
           retention-days: 7
           if-no-files-found: ignore
+
+  publication:
+    # Phase 6 (D-117) : sur la branche principale, quand les 4 contrôles sont verts, le paquet testé est publié comme
+    # « version » GitHub (étiquette v<VERSION>, ZIP à télécharger, notes de la version). Une version déjà publiée n'est
+    # jamais remplacée : pour publier à nouveau, il faut changer VERSION (app/server/paths.py).
+    name: Publication de la version (branche principale)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [qualite, paquet, tests, parcours]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with: { name: ControleDossiers, path: paquet }
+      - name: Version, notes et publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python3 -c "import re;print(re.search(r'VERSION = \"([^\"]+)\"', open('app/server/paths.py', encoding='utf-8').read())[1])")
+          if gh release view "v$V" > /dev/null 2>&1; then
+            echo "::notice::Version $V déjà publiée : rien à faire (changer VERSION pour publier une nouvelle version)."
+            exit 0
+          fi
+          python3 build/ci/notes_version.py "$V" docs/NOTES_DE_VERSION.md > notes.md
+          cp paquet/ControleDossiers.zip "ControleDossiers-$V.zip"
+          gh release create "v$V" "ControleDossiers-$V.zip" --target "$GITHUB_SHA" --title "Version $V" --notes-file notes.md
+          echo "::notice::Version $V publiée : ControleDossiers-$V.zip"

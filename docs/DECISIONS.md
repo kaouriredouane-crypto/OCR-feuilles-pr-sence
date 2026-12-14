@@ -961,3 +961,15 @@ qu'après validation de l'utilisateur.
   Conclusion : les parcours sont déjà courts ; le gain retenu est la place à l'écran de la fiche (filtre global replié,
   seulement sur la fiche : il ne sert qu'à l'ordre ◀ ▶) et l'usage au clavier. Pas de refonte de la CSS : risque de
   régression visuelle sans gain mesurable.
+
+### D-117 — Phase 6 : documentation et méthode
+- `ARCHITECTURE.md` : annexe B (évolutions 3.1 → 3.10, fichiers et décisions) ; `SECURITE.md` mis à jour à la 3.10.0
+  (rapport d'incident, contrôle Windows, outils de test non livrés, `pip-audit` du 14/12/2026 : aucune vulnérabilité
+  connue sur les 30 bibliothèques figées du runtime).
+- Les 9 comptes rendus `LIVRAISON_*.md` sont regroupés sans modification dans `docs/LIVRAISONS.md`.
+- `Guide_utilisation.pdf` régénéré (3.10.0, 34 pages) sur les captures du parcours complet sous Wine (données fictives).
+- **Publication automatique** : nouveau job du contrôle Windows, sur la branche principale seulement, après les
+  4 contrôles verts : version GitHub `v<VERSION>` + `ControleDossiers-<VERSION>.zip` + notes de la version. Jamais de
+  remplacement d'une version publiée. Droit d'écriture limité à ce job (`contents: write`).
+- Méthode inscrite dans `CLAUDE.md` : une branche de travail à la fois, « Rebase and merge », VERSION + notes + décision
+  à chaque livraison.
