@@ -25,7 +25,7 @@ RULE_LABELS = {
     "KINE": "Kinésithérapeute", "PSY": "Psychologue", "DESA_LANGUE": "DESA (langues)", "MASTER_LANGUE": "Master (langues)",
     "DOCTORAT": "Doctorat", "MASTER": "Master", "INFIRMIER": "Infirmier", "TECH": "Technicien", "TOURISME": "Tourisme",
 }
-_ORIGINAL = {}          # valeurs du moteur avant toute surcharge (capturées une fois)
+_ORIGINAL: dict = {}          # valeurs du moteur avant toute surcharge (capturées une fois)
 
 
 def _engine():

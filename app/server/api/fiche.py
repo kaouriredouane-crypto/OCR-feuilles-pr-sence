@@ -80,7 +80,8 @@ def fiche(db, tid):
         "overrides": ovinfo, "notes": loads(res["notes_json"], []) if res else [],
         "computed_at": res["computed_at"] if res else None, "score": vals.get("score"),
         "documents": docs, "unread": sum(1 for d in docs if not d["read"]), "possible": bundles.teacher_possible(db, tid),
-        "doubtful": [{"document_id": d, "rel_path": r, "reason": w} for d, r, w in bundles.doubtful_links(db, {tid}).get(tid, [])
+        "doubtful": [{"document_id": d, "rel_path": r, "reason": w}
+                     for d, r, w in bundles.doubtful_links(db, {tid}).get(tid, [])
                      if db.val("SELECT state FROM anomaly WHERE fingerprint=?", (f"{tid}|rattachement|{d}",)) != "ignorée"],
         "doc_labels": C.DOC_LABEL, "doc_types": RC.doc_types(), "field_types": RC.FIELD_TYPES,
         "validation": ({"at": v["validated_at"], "comment": v["comment"],

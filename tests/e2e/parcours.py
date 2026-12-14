@@ -109,7 +109,8 @@ def main(url, work, zip_for_server=None, legacy=False):
     with zipfile.ZipFile(z3, "w") as zf:
         zf.write(cv, "Divers/E100099.pdf")
         zf.write(rib, "RIB/Profil-Modifie NOUVEAU.pdf")         # prénom avant nom : rattachement signalé (3.5.1)
-    os.remove(cv); os.remove(rib)
+    os.remove(cv)
+    os.remove(rib)
     problems = []
     shots = []
 
@@ -650,12 +651,15 @@ def main(url, work, zip_for_server=None, legacy=False):
         shot(page, "39_accueil")
         page.click("a[data-tab=enseignants]")
         page.click("#add-teacher")
-        page.fill("#nt-nom", "NOUVEAU"); page.fill("#nt-prenom", "Profil"); page.fill("#nt-cin", "ZZ100099")
+        page.fill("#nt-nom", "NOUVEAU")
+        page.fill("#nt-prenom", "Profil")
+        page.fill("#nt-cin", "ZZ100099")
         page.fill("#nt-departement", "Médecine")
         shot(page, "40_ajout_enseignant")
         page.locator(".modal button", has_text="Créer le profil").click()
         expect(page.locator("h1", has_text="NOUVEAU Profil")).to_be_visible()
-        page.click("#rename-teacher"); page.fill("#rn-prenom", "Profil-Modifié")
+        page.click("#rename-teacher")
+        page.fill("#rn-prenom", "Profil-Modifié")
         page.locator(".modal button", has_text="Enregistrer").click()
         expect(page.locator("h1", has_text="NOUVEAU Profil-Modifié")).to_be_visible()
         page.click("#period-status")

@@ -215,8 +215,9 @@ def compute(db, teacher_ids=None):
     for tid in todo:
         found.update(_found(db, tid, si.get(tid, {}), results.get(tid), ovs.get(tid, []), aut.get(tid), cur_year,
                             first.get(tid) == last_imp, qok.get(tid, False)))
-    from .bundles import doubtful_links           # 3.5.1 : rattachements automatiques à vérifier (D-101)
     import os as _os
+
+    from .bundles import doubtful_links  # 3.5.1 : rattachements automatiques à vérifier (D-101)
     for tid, items in doubtful_links(db, todo).items():
         for did, rel, why in items:
             found[f"{tid}|rattachement|{did}"] = ("rattachement", str(did),

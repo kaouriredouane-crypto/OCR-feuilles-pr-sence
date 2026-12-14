@@ -143,10 +143,11 @@ def test_export_complet_en_arriere_plan_avec_pieces(client, monkeypatch):
     import io
     import zipfile
 
-    from .conftest import login_client
     from server.services import backups as BK
     from server.services import reclass as RC
     from server.state import get_state
+
+    from .conftest import login_client
     h = login_client(client)
     st = get_state()
     with st.db.tx() as c:

@@ -161,7 +161,7 @@ def backfill(state):
     return n
 
 
-_BG = []                     # fils de rattrapage en cours (attendus avant de fermer la base : voir state.lock)
+_BG: list = []                     # fils de rattrapage en cours (attendus avant de fermer la base : voir state.lock)
 
 
 def start_backfill(state):

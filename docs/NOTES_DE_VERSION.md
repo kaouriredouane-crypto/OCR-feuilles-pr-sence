@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.8.1 — code assaini (aucun changement visible)
+- Rien ne change à l'écran ni dans les résultats : le code de l'application a été rangé et vérifié.
+- Le résultat du contrôle sur un jeu de dossiers fictifs est désormais figé : toute modification involontaire du moteur
+  est détectée automatiquement, sur Linux comme sur Windows.
+- Vérifications automatiques supplémentaires à chaque modification (qualité du code, types, interface).
+
 ## 3.8.0 — diagnostic et rapport d'incident
 - **Paramètres › Diagnostic** : l'application vérifie elle-même Tesseract et ses dictionnaires, le processus de lecture
   (test de lecture réel), la place disque, la base, les sauvegardes et les erreurs récentes. Chaque point est marqué

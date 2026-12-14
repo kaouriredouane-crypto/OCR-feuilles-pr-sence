@@ -22,7 +22,7 @@ from .ocr_queue import cache_get, cache_put
 from .ocr_worker import compact_lines
 
 log = logging.getLogger(__name__)
-_LRU = OrderedDict()
+_LRU: OrderedDict = OrderedDict()
 _LRU_LOCK = threading.Lock()
 _OCR_LOCK = threading.Lock()          # l'API Tesseract n'est pas utilisable par deux fils à la fois
 

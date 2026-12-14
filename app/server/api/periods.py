@@ -201,7 +201,8 @@ def resolve_activity_conflict(oid: int, body: ConflictIn):
     if not o:
         raise ValueError("Conflit introuvable.")
     lab = "choix manuel gardé" if body.keep else "liste d'activité appliquée"
-    with OPS.operation(db, "statut_periode", f"{OPS.tname(db, o['teacher_id'])} : {P.period_label(o['annee'], o['semestre'])} "
+    with OPS.operation(db, "statut_periode",
+                       f"{OPS.tname(db, o['teacher_id'])} : {P.period_label(o['annee'], o['semestre'])} "
                        f"– conflit tranché ({lab})", {"override_id": oid}):
         A.resolve_conflict(db, oid, body.keep)
     audit(db, "conflit de statut tranché", "teacher", o["teacher_id"], {"décision": lab})

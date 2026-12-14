@@ -1,5 +1,5 @@
 // Onglet Enseignants : grille (défilement virtuel), colonnes au choix, tri, filtres, recherche, couleurs de l'Excel.
-import { api, h, clear, toast, showError, modal, getFilters, filterQuery, download, STATUS_ICON, badge, dateFR, put } from "../core.js";
+import { api, h, toast, showError, modal, getFilters, filterQuery, download, STATUS_ICON, badge, dateFR, put } from "../core.js";
 import { markShared } from "../motion.js";
 
 const COLS_KEY = "cd-colonnes";

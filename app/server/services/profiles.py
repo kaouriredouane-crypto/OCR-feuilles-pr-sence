@@ -32,9 +32,11 @@ def create(db, data):
     cin, mat, pas = norm_id(d["cin"]), norm_id(d["matricule"]), norm_id(d["passeport"])
     if not (cin or mat or pas):
         raise ValueError("Indiquez au moins un identifiant : n° de CIN, matricule ou passeport.")
-    for col, v, lab in (("cin_si", cin, "ce n° de CIN"), ("matricule", mat, "ce matricule"), ("passeport", pas, "ce passeport")):
+    for col, v, lab in (("cin_si", cin, "ce n° de CIN"), ("matricule", mat, "ce matricule"),
+                        ("passeport", pas, "ce passeport")):
         if v:
-            t = db.one(f"SELECT nom, prenom FROM teacher WHERE {col}=? AND status NOT IN ('fusionné','exclu','supprimé')", (v,))
+            t = db.one(f"SELECT nom, prenom FROM teacher WHERE {col}=? "
+                       f"AND status NOT IN ('fusionné','exclu','supprimé')", (v,))
             if t:
                 raise ValueError(f"Un enseignant avec {lab} existe déjà : {t['nom']} {t['prenom']}.")
     if d["grade_si"]:

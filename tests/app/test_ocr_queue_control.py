@@ -162,18 +162,19 @@ def test_processus_de_lecture_arrete_reserve_reconstruite(client, tmp_path, monk
     import concurrent.futures as cf
     from concurrent.futures.process import BrokenProcessPool
 
-    from .conftest import login_client, make_si_xlsx, si_row
     from server.services import ocr_queue as Q
     from server.services import reclass as RC
     from server.state import get_state
+
+    from .conftest import login_client, make_si_xlsx, si_row
     hd = login_client(client)
     st = get_state()
     with open(make_si_xlsx(tmp_path / "si.xlsx", [si_row("FICTIF", "Arret", "ZZ800001")]), "rb") as fh:
         iid = client.post("/api/si-imports", files={"file": ("si.xlsx", fh.read())}, headers=hd).json()["id"]
     client.post(f"/api/si-imports/{iid}/commit", headers=hd)
     tid = st.db.val("SELECT id FROM teacher")
-    d1 = RC.add_document(st, tid, "bon.pdf", b"%PDF fictif bon", "auto")
-    d2 = RC.add_document(st, tid, "difficile.pdf", b"%PDF fictif difficile", "auto")
+    RC.add_document(st, tid, "bon.pdf", b"%PDF fictif bon", "auto")
+    RC.add_document(st, tid, "difficile.pdf", b"%PDF fictif difficile", "auto")
     calls = {"bon.pdf": 0, "difficile.pdf": 0}
     pools = []
 

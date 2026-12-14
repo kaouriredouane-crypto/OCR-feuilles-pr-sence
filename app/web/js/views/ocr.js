@@ -1,5 +1,5 @@
 // Onglet Traitement OCR : proposition, file d'attente, progression en direct, pause / reprise / annulation, erreurs.
-import { api, h, clear, toast, showError, confirmBox, duration, dateTimeFR, fill, put, sizeFR } from "../core.js";
+import { api, h, toast, showError, confirmBox, duration, dateTimeFR, fill, put, sizeFR } from "../core.js";
 import { ocrLive, emptyState } from "../motion.js";
 
 let es, panel, propCard, live;

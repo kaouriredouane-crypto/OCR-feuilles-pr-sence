@@ -55,7 +55,7 @@ def export(body: ExportIn):
     OPS.log(st.db, "sauvegarde", "Sauvegarde complète exportée", reason="le fichier a quitté l'application")
     audit(st.db, "sauvegarde complète exportée", None, None, {"avec pièces": "oui" if body.with_pieces else "non"})
     return FileResponse(out, filename=name, media_type="application/octet-stream",
-                        background=BackgroundTask(lambda: os.path.exists(out) and os.remove(out)))
+                        background=BackgroundTask(lambda: os.remove(out) if os.path.exists(out) else None))
 
 
 @router.post("/backups/restore-auto")

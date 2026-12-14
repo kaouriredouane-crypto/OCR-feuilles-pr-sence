@@ -77,7 +77,8 @@ def audit_export(action: str = "", q: str = "", du: str = "", au: str = ""):
     from ..services import operations as OPS
     OPS.log(get_state().db, "export", "Journal d'audit exporté (Excel)", reason="le fichier a quitté l'application")
     log_audit(get_state().db, "journal d'audit exporté", None, None, {"lignes": len(rows)})
-    return FileResponse(out, filename=name, background=BackgroundTask(lambda: os.path.exists(out) and os.remove(out)),
+    cleanup = BackgroundTask(lambda: os.remove(out) if os.path.exists(out) else None)
+    return FileResponse(out, filename=name, background=cleanup,
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 

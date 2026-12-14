@@ -202,7 +202,7 @@ def export_full(state, out_path, with_pieces=False, progress=None):
 
 
 # ---- export en arrière-plan (3.5.2, D-102) : gros volumes de pièces (plusieurs Go) sans bloquer ni saturer le navigateur
-_EXPORTS = {}
+_EXPORTS: dict = {}
 _EX_LOCK = threading.Lock()
 
 
@@ -219,7 +219,8 @@ def start_export(state, with_pieces):
         if any(j["state"] == "en cours" for j in _EXPORTS.values()):
             raise ValueError("Une sauvegarde complète est déjà en cours de préparation.")
         tok = os.urandom(8).hex()
-        name = f"Sauvegarde_ControleDossiers_{dt.datetime.now().strftime('%Y-%m-%d_%Hh%M')}{'_avec_pieces' if with_pieces else ''}.cdsave"
+        name = (f"Sauvegarde_ControleDossiers_{dt.datetime.now().strftime('%Y-%m-%d_%Hh%M')}"
+                f"{'_avec_pieces' if with_pieces else ''}.cdsave")
         job = {"state": "en cours", "done": 0, "total": 0, "bytes": 0, "size": need, "name": name,
                "path": os.path.join(d, name), "error": None, "with_pieces": bool(with_pieces)}
         _EXPORTS[tok] = job

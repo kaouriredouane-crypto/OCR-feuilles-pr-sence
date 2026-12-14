@@ -157,7 +157,7 @@ def find_matches(state, docs=None):
         res = {"certain": None, "probable": []}
         seen = set()
 
-        def prob(tid, why):
+        def prob(tid, why, d=d, seen=seen, res=res):
             if tid not in seen and (d["id"], tid) not in removed:
                 seen.add(tid)
                 res["probable"].append((tid, why))

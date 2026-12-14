@@ -293,8 +293,8 @@ def run_at_startup(state, delay=20):
 
 
 # ------------------------------------------------------------------------------------ erreurs de l'interface
-CLIENT_ERRORS = collections.deque(maxlen=100)
-_RATE = collections.deque(maxlen=30)
+CLIENT_ERRORS: collections.deque = collections.deque(maxlen=100)
+_RATE: collections.deque = collections.deque(maxlen=30)
 _clog = logging.getLogger("cd.interface")
 
 

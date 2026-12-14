@@ -1,4 +1,5 @@
 # Contrôle automatique sur un vrai Windows (feuille de route, phase 1 ; D-112).
+# 0. qualité  : analyse statique (ruff, mypy, eslint) — zéro alerte exigée (phase 3 ; D-114).
 # 1. paquet   : fabrique le dossier portable (comme une livraison) sur Linux.
 # 2. tests    : toute la suite pytest sur Windows, lancée depuis un dossier dont le nom contient des accents
 #               (comme le dossier OneDrive de l'utilisateur).
@@ -11,7 +12,7 @@ name: Contrôle Windows
 on:
   push:
     branches: ["main", "claude/**"]
-    paths: ["app/**", "moteur/**", "build/**", "tests/**", "referentiels/**", ".github/workflows/**"]
+    paths: ["app/**", "moteur/**", "build/**", "tests/**", "referentiels/**", ".github/workflows/**", "ruff.toml", "mypy.ini", "eslint.config.mjs"]
   pull_request:
   workflow_dispatch:
 
@@ -23,6 +24,22 @@ env:
   DOSSIER_ACCENTS: 'C:\CI\OneDrive - Université Exemple\Contrôle des dossiers'
 
 jobs:
+  qualite:
+    name: Qualité du code (ruff, mypy, eslint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: python -m pip install -q ruff==0.17.6 mypy==2.4.1
+      - name: Python — zéro alerte ruff
+        run: ruff check --output-format github .
+      - name: Python — types (mypy, mypy.ini)
+        run: mypy
+      - name: Interface — zéro alerte eslint (eslint.config.mjs)
+        run: npx --yes eslint@10.1.0
+
   paquet:
     name: Fabrication du paquet portable
     runs-on: ubuntu-24.04

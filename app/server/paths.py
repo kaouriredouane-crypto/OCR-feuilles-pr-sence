@@ -3,7 +3,7 @@ import os
 import sys
 
 APP_NAME = "ControleDossiers"
-VERSION = "3.8.0"
+VERSION = "3.8.1"
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # .../app
 ROOT_DIR = os.path.dirname(APP_DIR)                                        # dossier portable (ou dépôt)
@@ -30,7 +30,7 @@ def _ascii(p):
         return False
 
 
-_TESS = {}
+_TESS: dict = {}
 
 
 def tessdata_dir():
@@ -70,7 +70,8 @@ def _ascii_copy(src):
     bases = [os.path.join(data_dir(), "tessdata")]
     if sys.platform == "win32":
         bases.append(os.path.join(os.environ.get("PUBLIC") or r"C:\Users\Public", "ControleDossiers", "tessdata"))
-        bases.append(os.path.join((os.environ.get("SystemDrive") or "C:") + "\\", "ProgramData", "ControleDossiers", "tessdata"))
+        bases.append(os.path.join((os.environ.get("SystemDrive") or "C:") + "\\", "ProgramData",
+                                  "ControleDossiers", "tessdata"))
     for dst in bases:
         if not _ascii(dst):
             continue
