@@ -6,6 +6,9 @@
   exemple « RIB : 96 % (115/120) ». La mesure vient de vos propres vérifications : une valeur que vous avez corrigée
   compte comme une erreur de lecture, une valeur que vous avez dû saisir parce que rien n'avait été lu compte comme
   « non lu ». Elle s'affiche dès que 10 dossiers validés ont une valeur lue pour ce champ, et suit le filtre global.
+- **Pages scannées de travers redressées** avant la lecture : sur les dossiers d'essai, une page inclinée de quelques
+  degrés est maintenant lue juste à 99 % au lieu de 82 % (n° de CIN, RIB, dates, heures). Les zones surlignées de la
+  visionneuse suivent. Les dossiers déjà lus gardent leurs résultats jusqu'à leur prochaine lecture.
 - Chaque modification de l'application est maintenant contrôlée sur un jeu de dossiers fictifs abîmés exprès
   (scan, page de travers, tournée, floue, basse résolution, photo sombre) : au moins 95 % de valeurs justes et
   aucune valeur fausse présentée comme sûre.

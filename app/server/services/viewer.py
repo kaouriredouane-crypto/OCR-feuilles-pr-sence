@@ -49,6 +49,7 @@ def _render(state, doc, page_no, pinfo):
     data = bundles.read_piece(state, doc)
     ext = (doc["ext"] or os.path.splitext(doc["rel_path"])[1]).lower()
     rot = (pinfo or {}).get("rot") or 0
+    skew = (pinfo or {}).get("skew") or 0           # 3.9 : page redressée avant lecture (absent = lue avant : 0)
     if ext == ".pdf":
         import fitz
         pdf = fitz.open(stream=data, filetype="pdf")
@@ -58,7 +59,7 @@ def _render(state, doc, page_no, pinfo):
         if (pinfo or {}).get("method") == "texte":
             return Image.open(io.BytesIO(page.get_pixmap(dpi=150).tobytes("png"))).convert("RGB"), page
         img = Image.open(io.BytesIO(page.get_pixmap(dpi=reader.DPI).tobytes("png")))
-        return reader._rotate(reader._prepare(img), rot).convert("RGB"), None
+        return reader._rotate(reader._straighten(reader._prepare(img), skew), rot).convert("RGB"), None
     if ext == ".docx":
         import docx
         d = docx.Document(io.BytesIO(data))
@@ -73,9 +74,9 @@ def _render(state, doc, page_no, pinfo):
                     pass
         if page_no == 1 or page_no - 2 >= len(imgs):
             return None, None                      # page de texte du document Word : pas d'image
-        return reader._rotate(reader._prepare(imgs[page_no - 2]), rot).convert("RGB"), None
+        return reader._rotate(reader._straighten(reader._prepare(imgs[page_no - 2]), skew), rot).convert("RGB"), None
     img = Image.open(io.BytesIO(data))
-    return reader._rotate(reader._prepare(img), rot).convert("RGB"), None
+    return reader._rotate(reader._straighten(reader._prepare(img), skew), rot).convert("RGB"), None
 
 
 def page_count(state, doc):

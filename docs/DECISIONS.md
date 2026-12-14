@@ -924,10 +924,15 @@ qu'après validation de l'utilisateur.
 - **Premiers résultats (Linux, 192 pièces)** : 96,5 % juste, 0 erreur silencieuse. Points faibles : n° de CIN écrit
   dans 69 % des cas seulement (le moteur n'écrit le n° que s'il est certain : prudence voulue) et **pages de travers
   (4,5°) : 82 %** — le moteur corrige les quarts de tour mais pas une inclinaison légère.
-- **Essai de redressement** (`tests/qualite_ocr/essai_redressement.py`, NON appliqué au moteur) : angle estimé sans
-  numpy (profil horizontal le plus net entre −8° et +8°), appliqué au-delà de 0,8°. Mesuré : pages de travers 82 % →
-  98,9 %, global 96,5 % → 98,6 %, autres niveaux inchangés, 0 erreur silencieuse ; coût ≈ 0,3 s par page lue.
-  **Proposition soumise à l'utilisateur** (modification du moteur `reader.py` : accord explicite requis).
+- **Redressement des pages de travers** (moteur `reader.py` : `skew_angle`, `_straighten`), **intégré avec l'accord
+  explicite de l'utilisateur (14/12/2026)** après essai mesuré : angle estimé sans numpy (profil horizontal le plus
+  net entre −8° et +8°, pas 0,5° puis 0,1°), appliqué au-delà de 0,8°, avant l'OSD (les quarts de tour restent à
+  l'OSD). Résultat : pages de travers 82 % → 98,9 %, global 96,5 % → 98,6 %, autres niveaux inchangés, 0 erreur
+  silencieuse ; ≈ 0,3 s de plus par page. Chaque page garde l'angle (`skew`) ; la visionneuse refait
+  `_rotate(_straighten(_prepare(image), skew), rot)` pour que les zones surlignées restent alignées ; pages lues avant
+  (sans `skew`) : inchangées. Référence moteur régénérée : analyse identique sur les 16 contrats, seul le texte brut
+  d'une page (3 variantes) change. `mesurer.py --sans-redressement` mesure le moteur d'avant pour comparaison.
+  Tests : `tests/test_redressement.py`.
 - **Fiabilité réelle** (`services/fiabilite.py`, tableau de bord « Lecture correcte par champ ») : sur les dossiers
   validés, valeur lue par l'OCR comparée à la valeur finale (correction active sinon valeur lue acceptée) ; corrections
   « auto : » exclues ; taux affiché à partir de 10 dossiers validés lus pour le champ ; « non lu » = valeur saisie

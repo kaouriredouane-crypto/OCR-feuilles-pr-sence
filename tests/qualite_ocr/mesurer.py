@@ -1,7 +1,7 @@
 """Banc de mesure de la qualité de la lecture (phase 4, D-115) — données FICTIVES uniquement.
 
     TESSDATA_DIR=... python tests/qualite_ocr/mesurer.py [rapport.json] [--niveaux propre,scan] [--processus N]
-        [--essai-redressement] [--exiger-juste 95] [--exiger-faux 0] [--github]
+        [--sans-redressement] [--exiger-juste 95] [--exiger-faux 0] [--github]
 
 --exiger-* : code de sortie 1 si le taux global « juste » est inférieur ou si les erreurs silencieuses dépassent.
 --github   : résumé en annotations GitHub Actions (::notice:: / ::error::).
@@ -36,12 +36,11 @@ PRUDENCE = ("invalide", "vérifier", "non vérifi", "illisible")   # valeurs qui
 VIDE = (None, "", "Non", "Oui")          # « Oui » pour la CIN : pièce présente mais n° non écrit (prudence)
 
 
-def _init(tessdata, essai=False):
+def _init(tessdata, sans_redressement=False):
     from ocr_dossiers import reader
     reader.set_tessdata(tessdata)
-    if essai:
-        import essai_redressement
-        essai_redressement.activer()
+    if sans_redressement:                # comparaison avec le moteur d'avant la 3.9 (pages de travers non redressées)
+        reader.skew_angle = lambda img: 0.0
 
 
 def _lire(args):
@@ -93,8 +92,8 @@ def main(argv):
             for j, (f, (lg, m)) in enumerate(corpus.pieces(ident).items()):
                 taches.append((ident, n, f, corpus.image(lg, m, n, graine=1000 * i + 10 * j + niveaux.index(n))))
     t0 = time.perf_counter()
-    essai = "--essai-redressement" in argv
-    with ProcessPoolExecutor(nproc, initializer=_init, initargs=(tessdata, essai)) as ex:
+    sans = "--sans-redressement" in argv
+    with ProcessPoolExecutor(nproc, initializer=_init, initargs=(tessdata, sans)) as ex:
         lus = list(ex.map(_lire, [(f, data) for _, _, f, data in taches]))
     duree = time.perf_counter() - t0
 
@@ -116,7 +115,7 @@ def main(argv):
                            "issue": "juste" if types.get(f) == ref_types.get(f) else "prudent"})
 
     rapport = {"genere_le": dt.datetime.now().isoformat(timespec="seconds"), "plateforme": sys.platform,
-               "essai_redressement": essai,
+               "sans_redressement": sans,
                "niveaux": niveaux, "dossiers": len(corpus.IDENTITES), "pieces_lues": len(taches),
                "duree_lecture_s": round(duree, 1), "processus": nproc, "lignes": lignes,
                "references": {k: r[0] for k, r in refs.items()}}
