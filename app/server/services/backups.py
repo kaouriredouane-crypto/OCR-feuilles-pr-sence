@@ -202,7 +202,7 @@ def export_full(state, out_path, with_pieces=False, progress=None):
 
 
 # ---- export en arrière-plan (3.5.2, D-102) : gros volumes de pièces (plusieurs Go) sans bloquer ni saturer le navigateur
-_EXPORTS = {}
+_EXPORTS: dict = {}
 _EX_LOCK = threading.Lock()
 
 

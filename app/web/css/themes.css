@@ -64,7 +64,6 @@ html[data-skin][data-theme="sombre"] table.simple td { border-color: var(--borde
 html[data-skin][data-theme="sombre"] table.simple tbody tr:hover td { background: var(--surface-2); }
 html[data-skin][data-theme="sombre"] .progress { background: var(--surface-2); }
 html[data-skin][data-theme="sombre"] .notice { background: color-mix(in srgb, var(--primary) 18%, var(--surface)); border-color: var(--border-strong); }
-html[data-skin][data-theme="sombre"] .viewer .viewer-scroll { background-color: color-mix(in srgb, var(--bg) 80%, #000); }
 /* grille des enseignants (Tabulator) en sombre : surfaces du thème */
 html[data-skin][data-theme="sombre"] #grid, html[data-skin][data-theme="sombre"] .tabulator,
 html[data-skin][data-theme="sombre"] .tabulator .tabulator-tableholder, html[data-skin][data-theme="sombre"] .tabulator .tabulator-row,
@@ -228,7 +227,6 @@ html[data-skin] .todo-action svg.i { width: 15px; height: 15px; vertical-align: 
 html[data-skin] a.todo-card .todo-action, html[data-skin] a.home-more, html[data-skin][data-theme="sombre"] a.todo-card .todo-action,
 html[data-skin][data-theme="sombre"] a.home-more, html[data-skin][data-theme="sombre"] .tl-kind { color: var(--link); }
 html[data-skin] .live-bar i { background: var(--accent-2); }
-html[data-skin] .done-check svg.i { width: 22px; height: 22px; stroke-width: 2.4; }
 html[data-skin] .home-tile, html[data-skin] .home-insights, html[data-skin] .home-timeline { border-radius: 20px; }
 
 /* ------------------------------------------------------------------ Paramètres › Apparence : choix du thème */

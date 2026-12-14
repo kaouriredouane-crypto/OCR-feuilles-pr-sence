@@ -195,11 +195,6 @@ table.simple tbody tr:hover td { background: #f8fafc; }
 .colchooser label { display: block; break-inside: avoid; padding: .15rem 0; }
 
 /* ---- panneau latéral et fenêtres */
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 92vw); background: var(--surface);
-  box-shadow: var(--shadow-lg); z-index: 50; display: flex; flex-direction: column; }
-.drawer header { display: flex; align-items: center; gap: .6rem; padding: .8rem 1rem; border-bottom: 1px solid var(--border); }
-.drawer header h2 { margin: 0; flex: 1; }
-.drawer .body { padding: 1rem; overflow: auto; flex: 1; }
 .kv { display: grid; grid-template-columns: 210px 1fr; gap: .35rem .9rem; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
 .modal-bg { position: fixed; inset: 0; background: rgba(16, 24, 40, .5); backdrop-filter: blur(2px); z-index: 60; display: flex;
@@ -263,10 +258,6 @@ table.simple tbody tr:hover td { background: #f8fafc; }
 /* visionneuse « plan technique » (3.1, D-085, inspirée de la maquette validée le 26/11/2026) : fond quadrillé clair,
    cadre cyan foncé (contraste 3,6:1, AA pour un élément graphique), repères ronds aux coins des zones, étiquettes à plat
    (texte foncé sur blanc). Couleurs des zones inchangées : orange signature, bleu légalisation, vert texte. */
-.viewer .viewer-scroll { height: calc(100vh - 230px); min-height: 360px; overflow: auto; margin-top: .4rem; padding: 18px;
-  background-color: #f6f9fa; border: 1px solid #0b8fa3; border-radius: 8px;
-  background-image: linear-gradient(rgba(11,143,163,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(11,143,163,.10) 1px, transparent 1px);
-  background-size: 24px 24px; }
 .viewer .stage { position: relative; display: inline-block; transition: transform .2s; }
 .viewer img { display: block; background: #fff; outline: 1px solid #0b8fa3; }
 .viewer .overlay { position: absolute; inset: 0; pointer-events: none; }
@@ -302,7 +293,6 @@ ul.anomalies li { margin-bottom: .35rem; }
 .kpi.actif { background: var(--primary-light); outline: 2px solid var(--primary); }
 a.btn { display: inline-flex; text-decoration: none; }
 details.card summary { cursor: pointer; }
-.empty-viewer { color: #fff; padding: 2rem; font-size: 1.05rem; pointer-events: auto; }
 /* tableau de bord (phase 3) */
 .toolbar .spacer, .card h2 .spacer { flex: 1; }
 button.kpi { display: block; width: 100%; min-height: 0; text-align: left; font: inherit; color: inherit; padding: .8rem 1rem .85rem; }
@@ -327,7 +317,6 @@ tr.clic { cursor: pointer; } tr.clic:hover td, tr.clic:focus td { background: va
 label.check { display: block; margin-top: .4rem; }
 @media (max-width: 900px) { .exp-grid { grid-template-columns: 1fr; } }
 .exp-chosen .num { min-width: 1.8em; text-align: right; }
-
 
 /* ---- petits écrans (≤ 900 px) : menu escamotable, filtre replié, une colonne */
 @media (max-width: 900px) {
@@ -366,7 +355,6 @@ label.check { display: block; margin-top: .4rem; }
   .modal { padding: 1.1rem 1.1rem; border-radius: 14px; }
   .modal .actions > button { flex: 1 1 auto; }
   .fiche-right { position: static; }
-  .viewer .viewer-scroll { height: 70vh; min-height: 320px; padding: 10px; }
   table.simple th, table.simple td { padding: .45rem .5rem; }
   .op-actions { white-space: normal; }
   /* journal des opérations : chaque ligne devient une carte (date + état, libellé, boutons) */
@@ -428,7 +416,6 @@ label.check { display: block; margin-top: .4rem; }
 [data-theme="sombre"] .tabulator .tabulator-row.tabulator-selected { background-color: #2b4766; }
 [data-theme="sombre"] .tabulator .tabulator-row .tabulator-cell { border-color: #2c2e29; }
 [data-theme="sombre"] .tabulator .tabulator-footer { background: #23251f; color: var(--text); }
-[data-theme="sombre"] .viewer .viewer-scroll { background-color: #141615; }
 [data-theme="sombre"] .hl span { background: #fffce1; }
 [data-theme="sombre"] .auth-main, [data-theme="sombre"] .auth { background: var(--surface); }
 /* ---- logo et sous-onglets des Paramètres */
@@ -441,7 +428,6 @@ label.check { display: block; margin-top: .4rem; }
 .ref-table td.rule { font-size: .85em; color: var(--muted); }
 .ref-table td.rule.none { color: #b26a00; font-weight: 600; }
 .ref-tools { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
-.swatch { display: inline-block; width: 1.2em; height: 1.2em; border-radius: 3px; vertical-align: middle; border: 1px solid var(--border); }
 /* journal des opérations (3.1) */
 .ops-scroll { max-height: calc(100vh - 300px); }
 table.ops td { vertical-align: top; }
@@ -530,17 +516,11 @@ button.chip { min-height: 24px; padding: 0 .55rem; font-size: .8em; border-radiu
   padding: .8rem 1rem .9rem; }
 .pv-head { display: flex; align-items: flex-start; gap: .6rem; justify-content: space-between; }
 .pv-title { margin: 0; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
-.pv-scroll { flex: 1; min-height: 160px; overflow: auto; padding: 12px; background-color: #f6f9fa; border: 1px solid #0b8fa3; border-radius: 8px;
-  background-image: linear-gradient(rgba(11,143,163,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(11,143,163,.10) 1px, transparent 1px);
-  background-size: 24px 24px; }
-.pv-scroll .stage { display: inline-block; transition: transform .2s; }
-.pv-scroll img { display: block; background: #fff; outline: 1px solid #0b8fa3; }
 .pv-actions { display: grid; gap: .45rem; }
 .pv-attach { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
 .pv-attach .tpicker { flex: 1 1 260px; display: flex; }
 .pv-attach .tpicker input { width: 100%; }
 .pv-nav { justify-content: space-between; }
-[data-theme="sombre"] .pv-scroll { background-color: #141615; }
 [data-theme="sombre"] .proposal { background: #332a10; border-color: #6b5413; }
 @media (max-width: 900px) {
   .preview-panel { width: 100vw; padding: .6rem .7rem; }
@@ -679,10 +659,6 @@ button.hero-kpi:hover, button.kpi.clic:hover { transform: translateY(-2px); }
 .todo-n { font-size: 2rem; font-weight: 750; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .todo-label { color: var(--muted); }
 .todo-action { color: var(--primary); font-weight: 600; margin-top: .3rem; }
-.home-done { display: flex; align-items: center; gap: 1rem; padding: 1.2rem 1.3rem; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); }
-.home-done p { margin: 0; }
-.done-check { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #e6f4ec; color: #1e6b41; font-size: 1.4rem; font-weight: 700;
-  animation: modalIn .5s var(--spring) both .2s; }
 .home-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: start; }
 .home-split > section { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.2rem 1.3rem; }
 .home-insights { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
@@ -710,7 +686,6 @@ button.hero-kpi:hover, button.kpi.clic:hover { transform: translateY(-2px); }
 .home-foot span { padding: .25rem .8rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-size: .85em; }
 [data-theme="sombre"] .home-hero { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 30%, var(--surface)) 0%, var(--surface) 60%); }
 [data-theme="sombre"] .home-orbs i { opacity: .25; }
-[data-theme="sombre"] .done-check { background: #173326; color: #8fe0b0; }
 @media (max-width: 1100px) { .home-rings { grid-template-columns: repeat(2, minmax(0, 1fr)); } .home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .home-split, .home-tiles { grid-template-columns: minmax(0, 1fr); } .home-hero { border-radius: 20px; } .ring-wrap { width: 96px; height: 96px; } .ring-center { padding-top: 30px; } .ring-num { font-size: 1.5rem; } }
 .doubt-banner { margin-top: .6rem; }

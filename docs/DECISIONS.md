@@ -888,3 +888,26 @@ qu'après validation de l'utilisateur.
 - Tests : `tests/app/test_diagnostic.py` (16, dont lecture réelle avec Tesseract, pool cassé, Tesseract qui refuse le
   chemin, disque plein, rapport sans aucune donnée personnelle, ZIP endommagé, sauvegarde tronquée, cache abîmé) ;
   parcours complet : diagnostic sans erreur avec vrai Tesseract et rapport vérifié sans nom ni CIN fictifs.
+
+### D-114 — Phase 3 : code assaini sans changement visible (3.8.1)
+- **Référence du moteur** (`tests/test_reference_moteur.py`, `tests/fixtures/reference_moteur.json`) : la sortie
+  complète d'`analyse_teacher` (valeurs, cellules douteuses, notes, détail par page) sur les 16 contrats fictifs et un
+  dossier complet fictif en texte est figée. L'**analyse** doit être identique sur Linux et Windows ; le **texte brut**
+  lu par Tesseract n'est comparé que sur la plateforme où la référence a été enregistrée (le rendu d'un scan bruité
+  diffère de quelques caractères sous Windows). Régénération (`CD_REGENERER_REFERENCE=1`) uniquement après une
+  évolution de règle métier validée par l'utilisateur. Le moteur lui-même n'est pas modifié (`analyse_teacher` reste en
+  l'état sans accord explicite).
+- **Analyse statique, zéro alerte exigée en CI** (job « Qualité du code ») : ruff (57 alertes corrigées : lignes
+  longues, imports, variables inutilisées, liaison explicite des variables de boucle dans `reserve.py`) ; mypy en mode
+  tolérant (`mypy.ini` : fonctions annotées seulement — prochaine étape `check_untyped_defs`, 81 points à reprendre,
+  aucun bug réel relevé) ; eslint sur l'interface (`eslint.config.mjs` : noms non définis, variables inutilisées, clés
+  en double). Outils de développement uniquement : rien n'est livré.
+- **Interface découpée** : `fiche.js` (615 lignes) → `fiche.js` + `fiche_viewer.js` (visionneuse, actions du dossier
+  injectées) + `fiche_jobs.js` (attente de lecture) ; `imports.js` (568) → `imports.js` + `imports_files.js` (fichiers
+  non attribués et réserve). CSS : règles de 7 classes jamais utilisées supprimées (ancien tiroir, anciennes zones de
+  défilement, nuancier, carte « tout est fait » de l'Accueil).
+- **Preuve « rien de visible ne change »** : parcours complet avant / après, 51 captures comparées pixel à pixel ; les
+  seuls écarts sont les codes de secours aléatoires, les heures affichées et des images prises au milieu d'une
+  animation.
+- Restructuration complète de la CSS (couches de corrections par version) **reportée** : gain faible, risque de
+  régression visuelle réel ; à faire avec la phase 5 (UX), écran par écran, sous contrôle des captures.

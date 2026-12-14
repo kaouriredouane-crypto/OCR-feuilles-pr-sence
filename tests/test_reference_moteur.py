@@ -7,6 +7,7 @@ Régénérer (uniquement après une évolution de règle métier VALIDÉE par l'
 """
 import json
 import os
+import sys
 
 import pytest
 from conftest import FIXTURES, TESSDATA, TODAY, page
@@ -74,15 +75,53 @@ def _calculer(table):
     return out
 
 
-@pytest.mark.ocr
-def test_sortie_moteur_identique_a_la_reference(table):
+def _ecarts(a, b, chemin=""):
+    """Liste lisible des différences entre deux sorties (pour le message d'échec)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = []
+        for k in sorted(set(a) | set(b)):
+            out += _ecarts(a.get(k), b.get(k), f"{chemin}.{k}")
+        return out
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        out = []
+        for i, (x, y) in enumerate(zip(a, b, strict=True)):
+            out += _ecarts(x, y, f"{chemin}[{i}]")
+        return out
+    return [] if a == b else [f"{chemin} : attendu {b!r:.200} ; obtenu {a!r:.200}"]
+
+
+def _reference(table):
     actuel = _calculer(table)
     if os.environ.get("CD_REGENERER_REFERENCE") == "1" or not os.path.exists(REF):
         with open(REF, "w", encoding="utf-8") as fh:
-            json.dump(actuel, fh, ensure_ascii=False, indent=1, sort_keys=True)
+            json.dump({"plateforme": sys.platform, "sorties": actuel}, fh, ensure_ascii=False, indent=1, sort_keys=True)
         pytest.skip("référence (re)générée : relancer sans CD_REGENERER_REFERENCE")
     with open(REF, encoding="utf-8") as fh:
-        attendu = json.load(fh)
+        return actuel, json.load(fh)
+
+
+@pytest.fixture(scope="module")
+def sorties(table):
+    return _reference(table)
+
+
+@pytest.mark.ocr
+def test_analyse_identique_a_la_reference(sorties):
+    """Le résultat de l'analyse (ce que voit l'utilisateur) est identique, sur Linux comme sur Windows."""
+    actuel, ref = sorties
+    attendu = ref["sorties"]
     assert sorted(actuel) == sorted(attendu)
-    for k in attendu:
-        assert actuel[k] == attendu[k], f"sortie du moteur modifiée pour {k}"
+    ecarts = [e for k in sorted(attendu) for e in _ecarts(actuel[k]["analyse"], attendu[k]["analyse"], k)]
+    assert not ecarts, "sortie du moteur modifiée :\n" + "\n".join(ecarts[:20])
+
+
+@pytest.mark.ocr
+def test_texte_lu_identique_a_la_reference(sorties):
+    """Le texte brut lu par Tesseract : comparé seulement sur la plateforme où la référence a été enregistrée
+    (le rendu des images diffère légèrement entre Linux et Windows ; l'analyse, elle, doit rester identique)."""
+    actuel, ref = sorties
+    if sys.platform != ref["plateforme"]:
+        return
+    ecarts = [e for k in sorted(ref["sorties"]) if "pages" in ref["sorties"][k]
+              for e in _ecarts(actuel[k]["pages"], ref["sorties"][k]["pages"], k)]
+    assert not ecarts, "texte lu modifié :\n" + "\n".join(ecarts[:20])

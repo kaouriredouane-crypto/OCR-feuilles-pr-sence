@@ -67,7 +67,7 @@ async def upload(request: Request, name: str = "pieces.zip"):
     return {"id": bid}
 
 
-_FOLDERS = {}          # jeton -> dossier temporaire en cours d'envoi
+_FOLDERS: dict = {}          # jeton -> dossier temporaire en cours d'envoi
 
 
 @router.post("/bundles/folder")

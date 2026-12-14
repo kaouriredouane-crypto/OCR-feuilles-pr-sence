@@ -54,7 +54,7 @@ class Database:
         self._key = key
         self._local = threading.local()
         self._wlock = threading.RLock()
-        self._all = []
+        self._all: list = []
         self.changes = 0
         with self.tx() as c:
             c.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")

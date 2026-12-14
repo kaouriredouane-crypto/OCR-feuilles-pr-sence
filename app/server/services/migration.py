@@ -37,13 +37,14 @@ def prepare(db, filename, data: bytes):
     except ValueError as e:
         raise ValueError(f"Ce fichier ne ressemble pas au fichier de l'ancienne version : {e}") from None
     teachers = db.q("SELECT id, name_key, cin_si FROM teacher WHERE status NOT IN ('fusionné','exclu','supprimé')")
-    by_name, by_cin = {}, {}
+    by_name: dict = {}
+    by_cin: dict = {}
     for t in teachers:
         by_name.setdefault(t["name_key"], []).append(t["id"])
         if t["cin_si"]:
             by_cin[t["cin_si"]] = t["id"]
     results = {r["teacher_id"]: r for r in db.q("SELECT * FROM result WHERE is_current=1")}
-    ovs = {}
+    ovs: dict = {}
     for o in db.q("SELECT * FROM override WHERE active=1 ORDER BY id"):
         ovs.setdefault(o["teacher_id"], []).append(o)
     props, valids, unknown, n_rows = [], [], [], 0
