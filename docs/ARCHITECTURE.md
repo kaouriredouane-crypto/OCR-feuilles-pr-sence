@@ -437,7 +437,7 @@ moteur n'est pas modifié sans accord), typage progressif.
 
 ---
 
-## Annexe — état réel à la version 3.0.0 (livraison finale)
+## Annexe A — état réel à la version 3.0.0 (livraison finale)
 Écarts et ajouts par rapport à l'architecture validée en phase 0 (détails dans `docs/DECISIONS.md`) :
 
 | Ajout | Fichiers | Décision |
@@ -453,3 +453,26 @@ moteur n'est pas modifié sans accord), typage progressif.
 | Charge 4 000 / 60 000 fictifs | `tests/load/`, `tests/app/test_charge.py` | D-078 |
 | Journal des opérations : déclencheurs avant/après, annuler/rétablir/modifier (tables `operation`, `op_change`, `op_teacher`, M6) | `opctx.py`, `services/operations.py`, `services/operation_edit.py`, `api/operations.py`, `web/js/views/operations.js` | D-081 à D-084 |
 
+
+## Annexe B — évolutions 3.1 → 3.10 (phase 6 : état réel au 14/12/2026)
+Ajouts depuis la 3.0.0, dans l'ordre des versions (détails et preuves dans `docs/DECISIONS.md`) :
+
+| Ajout | Fichiers | Décision |
+|---|---|---|
+| Visionneuse « plan technique » : zones surlignées, rotation, zoom | `services/viewer.py`, `api/viewer.py`, `web/js/views/fiche_viewer.js`, `web/js/zoomview.js` | D-085, D-094 |
+| Rattachement manuel, reclassement d'une page, pièce ajoutée sur un champ, pièce changée d'enseignant | `services/reclass.py`, `api/fiche.py` | D-087, D-096 |
+| Réserve des fichiers non attribués (lecture de fond, détection aux imports SI) et aperçu | `services/reserve.py`, `web/js/views/imports_files.js`, `web/js/preview.js` | D-090, D-091, D-104 |
+| Profils ajoutés à la main, fusion avec le SI ; statut actif / inactif par période | `services/profiles.py`, `services/merge.py`, `services/activity.py`, `services/periods.py` | D-095, D-097 |
+| Extraction des pièces ; suppression réversible d'une pièce ou d'un profil | `services/bundles.py`, `api/bundles.py` | D-100, D-105 |
+| Sauvegardes toutes les 3 minutes, export de la sauvegarde complète en arrière-plan | `services/backups.py` | D-092, D-102, D-103 |
+| Accueil, thèmes Majorelle / Merzouga / Tadelakt, animations | `web/js/views/accueil.js`, `web/css/themes.css`, `web/css/motion.css`, `web/js/motion.js` | D-098, D-099, D-106, D-109, D-110 |
+| Dictionnaires Tesseract sous un chemin sans accent (nom court Windows, sinon copie) | `paths.py:tessdata_dir` | D-107 |
+| Contrôle Windows à chaque modification (GitHub Actions), paquet et version publiés automatiquement | `.github/workflows/controle-windows.yml`, `build/ci/` | D-112, D-117 |
+| Diagnostic, rapport d'incident anonymisé, délais côté écran | `services/diagnostic.py`, `api/diagnostic.py` | D-113 |
+| Référence figée du moteur, analyse statique, interface découpée | `tests/test_reference_moteur.py`, `ruff.toml`, `mypy.ini`, `eslint.config.mjs` | D-114 |
+| Redressement des pages de travers avant lecture (moteur, avec accord) ; banc de mesure de la lecture ; fiabilité réelle par champ | `moteur/ocr_dossiers/reader.py:skew_angle`, `tests/qualite_ocr/`, `services/fiabilite.py` | D-115 |
+| Accessibilité contrôlée (axe-core, 13 écrans × 6 thèmes) ; grille au clavier ; filtre global replié sur la fiche | `tests/e2e/parcours.py:audit_accessibilite`, `web/js/core.js:h` | D-116 |
+
+Organisation actuelle du code : `app/server/api/` (routes, 17 fichiers) → `app/server/services/` (logique, 30 fichiers)
+→ `moteur/ocr_dossiers/` (règles métier, inchangées sans accord) ; interface `app/web/js/views/` (une vue par onglet,
+17 fichiers) sur `core.js` (création d'éléments `h()`, appels d'API, apparence) et `app.js` (navigation, filtre global).

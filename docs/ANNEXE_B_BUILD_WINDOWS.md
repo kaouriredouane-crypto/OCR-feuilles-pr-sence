@@ -80,3 +80,13 @@ bash build/ci/preparer_runtime.sh      # build/winpy : Python 3.12 win-64 + roue
 python build/build_portable.py dist
 ```
 Wine reste utile pour essayer vite en local ; le contrôle Windows fait foi avant une livraison.
+
+## B10. Publication automatique d'une version (D-117)
+Quand une demande de fusion est fusionnée dans la branche principale et que les 4 contrôles sont verts, le job
+« Publication de la version » crée la version GitHub `v<VERSION>` (valeur de `app/server/paths.py`) avec le paquet
+testé (`ControleDossiers-<VERSION>.zip`) et la section correspondante de `NOTES_DE_VERSION.md`
+(`build/ci/notes_version.py`). Une version publiée n'est jamais remplacée. L'utilisateur télécharge le paquet depuis
+la page « Releases » du dépôt, sans attendre un envoi.
+
+Méthode (rappelée dans `CLAUDE.md`) : une seule branche de travail à la fois ; chaque livraison = VERSION augmentée,
+section ajoutée en tête de `NOTES_DE_VERSION.md`, contrôle Windows vert, fusion par « Rebase and merge ».

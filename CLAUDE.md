@@ -26,6 +26,16 @@ Livrée comme **dossier portable Windows** + `ControleDossiers.exe`. Utilisateur
    **Et pas de livraison sans contrôle « Contrôle Windows » vert** (GitHub Actions, vrai Windows, dossier à accents :
    D-112) sur le commit livré.
 
+## Méthode de travail (phase 6, D-117)
+- **Une seule branche de travail à la fois** ; fusion dans la branche principale par « Rebase and merge »
+  (jamais un commit de fusion à l'adresse personnelle de l'utilisateur).
+- **Chaque livraison** : `VERSION` augmentée (`app/server/paths.py`), section ajoutée en tête de
+  `docs/NOTES_DE_VERSION.md` (ce qui change pour l'utilisateur), décision dans `docs/DECISIONS.md` (choix et preuves),
+  guide PDF régénéré si l'interface change (`build/guide/build_guide.py` sur les captures du parcours sous Wine).
+- **Publication automatique** : après fusion et contrôle Windows vert, la version `v<VERSION>` et son ZIP sont publiés
+  sur GitHub (job « Publication de la version ») ; plus de comptes rendus `LIVRAISON_*.md` (historique regroupé dans
+  `docs/LIVRAISONS.md`).
+
 ## Conventions
 - Interface, messages, guide, commentaires des règles métier : **français**. Code, noms de fichiers, API : anglais.
 - Dates jj/mm/aaaa ; pourcentages « 70 % » ; palette des statuts identique à l'Excel (MASTER_PROMPT § 11).

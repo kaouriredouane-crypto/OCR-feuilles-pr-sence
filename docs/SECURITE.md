@@ -1,4 +1,4 @@
-# Sécurité et confidentialité — état à la version 3.0.0
+# Sécurité et confidentialité — état à la version 3.10.0
 
 Synthèse des mesures (MASTER_PROMPT § 9) et de la façon dont chacune est vérifiée.
 
@@ -13,7 +13,10 @@ Synthèse des mesures (MASTER_PROMPT § 9) et de la façon dont chacune est vér
 | Interface | CSP stricte (`script-src 'self'`), `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, réponses d'API `no-store` ; aucune construction de HTML à partir de données (création d'éléments DOM) | `test_securite.py` |
 | Journaux | CIN, RIB et IBAN masqués (4 derniers caractères) dans le journal technique et le journal d'audit ; aucune donnée personnelle dans les messages d'erreur (référence technique seulement) | `test_securite.py` |
 | Logo (Apparence) | PNG/JPEG seulement, 300 Ko et 2000 × 2000 px au plus, décodé avant d'être accepté (pas de SVG) | `test_referentials.py` |
-| Dépendances | 30 bibliothèques du runtime Windows auditées (`pip-audit`, base de vulnérabilités publique) : **aucune vulnérabilité connue** au 25/11/2026 | audit manuel avant livraison |
+| Rapport d'incident (3.8) | ZIP sans pièce, sans base, sans mot de passe ni clé ; noms, noms de fichiers, CIN et RIB masqués ; préparé sur demande seulement, jamais envoyé par l'application | `test_diagnostic.py` ; parcours complet (recherche des noms et CIN fictifs dans le ZIP) |
+| Dépendances | 30 bibliothèques du runtime Windows (`build/ci/requirements-runtime.txt`, versions figées) auditées (`pip-audit`, base de vulnérabilités de PyPI) : **aucune vulnérabilité connue** au 14/12/2026 | audit avant chaque version majeure |
+| Chaque modification | Contrôle Windows (GitHub Actions, D-112) : analyse statique (ruff, mypy, eslint), 291 tests dans un dossier à accents, mesure de la qualité de lecture (0 valeur fausse présentée comme sûre, D-115), parcours complet avec le vrai `ControleDossiers.exe` dont l'accessibilité de 13 écrans × 6 thèmes (D-116), dossier du programme inchangé | `.github/workflows/controle-windows.yml` ; pas de livraison sans contrôle vert |
+| Outils de test | axe-core, corpus de qualité, polices DejaVu : dans `tests/` seulement, jamais dans le paquet livré | `build/build_portable.py` (liste des fichiers copiés) |
 
 ## Limites assumées
 - Pas de HTTPS sur 127.0.0.1 (inutile : le trafic ne sort pas du PC) ni sur le partage réseau local (un certificat

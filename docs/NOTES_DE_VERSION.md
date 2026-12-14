@@ -12,6 +12,8 @@
   (journal d'audit, périodes…) se font défiler au clavier.
 - À chaque modification, les 13 écrans sont contrôlés automatiquement dans les 3 thèmes, en clair et en sombre
   (contrastes, noms des boutons, accès au clavier), sur Windows.
+- **Nouvelles versions à télécharger directement** : chaque version contrôlée sur Windows est publiée sur la page
+  « Releases » du dépôt GitHub (`ControleDossiers-<version>.zip`). Guide d'utilisation mis à jour.
 
 ## 3.9.0 — qualité de la lecture mesurée
 - **Tableau de bord › « Lecture correcte par champ »** : pour chaque champ (RIB, banque, n° de CIN, date, heures,
