@@ -9,3 +9,4 @@ ignore = ["B008"]
 
 [lint.per-file-ignores]
 "tests/app/*" = ["E501", "B017"]
+"tests/e2e/*" = ["E501"]                    # sélecteurs et textes d'interface attendus, laissés sur une ligne

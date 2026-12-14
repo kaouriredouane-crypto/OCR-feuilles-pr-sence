@@ -177,7 +177,7 @@ def test_rattachement_automatique_douteux_signale_puis_tranche(client, tmp_path)
     from server.state import get_state
     db = get_state().db
     _si(client, hd, tmp_path, [si_row("AMINE", "Mohamed", "ZZ700050"), si_row("FICTIF", "Normal", "ZZ700051")])
-    a, n = _tid(db, "AMINE"), _tid(db, "FICTIF")
+    a = _tid(db, "AMINE")
     with db.tx() as c:
         bid = c.execute("INSERT INTO source_bundle(imported_at, filename, state) VALUES ('2026-12-01', 'f.zip', 'terminé')").lastrowid
         for k, path in enumerate(["RIB/LAKMICHI Mohamed Amine.pdf", "AMINE Mohamed/Contrat.pdf", "Contrat_FICTIF_Normal.pdf"]):
@@ -194,7 +194,8 @@ def test_rattachement_automatique_douteux_signale_puis_tranche(client, tmp_path)
     did = f["doubtful"][0]["document_id"]
     # « C'est bien lui » : plus signalé, même après un nouveau rapprochement
     assert client.post(f"/api/documents/{did}/confirm", json={"teacher_id": a}, headers=hd).status_code == 200
-    bundles.rematch(db); AN.compute(db)
+    bundles.rematch(db)
+    AN.compute(db)
     assert client.get(f"/api/teachers/{a}/fiche").json()["doubtful"] == []
     assert db.val("SELECT state FROM anomaly WHERE type='rattachement'") == "résolue automatiquement"
     # annuler la confirmation → de nouveau signalé

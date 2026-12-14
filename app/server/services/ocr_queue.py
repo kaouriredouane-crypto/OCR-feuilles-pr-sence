@@ -5,13 +5,13 @@ Reproduit la boucle de `engine.read_all` avec les mêmes briques du moteur (`_ca
 après coupure. L'analyse d'un enseignant est faite par `engine.analyse_teacher`, telle quelle.
 """
 import concurrent.futures as cf
-from concurrent.futures.process import BrokenProcessPool
 import datetime as dt
 import json
 import logging
 import os
 import threading
 import time
+from concurrent.futures.process import BrokenProcessPool
 
 from ocr_dossiers import config as C
 from ocr_dossiers import engine
@@ -265,9 +265,8 @@ class OcrRunner:
     def _reserve_tick(self):
         """Lit quelques fichiers en réserve (jamais pendant un traitement), puis les rapproche des enseignants.
         Renvoie True si quelque chose a été lu."""
-        from . import ocr_worker
+        from . import ocr_worker, reserve
         from . import operations as OPS
-        from . import reserve
         if not self.state.keys:
             return False
         docs = reserve.backlog(self.state, limit=self.workers, known_read=self._reserve_read)
@@ -295,8 +294,9 @@ class OcrRunner:
                     log.warning("réserve : lecture impossible (%s)", type(e).__name__)
                     if isinstance(e, BrokenProcessPool):
                         self._reset_pool()          # 3.5.3 : ne casse plus les lectures suivantes
-                    reserve.mark_read_error(self.state.db, d["id"], "le processus de lecture s'est arrêté sur ce fichier"
-                                            if isinstance(e, BrokenProcessPool) else f"fichier illisible ({type(e).__name__})")
+                    why = ("le processus de lecture s'est arrêté sur ce fichier" if isinstance(e, BrokenProcessPool)
+                           else f"fichier illisible ({type(e).__name__})")
+                    reserve.mark_read_error(self.state.db, d["id"], why)
         if read:
             try:
                 with OPS.operation(self.state.db, "reserve_auto",
@@ -377,7 +377,8 @@ class OcrRunner:
                     pages = {"erreur": "lecture annulée"}
                 except Exception as e:
                     log.warning("lecture impossible : %s (%s)", name, type(e).__name__)
-                    why = ("le processus de lecture s'est arrêté sur ce fichier (deux essais)" if isinstance(e, BrokenProcessPool)
+                    why = ("le processus de lecture s'est arrêté sur ce fichier (deux essais)"
+                           if isinstance(e, BrokenProcessPool)
                            else f"fichier illisible ({type(e).__name__}{': ' + str(e)[:120] if str(e) else ''})")
                     pages = {"erreur": why}
                     _set_read_error(db, ck, why)

@@ -399,7 +399,8 @@ def pdf(db, filters, charts, filter_label=""):
             name = f"g{i}.png"
             images[name] = base64.b64decode(ch["png"].split(",", 1)[-1])
             png = images[name]
-            wh = (int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")) if png[:8] == b"\x89PNG\r\n\x1a\n" else (1, 1)
+            is_png = png[:8] == b"\x89PNG\r\n\x1a\n"
+            wh = (int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")) if is_png else (1, 1)
             (shorts if wh[0] and wh[1] / wh[0] < .35 else talls).append((name, ch.get("title", "")))
         for group in (talls, shorts):
             for k in range(0, len(group), 2):

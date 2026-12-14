@@ -1,0 +1,1189 @@
+{
+ "Contrat_ESSAI_Omar_ar.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_ESSAI_Omar_ar.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Contrat_ESSAI_Omar_ar.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire présente ; cachet de légalisation présent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [
+    "contrat"
+   ],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Autorisation, Attestation Ordre/travail, RIB",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée",
+    "Contrat : signé ; légalisation à vérifier (cachet ou mention peu lisible, Contrat_ESSAI_Omar_ar.pdf p.2)"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "AV",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Signé – légalisation à vérifier",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme ESSAI Omar, ci-après dénommé(e) « le Vacataire », d'autre part,\n\nIl a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\n\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire / ‏المتعاقد‎\n‎Le Président (Lu et approuvé)\n\nLu et approuve\n"
+   }
+  ]
+ },
+ "Contrat_EXEMPLE_Salma_inst.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_EXEMPLE_Salma_inst.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Contrat_EXEMPLE_Salma_inst.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_EXEMPLE_Salma_inst.pdf p.2) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Non signé par le vacataire",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme EXEMPLE Salma, ci-après dénommé(e) « le Vacataire », d'autre part,\n\nIl a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\n\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\n\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n\n"
+   }
+  ]
+ },
+ "Contrat_EXEMPLE_Salma_inst_NB.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_EXEMPLE_Salma_inst_NB.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Contrat_EXEMPLE_Salma_inst_NB.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_EXEMPLE_Salma_inst_NB.pdf p.2) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Non signé par le vacataire",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme EXEMPLE Salma, ci-après dénommé(e) « le Vacataire », d'autre part,\n\nH a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat'a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n\n"
+   }
+  ]
+ },
+ "Contrat_EXEMPLE_Salma_inst_gris.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_EXEMPLE_Salma_inst_gris.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Contrat_EXEMPLE_Salma_inst_gris.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_EXEMPLE_Salma_inst_gris.pdf p.2) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Non signé par le vacataire",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme EXEMPLE Salma, ci-après dénommé(e) « le Vacataire », d'autre part,\n\nIl a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\n\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\n\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n\n"
+   }
+  ]
+ },
+ "Contrat_FICTIF_Youssef_both.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_FICTIF_Youssef_both.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Contrat_FICTIF_Youssef_both.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire présente ; cachet de légalisation présent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [
+    "contrat"
+   ],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Autorisation, Attestation Ordre/travail, RIB",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée",
+    "Contrat : signé ; légalisation à vérifier (cachet ou mention peu lisible, Contrat_FICTIF_Youssef_both.pdf p.2)"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "AV",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Signé – légalisation à vérifier",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme FICTIF Youssef, ci-après dénommé(e) « le Vacataire », d'autre part,\n\n١١ a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\n\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\n\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\n\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\n\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n\nLu et approuve\n\n"
+   }
+  ]
+ },
+ "Contrat_FICTIF_Youssef_both_NB.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_FICTIF_Youssef_both_NB.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Contrat_FICTIF_Youssef_both_NB.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire présente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Contrat_FICTIF_Youssef_both_NB.pdf p.2) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Signé – NON légalisé",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme FICTIF Youssef, ci-après dénommé(e) « le Vacataire », d'autre part,\n\nll a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le réglement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n\nLu et approuve\n\n"
+   }
+  ]
+ },
+ "Contrat_FICTIF_Youssef_both_gris.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_FICTIF_Youssef_both_gris.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Contrat_FICTIF_Youssef_both_gris.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire présente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Contrat_FICTIF_Youssef_both_gris.pdf p.2) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Signé – NON légalisé",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme FICTIF Youssef, ci-après dénommé(e) « le Vacataire », d'autre part,\n\n١١ a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\n\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\n\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\n\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n\nLu et approuve\n\n"
+   }
+  ]
+ },
+ "Contrat_MODELE_Hind_vac_black.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_MODELE_Hind_vac_black.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Contrat_MODELE_Hind_vac_black.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire présente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Contrat_MODELE_Hind_vac_black.pdf p.2) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Signé – NON légalisé",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme MODELE Hind, ci-après dénommé(e) « le Vacataire », d'autre part,\n\nIl a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\n\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\n\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\n\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n"
+   }
+  ]
+ },
+ "Contrat_TESTEUR_Karim_none.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_TESTEUR_Karim_none.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Contrat_TESTEUR_Karim_none.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_TESTEUR_Karim_none.pdf p.2) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Non signé par le vacataire",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d'une part,\n\nEt M./Mme TESTEUR Karim, ci-après dénommé(e) « le Vacataire », d'autre part,\n\nIl a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\n\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n"
+   }
+  ]
+ },
+ "Contrat_TESTEUR_Karim_none_NB.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_TESTEUR_Karim_none_NB.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Contrat_TESTEUR_Karim_none_NB.pdf",
+     2,
+     "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_TESTEUR_Karim_none_NB.pdf p.2) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Non signé par le vacataire",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\n\nEntre les soussignés :\n\nL'Université Privée de Marrakech, représentée par son Président,\n\nci-après dénommée « l'Université », d’une part,\n\nEt M./Mme TESTEUR Karim, ci-après dénommé(e) « le Vacataire », d'autre part,\n\n1! a été convenu ce qui suit :\n\nArticle 1 : Objet\nLe présent contrat a pour objet de définir les conditions dans lesquelles\n\nle Vacataire assure des enseignements au sein de la Faculté de Médecine.\n\nArticle 2 : Volume horaire\nLe volume horaire est fixé à 40 heures pour l'année universitaire 2025-2026.\n\nArticle 3 : Honoraires\nLes honoraires sont calculés sur la base du taux horaire en vigueur,\n\naprès service fait et présentation de la note d'honoraires.\n\nArticle 4 : Obligations du Vacataire\nLe Vacataire s'engage à respecter le règlement intérieur et le calendrier\n\npédagogique arrêté par l'Université.\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "Article 5 : Durée\nLe présent contrat prend effet à la date de sa signature et expire à la fin\n\nde l'année universitaire 2025-2026.\n\nArticle 6 : Résiliation\nLe contrat peut être résilié par l'une des parties moyennant un préavis\n\nde quinze jours.\n\nArticle 7 : Litiges\nTout litige est soumis aux juridictions compétentes de Marrakech.\n\nFait à Marrakech, le 15/09/2025, en deux exemplaires originaux.\n\nPour l'Université Le Vacataire\nLe Président (Lu et approuvé)\n"
+   }
+  ]
+ },
+ "Contrat_numerique_esign.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_numerique_esign.pdf",
+     1,
+     "Contrat – page de signature : signature vacataire présente ; cachet de légalisation peu visible",
+     "Texte du PDF",
+     100
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Contrat_numerique_esign.pdf p.1) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Signé – NON légalisé",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "texte",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\nEntre les soussignes : l'Universite Privee de Marrakech et M. TEST Ali,\nci-apres denomme le Vacataire.\nArticle 1 : Objet - enseignements cliniques.\nArticle 2 : Volume horaire de 30 heures.\nFait a Marrakech, le 10/10/2025.\nPour l'Universite\nLe Vacataire\n"
+   }
+  ]
+ },
+ "Contrat_numerique_vide.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Contrat_numerique_vide.pdf",
+     1,
+     "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
+     "Texte du PDF",
+     100
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_numerique_vide.pdf p.1) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Non signé par le vacataire",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "texte",
+    "page": 1,
+    "text": "CONTRAT DE VACATION\nEntre les soussignes : l'Universite Privee de Marrakech et M. TEST Ali,\nci-apres denomme le Vacataire.\nArticle 1 : Objet - enseignements cliniques.\nArticle 2 : Volume horaire de 30 heures.\nFait a Marrakech, le 10/10/2025.\nPour l'Universite\nLe Vacataire\n"
+   }
+  ]
+ },
+ "Convention_UPM_FICTIF_Nadia_aucun.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Convention_UPM_FICTIF_Nadia_aucun.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_aucun.pdf",
+     2,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_aucun.pdf",
+     3,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_aucun.pdf",
+     4,
+     "Contrat – page de signature : signature vacataire absente ; cachet de légalisation absent",
+     "OCR",
+     94
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Convention_UPM_FICTIF_Nadia_aucun.pdf p.4) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Non signé par le vacataire",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONVENTION D'ENCADREMENT\nA DUREE DETERMINEE\n\nEntre\n\nUPM PEDAGOGIQUE SA\nL'UNIVERSITE PRIVEE DE MARRAKECH\n\nET\n\nDr. FICTIF Nadia\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "ENTRE-LES SOUSSIGNES :\n\nUPM PEDAGOGIQUE SA, société anonyme, représentée par son\nPrésident, ci-après « UPM », D'UNE PART,\n\nET\n\nDr. FICTIF Nadia, Médecin Généraliste, titulaire de la CIN N° ZZ999999,\nCi-après « Le Médecin », D'AUTRE PART,\n\nArticle 1 : Objet de la convention\n\nLa présente convention a pour objet l'encadrement des étudiants en stage.\nArticle 2 : Durée\n\nLa présente convention est conclue à durée déterminée.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   },
+   {
+    "method": "ocr",
+    "page": 3,
+    "text": "Article 3 : Missions et attributions\n\nLe Médecin encadrant assure l'encadrement clinique.\nArticle 4 : Rémunération\n\nLes honoraires sont versés après service fait.\n\nArticle 5 : Rupture du contrat\n\nChaque partie peut mettre fin à la convention avec préavis.\n\nArticle 6 : Election de domicile\n\nLes parties élisent domicile à leurs adresses respectives.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   },
+   {
+    "method": "ocr",
+    "page": 4,
+    "text": "Article 7 : Litiges\n\nTout litige relève des tribunaux de Marrakech.\n\nFait à Marrakech en deux (2) exemplaires légalisés, dont un remis au médecin.\n\nLE MEDECIN UPM PEDAGOGIQUE SA\n\nDr. FICTIF Nadia.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   }
+  ]
+ },
+ "Convention_UPM_FICTIF_Nadia_complet.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Convention_UPM_FICTIF_Nadia_complet.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_complet.pdf",
+     2,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_complet.pdf",
+     3,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_complet.pdf",
+     4,
+     "Contrat – page de signature : signature vacataire présente ; cachet de légalisation présent ; mention de légalisation lue",
+     "OCR",
+     94
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Autorisation, Attestation Ordre/travail, RIB",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "OK",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "ZZ999999",
+    "contrat": "Oui – signé et légalisé",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 9,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONVENTION D'ENCADREMENT\nA DUREE DETERMINEE\n\nEntre\n\nUPM PEDAGOGIQUE SA\nL'UNIVERSITE PRIVEE DE MARRAKECH\n\nET\n\nDr. FICTIF Nadia\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "ENTRE-LES SOUSSIGNES :\n\nUPM PEDAGOGIQUE SA, société anonyme, représentée par son\nPrésident, ci-après « UPM », D'UNE PART,\n\nET\n\nDr. FICTIF Nadia, Médecin Généraliste, titulaire de la CIN N° ZZ999999,\nCi-après « Le Médecin », D'AUTRE PART,\n\nArticle 1 : Objet de la convention\n\nLa présente convention a pour objet l'encadrement des étudiants en stage.\n\nArticle 2 : Durée\n\nLa présente convention est conclue à durée déterminée.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   },
+   {
+    "method": "ocr",
+    "page": 3,
+    "text": "Article 3 : Missions et attributions\n\nLe Médecin encadrant assure l'encadrement clinique.\nArticle 4 : Rémunération\n\nLes honoraires sont versés après service fait.\nArticle 5 : Rupture du contrat\n\nChaque partie peut mettre fin à la convention avec préavis.\n\nArticle 6 : Election de domicile\n\nLes parties élisent domicile à leurs adresses respectives.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   },
+   {
+    "method": "ocr",
+    "page": 4,
+    "text": "Article 7 : Litiges\n\nTout litige relève des tribunaux de Marrakech.\n\nFait à Marrakech en deux (2) exemplaires légalisés, dont un remis au médecin.\n\nLE MEDECIN\nDr. FICTIF Nadia.\n\nROYAUME DU MAROC - CONSEIL D'ARRONDISSEMENT\nLégalisation de la signature apposée en notre présence par :\n\nNom : NADIA FICTIF N° CIN : ZZ999999\n\nAnnexe administrative - Bureau de légalisation\n\n20 Avril 2026\n\nPour le Président et par délégation\n\nAL\n\nUPM PEDAGOGIQUE SA\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   }
+  ]
+ },
+ "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf",
+     2,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf",
+     3,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf",
+     4,
+     "Contrat – page de signature : signature vacataire présente ; cachet de légalisation absent",
+     "OCR",
+     95
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf p.4) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "Non",
+    "contrat": "Signé – NON légalisé",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 0,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONVENTION D'ENCADREMENT\nA DUREE DETERMINEE\n\nEntre\n\nUPM PEDAGOGIQUE SA\nL'UNIVERSITE PRIVEE DE MARRAKECH\n\nET\n\nDr. FICTIF Nadia\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "ENTRE-LES SOUSSIGNES :\n\nUPM PEDAGOGIQUE SA, société anonyme, représentée par son\nPrésident, ci-après « UPM », D'UNE PART,\n\nET\n\nDr. FICTIF Nadia, Médecin Généraliste, titulaire de la CIN N° ZZ999999,\nCi-après « Le Médecin », D'AUTRE PART,\n\nArticle 1 : Objet de la convention\n\nLa présente convention a pour objet l'encadrement des étudiants en stage.\n\nArticle 2 : Durée\n\nLa présente convention est conclue à durée déterminée.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   },
+   {
+    "method": "ocr",
+    "page": 3,
+    "text": "Article 3 : Missions et attributions\n\nLe Médecin encadrant assure l'encadrement clinique.\nArticle 4 : Rémunération\n\nLes honoraires sont versés après service fait.\n\nArticle 5 : Rupture du contrat\n\nChaque partie peut mettre fin à la convention avec préavis.\nArticle 6 : Election de domicile\n\nLes parties élisent domicile à leurs adresses respectives.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   },
+   {
+    "method": "ocr",
+    "page": 4,
+    "text": "Article 7 : Litiges\n\nTout litige relève des tribunaux de Marrakech.\n\nFait à Marrakech en deux (2) exemplaires légalisés, dont un remis au médecin.\n\nLE MEDECIN UPM PEDAGOGIQUE SA\n\nDr. FICTIF Nadia.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   }
+  ]
+ },
+ "Convention_UPM_FICTIF_Nadia_sans_signature.pdf": {
+  "analyse": {
+   "detail": [
+    [
+     "Convention_UPM_FICTIF_Nadia_sans_signature.pdf",
+     1,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_sans_signature.pdf",
+     2,
+     "Contrat",
+     "OCR",
+     94
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_sans_signature.pdf",
+     3,
+     "Contrat",
+     "OCR",
+     95
+    ],
+    [
+     "Convention_UPM_FICTIF_Nadia_sans_signature.pdf",
+     4,
+     "Contrat – page de signature : signature vacataire absente ; cachet de légalisation présent ; mention de légalisation lue",
+     "OCR",
+     93
+    ]
+   ],
+   "douteuses": [],
+   "notes": [
+    "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
+    "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Convention_UPM_FICTIF_Nadia_sans_signature.pdf p.4) : contrat non valide",
+    "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+   ],
+   "valeurs": {
+    "_banque_etat": null,
+    "_contrat_etat": "KO",
+    "_grade_etat": "NJ",
+    "annee": null,
+    "attest_m": "Non",
+    "banque": null,
+    "cin": "ZZ999999",
+    "contrat": "Non signé par le vacataire",
+    "cv": "Non",
+    "date": null,
+    "diplome_ok": "Non",
+    "diplomes": null,
+    "etab": null,
+    "grade": null,
+    "grade_check": "Non justifié",
+    "h_sem": null,
+    "piece_i": "Non",
+    "rib": "Non",
+    "rib_score": 0,
+    "score": 9,
+    "secteur": null,
+    "semaines": null,
+    "specialite": null,
+    "total_h": null
+   }
+  },
+  "pages": [
+   {
+    "method": "ocr",
+    "page": 1,
+    "text": "CONVENTION D'ENCADREMENT\nA DUREE DETERMINEE\n\nEntre\n\nUPM PEDAGOGIQUE SA\nL'UNIVERSITE PRIVEE DE MARRAKECH\n\nET\n\nDr. FICTIF Nadia\n"
+   },
+   {
+    "method": "ocr",
+    "page": 2,
+    "text": "ENTRE-LES SOUSSIGNES :\n\nUPM PEDAGOGIQUE SA, société anonyme, représentée par son\nPrésident, ci-après « UPM », D'UNE PART,\n\nET\n\nDr. FICTIF Nadia, Médecin Généraliste, titulaire de la CIN N° ZZ999999,\nCi-après « Le Médecin », D'AUTRE PART,\n\nArticle 1 : Objet de la convention\nLa présente convention a pour objet l'encadrement des étudiants en stage.\nArticle 2 : Durée\n\nLa présente convention est conclue à durée déterminée.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   },
+   {
+    "method": "ocr",
+    "page": 3,
+    "text": "Article 3 : Missions et attributions\n\nLe Médecin encadrant assure l'encadrement clinique.\nArticle 4 : Rémunération\n\nLes honoraires sont versés après service fait.\n\nArticle 5 : Rupture du contrat\n\nChaque partie peut mettre fin à la convention avec préavis.\nArticle 6 : Election de domicile\n\nLes parties élisent domicile à leurs adresses respectives.\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   },
+   {
+    "method": "ocr",
+    "page": 4,
+    "text": "Article 7 : Litiges\n\nTout litige relève des tribunaux de Marrakech.\n\nFait à Marrakech en deux (2) exemplaires légalisés, dont un remis au médecin.\n\nLE MEDECIN\nDr. FICTIF Nadia.\n\nROYAUME DU MAROC - CONSEIL D'ARRONDISSEMENT\nLégalisation de la signature apposée en notre présence par :\n\nNom : NADIA FICTIF N° CIN : ZZ999999\n\nAnnexe administrative - Bureau de légalisation\n\n20 Avril 2026\n\nAL Pour le Président et par délégation\n\nUPM PEDAGOGIQUE SA\n\nToutes les parties de la convention doivent être paraphées par les deux parties\n"
+   }
+  ]
+ },
+ "dossier_texte": {
+  "analyse": {
+   "detail": [
+    [
+     "CIN_X.jpg",
+     1,
+     "Carte d'identité",
+     "OCR",
+     85
+    ],
+    [
+     "CV_X.pdf",
+     1,
+     "CV",
+     "OCR",
+     85
+    ],
+    [
+     "Licence_X.pdf",
+     1,
+     "Autre",
+     "OCR",
+     85
+    ],
+    [
+     "Master_X.pdf",
+     1,
+     "Autre",
+     "OCR",
+     85
+    ],
+    [
+     "Autorisation_X.pdf",
+     1,
+     "Autorisation",
+     "OCR",
+     85
+    ],
+    [
+     "RIB_X.pdf",
+     1,
+     "RIB",
+     "OCR",
+     85
+    ],
+    [
+     "Attestation_doctorat_X.pdf",
+     1,
+     "Diplôme",
+     "OCR",
+     85
+    ]
+   ],
+   "douteuses": [
+    "total_h"
+   ],
+   "notes": [
+    "Pièces manquantes : Contrat, Attestation Ordre/travail",
+    "Autorisation présente – heures à saisir manuellement"
+   ],
+   "valeurs": {
+    "_banque_etat": "OK",
+    "_contrat_etat": null,
+    "_grade_etat": "OK",
+    "annee": "2025-2026",
+    "attest_m": "Non",
+    "banque": "Attijariwafa bank",
+    "cin": "Oui",
+    "contrat": "Non",
+    "cv": "Oui",
+    "date": "2025-10-01",
+    "diplome_ok": "Oui",
+    "diplomes": null,
+    "etab": null,
+    "grade": "Professeur de l'enseignement supérieur",
+    "grade_check": "Conforme",
+    "h_sem": 4,
+    "piece_i": "Autorisation",
+    "rib": "007450000012345678901285",
+    "rib_score": 100,
+    "score": 56,
+    "secteur": "Public",
+    "semaines": 12,
+    "specialite": "Soins infirmiers",
+    "total_h": null
+   }
+  }
+ }
+}

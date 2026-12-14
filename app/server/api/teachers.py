@@ -131,7 +131,8 @@ def rename_teacher(tid: int, body: RenameIn):
     from ..services import profiles as PR
     st = get_state()
     old = OPS.tname(st.db, tid)
-    with OPS.operation(st.db, "profil", f"Nom modifié : {old} → {body.nom.strip()} {body.prenom.strip()}", {"teacher_id": tid}):
+    with OPS.operation(st.db, "profil", f"Nom modifié : {old} → {body.nom.strip()} {body.prenom.strip()}",
+                       {"teacher_id": tid}):
         PR.rename(st.db, tid, body.nom, body.prenom)
     audit(st.db, "nom et prénom modifiés", "teacher", tid, {"avant": old, "après": f"{body.nom} {body.prenom}"})
     return {"ok": True}
@@ -152,7 +153,8 @@ def move_document(did: int, body: MoveIn):
         done = PR.move_document(st, did, body.from_teacher, body.to_teacher)
         from ..services import anomalies as AN
         AN.compute(st.db, [t for t in (body.from_teacher, body.to_teacher) if t])
-    audit(st.db, "pièce changée d'enseignant", "document", did, {"de": body.from_teacher, "vers": body.to_teacher or "aucun"})
+    audit(st.db, "pièce changée d'enseignant", "document", did,
+          {"de": body.from_teacher, "vers": body.to_teacher or "aucun"})
     return {"ok": True, "recalculated": {str(k): v for k, v in done.items()}}
 
 
@@ -210,7 +212,8 @@ def delete_teacher(tid: int, body: DeleteTeacherIn):
     from ..services import profiles as PR
     st = get_state()
     name = OPS.tname(st.db, tid)
-    with OPS.operation(st.db, "suppression", f"Profil supprimé : {name}" + (" (avec ses pièces)" if body.pieces == "supprimer" else ""),
+    with OPS.operation(st.db, "suppression",
+                       f"Profil supprimé : {name}" + (" (avec ses pièces)" if body.pieces == "supprimer" else ""),
                        {"teacher_id": tid}):
         n = PR.delete_teacher(st, tid, body.pieces, body.motif)
     audit(st.db, "profil supprimé", "teacher", tid, {"nom": name, "pièces": body.pieces, "nombre": n})

@@ -69,7 +69,7 @@ def _run_import(state, bid, path, delete_after):
                 c.execute("UPDATE source_bundle SET state='en cours' WHERE id=?", (bid,))
             import_into(state, bid, path)
             rematch(db)
-            from . import anomalies                 # 3.5.1 : rattachements automatiques douteux signalés
+            from . import anomalies  # 3.5.1 : rattachements automatiques douteux signalés
             anomalies.compute(db)
             with db.tx() as c:
                 c.execute("UPDATE source_bundle SET state='terminé' WHERE id=?", (bid,))

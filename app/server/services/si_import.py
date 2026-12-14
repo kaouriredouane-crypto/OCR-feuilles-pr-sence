@@ -545,7 +545,8 @@ def commit(db, iid):
                     if f[k] is None:
                         f[k] = t[k]
                 if t.get("name_manual"):                              # nom / prénom saisis à la main (3.5) : gardés
-                    f.pop("nom"); f.pop("prenom")
+                    f.pop("nom")
+                    f.pop("prenom")
                 f["origin"] = None                                    # profil ajouté à la main : devient celui du SI
                 c.execute("UPDATE teacher SET " + ", ".join(f"{k}=?" for k in f) + ", updated_at=? WHERE id=?",
                           [f[k] for k in f] + [ts, tid])

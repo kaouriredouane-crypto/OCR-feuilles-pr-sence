@@ -122,7 +122,6 @@ def test_pdf_saut_de_page_sans_fonds_fantomes():
     """Un saut de page explicite démarre une nouvelle mise en page : les fonds d'entête de tableau de la page 1 ne sont pas
     redessinés sur la page 2 (défaut de MuPDF avec une seule « Story », traits bleus fantômes dans la note PDF)."""
     import fitz
-
     from server.services.pdf import PAGE_BREAK, html_to_pdf
     body = ("<h1>Titre</h1><table><tr><th>Entête A</th><th>Entête B</th></tr><tr><td>1</td><td>2</td></tr></table>"
             + PAGE_BREAK + "<h2>Suite</h2><p>texte seul, sans tableau</p>")

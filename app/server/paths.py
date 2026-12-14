@@ -70,7 +70,8 @@ def _ascii_copy(src):
     bases = [os.path.join(data_dir(), "tessdata")]
     if sys.platform == "win32":
         bases.append(os.path.join(os.environ.get("PUBLIC") or r"C:\Users\Public", "ControleDossiers", "tessdata"))
-        bases.append(os.path.join((os.environ.get("SystemDrive") or "C:") + "\\", "ProgramData", "ControleDossiers", "tessdata"))
+        bases.append(os.path.join((os.environ.get("SystemDrive") or "C:") + "\\", "ProgramData",
+                                  "ControleDossiers", "tessdata"))
     for dst in bases:
         if not _ascii(dst):
             continue
