@@ -21,6 +21,11 @@
     return el;
   }
   const fill = (el, ...kids) => { el.replaceChildren(); kids.flat().forEach((k) => k && el.append(k)); };
+  // statut en pastille, comme dans l'application (3.12, D-120)
+  const GLYPH = { ok: "✓", ko: "✕", av: "!", absent: "✕", corrige: "✎" };
+  const SR = { ok: "conforme", ko: "non conforme", av: "à vérifier", absent: "absent", corrige: "corrigé" };
+  const pill = (st, text) => (st && GLYPH[st] ? h("span.pill.p-" + st, h("i", { "aria-hidden": "true" }, GLYPH[st]),
+    h("span.sr-only", SR[st] + " : "), h("span.pill-t", text)) : text);
   async function get(path) {
     const r = await fetch(base + path, { credentials: "omit", cache: "no-store" });
     const d = await r.json().catch(() => ({}));
@@ -86,20 +91,21 @@
       const t = q.value.trim().toLowerCase();
       const rows = d.rows.filter((r) => !t || JSON.stringify(r).toLowerCase().includes(t));
       fill(tbody, rows.map((r) => h("tr" + (r._row ? `.row-${r._row}` : "") + (canOpen ? ".clic" : ""), canOpen ? { tabindex: "0", onclick: () => show("fiche", r.id), onkeydown: (e) => { if (e.key === "Enter") show("fiche", r.id); } } : null,
-        d.columns.map((c) => h("td" + (r._st[c.field] ? `.st-${r._st[c.field]}` : ""), fmt(r, c.field))))));
+        d.columns.map((c) => h("td", pill(r._st[c.field], fmt(r, c.field)))))));
       count.textContent = `${rows.length} enseignant(s) sur ${d.rows.length}`;
     };
     q.addEventListener("input", draw);
     fill(content, h("div.toolbar", q, count, canOpen ? h("span.small.muted", "Cliquez sur une ligne pour ouvrir la fiche.") : null),
       h("div.list-wrap", h("table.simple", h("thead", h("tr", d.columns.map((c) => h("th", c.title)))), tbody)),
-      h("p.small.muted", "Légende : vert = conforme / certain · orange = à vérifier · rouge = non conforme · texte rouge = pièce absente · ligne jaune = score < 80 % · ligne bleue = validé puis modifié."));
+      h("p.small.muted.legend", "Légende : ", pill("ok", "conforme / certain"), " ", pill("av", "à vérifier"), " ", pill("ko", "non conforme"), " ",
+        pill("absent", "absent"), " ", pill("corrige", "corrigé"), " · ", h("span.mark.m-jaune", "score < 80 %"), " ", h("span.mark.m-bleu", "validé puis modifié")));
     draw();
   }
 
   async function fiche(tid) {
     const d = await get(`teacher/${tid}`);
     const v = d.values;
-    const rows = d.fields.map((k) => h("tr", h("th", d.labels[k] || k), h("td" + (d.status[k] ? `.st-${d.status[k]}` : ""), v[k] === null || v[k] === undefined ? "" : String(v[k]) + ((k === "score" || k === "rib_score") && v[k] !== "" ? " %" : ""))));
+    const rows = d.fields.map((k) => h("tr", h("th", d.labels[k] || k), h("td", pill(d.status[k], v[k] === null || v[k] === undefined ? "" : String(v[k]) + ((k === "score" || k === "rib_score") && v[k] !== "" ? " %" : "")))));
     const docs = h("div");
     fill(content, h("button", { type: "button", onclick: () => show("liste") }, "← Retour à la liste"),
       h("h1", `${v.nom || ""} ${v.prenom || ""}`),

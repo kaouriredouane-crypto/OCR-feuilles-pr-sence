@@ -129,7 +129,7 @@ export function makeViewer(box, deps) {
     setDocs(ds, lab) {
       docs = ds; labels = lab || {};
       if (!ds.length) { zv.clear(); fill(overlay); fill(pagesBar); fill(reclassBar); fill(unreadNote); info.textContent = "Aucune pièce rattachée à ce dossier."; }
-      fill(docSel, ds.length ? ds.map((d) => h("option", { value: d.id }, d.rel_path + (d.read === false ? " (pas encore lue)" : ""))) : h("option", "Aucune pièce rattachée"));
+      fill(docSel, ds.length ? ds.map((d) => h("option", { value: d.id }, d.rel_path + (d.read === false ? " (pas encore lue)" : "") + (d.absent_since ? " (absente du dossier partagé)" : ""))) : h("option", "Aucune pièce rattachée"));
       if (cur) docSel.value = cur.did;
     },
   };

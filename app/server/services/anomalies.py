@@ -35,11 +35,19 @@ TYPES = {
     "autorisation": ("Autorisation de l'année en cours", "information"),
     "si_suspect": ("Fiche SI suspecte (vide, test, incomplète)", "à vérifier"),
     "rattachement": ("Rattachement automatique à vérifier", "à vérifier"),
+    "piece_absente": ("Pièce absente du dossier partagé", "à vérifier"),
 }
 STATES = ("ouverte", "traitée", "ignorée", "résolue automatiquement")
 
 
 # ----------------------------------------------------------------------- données lues sur la carte (MRZ)
+def _date_fr(iso):
+    try:
+        return dt.datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y")
+    except (TypeError, ValueError):
+        return "—"
+
+
 def _mrz_sex(text):
     for ln in E._mrz_lines(text):
         if re.search(r"\d{7}[MF<]\d{7}", E._digits(ln[:15])):
@@ -217,13 +225,22 @@ def compute(db, teacher_ids=None):
                             first.get(tid) == last_imp, qok.get(tid, False)))
     import os as _os
 
-    from .bundles import doubtful_links  # 3.5.1 : rattachements automatiques à vérifier (D-101)
+    from .bundles import EFFECTIVE_LINKS, doubtful_links  # 3.5.1 : rattachements automatiques à vérifier (D-101)
     for tid, items in doubtful_links(db, todo).items():
         for did, rel, why in items:
             found[f"{tid}|rattachement|{did}"] = ("rattachement", str(did),
                                                  f"« {_os.path.basename(rel)} » rattaché automatiquement : {why}. "
                                                  "Vérifiez qu'il s'agit bien de cet enseignant (fiche : « C'est bien lui » "
                                                  "ou « Changer d'enseignant »).", TYPES["rattachement"][1])
+    # 3.12 : pièce qui n'est plus dans le dossier de pièces réimporté (supprimée ou déplacée par un collègue ?)
+    for r in db.q(f"""SELECT DISTINCT e.teacher_id, d.id, d.rel_path, d.absent_since FROM ({EFFECTIVE_LINKS}) e
+                      JOIN document d ON d.id = e.document_id WHERE d.absent_since IS NOT NULL"""):
+        if r["teacher_id"] in todo:
+            found[f"{r['teacher_id']}|piece_absente|{r['id']}"] = (
+                "piece_absente", str(r["id"]),
+                f"« {_os.path.basename(r['rel_path'])} » n'est plus dans le dossier de pièces importé le "
+                f"{_date_fr(r['absent_since'])} (supprimée ou déplacée par un collègue ?). Pour la garder : « Ignorer… » ; "
+                "pour la retirer du dossier : fiche, visionneuse, « Supprimer ».", TYPES["piece_absente"][1])
     ts = now_iso()
     q_ids = list(todo) if teacher_ids is not None else None
     existing = {a["fingerprint"]: a for a in (

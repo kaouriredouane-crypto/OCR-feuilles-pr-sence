@@ -286,8 +286,11 @@ Pôle / Statut / Nouveaux depuis… » conservé d'un onglet à l'autre. Badges 
 ## 11. Design et ergonomie
 
 - Sobre, professionnel, lisible : fond clair, typographie système (Segoe UI sous Windows), contrastes AA.
-- **Palette des statuts identique à l'Excel** : vert `#C6EFCE` (conforme / certain), orange `#FFC000` (à vérifier),
-  rouge `#FFC7CE` (non conforme / non valide), jaune `#FFF2CC` (score < 80 %), bleu `#DDEBF7` (validé puis modifié).
+- **Palette des statuts identique à l'Excel dans les exports** : vert `#C6EFCE` (conforme / certain), orange `#FFC000`
+  (à vérifier), rouge `#FFC7CE` (non conforme / non valide), jaune `#FFF2CC` (score < 80 %), bleu `#DDEBF7` (validé puis
+  modifié). **À l'écran (3.12, D-120, choix de l'utilisateur)** : mêmes familles de couleurs en « pastilles » (icône
+  pleine + texte sur teinte douce), gris pour une pièce absente, liseré à gauche de la ligne pour score < 80 % (jaune)
+  et validé puis modifié (bleu).
   Ne jamais transmettre une information par la couleur seule (icône ou texte en plus).
 - Logo et couleur principale **paramétrables** (aucun logo par défaut).
 - Écran large d'abord (bureau), utilisable en 1366 × 768. Raccourcis clavier pour la fiche (suivant / précédent /

@@ -38,7 +38,8 @@ Livrée comme **dossier portable Windows** + `ControleDossiers.exe`. Utilisateur
 
 ## Conventions
 - Interface, messages, guide, commentaires des règles métier : **français**. Code, noms de fichiers, API : anglais.
-- Dates jj/mm/aaaa ; pourcentages « 70 % » ; palette des statuts identique à l'Excel (MASTER_PROMPT § 11).
+- Dates jj/mm/aaaa ; pourcentages « 70 % » ; palette des statuts identique à l'Excel dans les exports ; à l'écran,
+  pastilles de statut (D-120, MASTER_PROMPT § 11).
 - Valeur affichée = correction manuelle si elle existe, sinon valeur OCR ; une relance ne l'écrase jamais.
 - Grades : toujours au **libellé exact** de `referentiels/Table_grades_FR_AR.xlsx` ; la colonne grade du SI n'est
   jamais modifiée. « Département d'attache » : donnée SI, jamais modifiée.

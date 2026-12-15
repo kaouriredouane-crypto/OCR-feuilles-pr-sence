@@ -1,5 +1,5 @@
 // Onglet Imports : extrait SI (correspondance → récapitulatif → validation), ZIP de pièces, fichiers non attribués.
-import { api, h, toast, showError, confirmBox, modal, dateTimeFR, sizeFR, fill, put, putFile } from "../core.js";
+import { api, h, toast, showError, confirmBox, modal, dateTimeFR, sizeFR, fill, put, putFile, pill } from "../core.js";
 import { closePreview } from "../preview.js";
 import { cards, renderUnassigned, renderReserve, stopReserveTimer } from "./imports_files.js";
 
@@ -252,7 +252,7 @@ async function poll(id, status, card) {
   try { b = await api(`/bundles/${id}`); } catch (e) { return showError(e); }
   const pc = b.total ? Math.round(100 * b.progress / b.total) : 0;
   fill(status, h("p", `Import de « ${b.filename} » : `, b.state === "en cours" ? `${b.progress} / ${b.total || "?"} fichiers…` :
-    b.state === "terminé" ? `terminé – ${b.n_files} fichier(s) lu(s), dont ${b.n_new_files} nouveau(x) ; ${b.n_ignored} ignoré(s) (format non pris en charge).` :
+    b.state === "terminé" ? `terminé – ${b.n_files} fichier(s) lu(s), dont ${b.n_new_files} nouveau(x)${b.n_moved ? `, ${b.n_moved} déplacé(s) ou renommé(s) (reconnu(s), pas relu(s))` : ""}${b.n_absent ? `, ${b.n_absent} absent(s) du dossier (signalé(s) dans « À traiter »)` : ""} ; ${b.n_ignored} ignoré(s) (format non pris en charge).` :
       `erreur : ${b.error}`), h("div.progress", h("div", { style: `width:${b.state === "terminé" ? 100 : pc}%` })));
   if (b.state === "en cours") { pollTimer = setTimeout(() => poll(id, status, card), 1000); return; }
   if (b.state === "terminé") {
@@ -313,7 +313,7 @@ async function renderQuality(card) {
   fill(card, h("h2", `Qualité de l'extrait SI : fiches suspectes (${rows.length})`));
   const boxes = [];
   if (rows.length) {
-    const lvl = { "identité invalide": "st-ko", "ligne de test probable": "st-av", "fiche incomplète": "" };
+    const lvl = { "identité invalide": "ko", "ligne de test probable": "av", "fiche incomplète": "" };
     put(card, h("p", "Lignes du SI qui ne ressemblent pas à un vrai vacataire. ", h("b", "« Exclure définitivement »"),
       " retire la fiche partout et ignorera automatiquement cette ligne dans tous les prochains extraits SI (réversible ci-dessous)."),
     h("div.scroll", h("table.simple", h("thead", h("tr", h("th", h("input", { type: "checkbox", "aria-label": "Tout cocher", onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) })),
@@ -322,7 +322,7 @@ async function renderQuality(card) {
       const b = h("input", { type: "checkbox", "data-id": r.id, "aria-label": "Choisir cette ligne", checked: r.niveau === "identité invalide" });
       boxes.push(b);
       return h("tr", h("td", b), h("td", h("a", { href: `#/fiche?id=${r.id}` }, `« ${r.nom || ""} ${r.prenom || ""} »`), h("div.small.muted", r.departement || "")),
-        h("td." + (lvl[r.niveau] || "x"), r.niveau), h("td.small", r.raisons.join(" ; ")),
+        h("td", pill(lvl[r.niveau], r.niveau)), h("td.small", r.raisons.join(" ; ")),
         h("td.nowrap", h("button.small", { onclick: async () => { await api(`/si-quality/${r.id}/keep`, { method: "POST" }); toast("Fiche confirmée : elle ne sera plus proposée.", "ok"); renderQuality(card); } }, "C'est un vrai vacataire")));
     })))),
     h("div.row", { style: "margin-top:.6rem" }, h("button.danger", { onclick: async () => {

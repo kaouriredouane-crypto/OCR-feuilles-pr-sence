@@ -73,9 +73,13 @@ def _run_import(state, bid, path, delete_after):
             anomalies.compute(db)
             with db.tx() as c:
                 c.execute("UPDATE source_bundle SET state='terminé' WHERE id=?", (bid,))
-            b = db.one("SELECT n_files, n_new_files FROM source_bundle WHERE id=?", (bid,))
+            b = db.one("SELECT n_files, n_new_files, n_moved, n_absent FROM source_bundle WHERE id=?", (bid,))
             if b:
                 op["label"] += f" : {b['n_files']} fichier(s), dont {b['n_new_files']} nouveau(x)"
+                if b["n_moved"]:
+                    op["label"] += f", {b['n_moved']} déplacé(s) ou renommé(s)"
+                if b["n_absent"]:
+                    op["label"] += f", {b['n_absent']} absent(s) du dossier"
     except Exception as e:                                    # message lisible pour l'utilisateur
         if isinstance(e, ValueError):                         # fichier refusé (ZIP endommagé…) : pas un bug (D-113)
             log.warning("import ZIP refusé : %s", type(e).__name__)
@@ -114,10 +118,26 @@ def import_into(state, bid, path):
                    os.path.getsize(path) if os.path.isfile(path) else None, bid))
     key = state.keys["pieces"]
     new = 0
+    gone = _covered_missing(db, bid, {n for n, _ in files})
+    moved_by_sha = {}
+    for d in gone.values():
+        moved_by_sha.setdefault(d["sha256"], []).append(d)
+    n_moved = 0
     for i, (name, k) in enumerate(files, 1):
         data = src.read(k)
         sha = hashlib.sha256(data).hexdigest()
         same = db.one("SELECT id FROM document WHERE rel_path=? AND sha256=? AND replaced_by IS NULL", (name, sha))
+        if same:
+            with db.tx() as c:                      # de retour dans le dossier : plus « absente »
+                c.execute("UPDATE document SET absent_since=NULL WHERE id=? AND absent_since IS NOT NULL", (same["id"],))
+        # 3.12 : même contenu qu'une pièce connue qui n'est plus à son ancien emplacement : déplacée ou renommée
+        prev = None
+        if not same and moved_by_sha.get(sha):
+            olds = moved_by_sha[sha]
+            prev = next((d for d in olds if os.path.basename(d["rel_path"]) == os.path.basename(name)), olds[0])
+            olds.remove(prev)
+            gone.pop(prev["id"], None)
+            n_moved += 1
         if not same:
             pp = piece_path(sha)
             full = os.path.join(paths.data_dir(), pp)
@@ -131,18 +151,48 @@ def import_into(state, bid, path):
                 did = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
                 # nouvelle version d'un fichier déjà connu (même chemin) : remplace l'ancienne,
                 # en gardant les rattachements faits à la main
-                for old in c.execute("SELECT id FROM document WHERE rel_path=? AND id<>? AND replaced_by IS NULL",
-                                     (name, did)).fetchall():
+                olds = c.execute("SELECT id FROM document WHERE rel_path=? AND id<>? AND replaced_by IS NULL",
+                                 (name, did)).fetchall()
+                if prev is not None:
+                    olds = list(olds) + [{"id": prev["id"]}]
+                for old in olds:
                     c.execute("UPDATE document SET replaced_by=? WHERE id=?", (did, old["id"]))
                     for ln in c.execute("SELECT teacher_id, kind FROM document_link WHERE document_id=? AND active=1 "
                                         "AND kind IN ('manuel','retiré')", (old["id"],)).fetchall():
                         c.execute("INSERT OR IGNORE INTO document_link(document_id, teacher_id, kind, created_at) "
                                   "VALUES (?,?,?,?)", (did, ln["teacher_id"], ln["kind"], now_iso()))
-            new += 1
+            if prev is None:
+                new += 1
         if i % 25 == 0 or i == len(files):
             with db.tx() as c:
-                c.execute("UPDATE source_bundle SET progress=?, n_files=?, n_new_files=? WHERE id=?",
-                          (i, i, new, bid))
+                c.execute("UPDATE source_bundle SET progress=?, n_files=?, n_new_files=?, n_moved=? WHERE id=?",
+                          (i, i, new, n_moved, bid))
+    _mark_absent(db, bid, gone)
+
+
+def _covered_missing(db, bid, names):
+    """3.12 : pièces d'un import précédent du MÊME dossier qui n'y sont plus. Un import précédent est « le même
+    dossier » si au moins la moitié de ses pièces encore en vigueur sont retrouvées, au même chemin, dans le nouvel
+    import (un ZIP de quelques fichiers ajoutés ne fait donc rien signaler). {document_id: ligne}."""
+    rows = db.q("SELECT id, bundle_id, rel_path, sha256 FROM document WHERE replaced_by IS NULL AND bundle_id<>?",
+                (bid,))
+    by_bundle = {}
+    for r in rows:
+        by_bundle.setdefault(r["bundle_id"], []).append(r)
+    out = {}
+    for docs in by_bundle.values():
+        found = sum(1 for d in docs if d["rel_path"] in names)
+        if found * 2 >= len(docs) and found:
+            out.update({d["id"]: d for d in docs if d["rel_path"] not in names})
+    return out
+
+
+def _mark_absent(db, bid, gone):
+    ts = now_iso()
+    with db.tx() as c:
+        for did in gone:
+            c.execute("UPDATE document SET absent_since=? WHERE id=? AND absent_since IS NULL", (ts, did))
+        c.execute("UPDATE source_bundle SET n_absent=? WHERE id=?", (len(gone), bid))
 
 
 def _json(o):

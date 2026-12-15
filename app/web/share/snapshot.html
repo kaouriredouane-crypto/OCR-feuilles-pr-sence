@@ -26,8 +26,15 @@ h2 { color: var(--primary); font-size: 1.05rem; } .grid2 { display: grid; grid-t
 .bar i { display: block; height: .9rem; background: #E06666; border-radius: 3px; }
 table { border-collapse: collapse; width: 100%; font-size: .88em; } th, td { border: 1px solid var(--border); padding: .25rem .4rem; text-align: left; vertical-align: top; }
 th { background: #e8f0f8; position: sticky; top: 0; } .wrap { max-height: 70vh; overflow: auto; }
-td.st-ok { background: #C6EFCE; } td.st-ko { background: #FFC7CE; } td.st-av { background: #FFC000; } td.st-corrige { background: #DDEBF7; } td.st-absent { color: #C00000; }
-tr.row-jaune td { background-color: #FFF2CC; } tr.row-bleu td { background-color: #DDEBF7; }
+.pill { --c: #127a3d; display: inline-flex; align-items: center; gap: .4rem; padding: .05rem .6rem .05rem .28rem; border-radius: 999px;
+  border: 1px solid #cdeed9; background: #effaf3; color: var(--c); font-weight: 600; white-space: nowrap; }
+.pill i { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--c); color: #fff;
+  font-style: normal; font-size: .66rem; font-weight: 800; }
+.p-ko { --c: #b4232f; background: #fdf1f2; border-color: #f6d3d7; } .p-av { --c: #925600; background: #fff7e8; border-color: #f3dbab; }
+.p-corrige { --c: #1d5fa8; background: #eef5fd; border-color: #cfe2f7; }
+.p-absent { --c: #59636f; background: #f4f5f7; border-color: #e1e5ea; font-weight: 500; } .p-absent i { background: #c0283a; }
+tr.row-jaune td:first-child { box-shadow: inset 3px 0 0 #e3a82b; } tr.row-bleu td:first-child { box-shadow: inset 3px 0 0 #4a8fd8; }
+@media print { .pill { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 @media print { header, .noprint { display: none; } .wrap { max-height: none; overflow: visible; } }
 </style>
 </head>
@@ -91,11 +98,13 @@ const BLOB = __BLOB__;
     }
     if (p.list) {
       const L = p.list;
+      const GL = { ok: "✓", ko: "✕", av: "!", absent: "✕", corrige: "✎" };
+      const pill = (st, t) => (st && GL[st] ? `<span class="pill p-${esc(st)}"><i aria-hidden="true">${GL[st]}</i>${t}</span>` : t);
       const cell = (r, k) => { const v = r[k]; if (k === "badges") return (v || []).join(", "); if ((k === "score" || k === "rib_score") && v !== null && v !== "" && v !== undefined) return v + " %"; return v; };
       html += `<div class="card"><h2 style="font-size:1.2rem">Liste des enseignants (${L.rows.length})</h2><p class="noprint"><input id="q" type="search" placeholder="Rechercher…" style="max-width:360px"></p>`
         + `<div class="wrap"><table><thead><tr>${L.columns.map((c) => `<th>${esc(c.title)}</th>`).join("")}</tr></thead><tbody id="tb">`
-        + L.rows.map((r) => `<tr${r._row ? ` class="row-${esc(r._row)}"` : ""}>${L.columns.map((c) => `<td${r._st[c.field] ? ` class="st-${esc(r._st[c.field])}"` : ""}>${esc(cell(r, c.field))}</td>`).join("")}</tr>`).join("")
-        + `</tbody></table></div><p class="small muted">Vert = conforme · orange = à vérifier · rouge = non conforme · texte rouge = pièce absente · ligne jaune = score &lt; 80 % · ligne bleue = validé puis modifié.</p></div>`;
+        + L.rows.map((r) => `<tr${r._row ? ` class="row-${esc(r._row)}"` : ""}>${L.columns.map((c) => `<td>${pill(r._st[c.field], esc(cell(r, c.field)))}</td>`).join("")}</tr>`).join("")
+        + `</tbody></table></div><p class="small muted">Pastilles : ✓ vert = conforme · ! orange = à vérifier · ✕ rouge = non conforme · ✕ gris = pièce absente · liseré jaune à gauche = score &lt; 80 % · liseré bleu = validé puis modifié.</p></div>`;
     }
     document.getElementById("main").innerHTML = html;
     const q = document.getElementById("q");
