@@ -123,6 +123,43 @@ def test_recto_ignore_le_can():
     assert E.cin_from_front("CAN 012345\nN 1765432") == "I765432"
 
 
+def _controle_illisible(t):
+    """Chiffre de contrôle global (fin de la ligne 2) illisible."""
+    l1, l2, l3 = t.split("\n")
+    return "\n".join([l1, l2[:29] + "D", l3])
+
+
+def test_mrz_remplissage_lu_comme_lettres():
+    l1, l2, l3 = mrz("ZZ999999").split("\n")
+    l2 = l2[:20] + "CEC" + l2[23:]                     # « <<< » lus « CEC » dans la zone de remplissage
+    m = E.parse_mrz("\n".join([l1, l2, l3 + "ACEE"]))
+    assert m["cin"] == "ZZ999999" and m["ok"]
+    assert m["prenom"] == "SAMIRA"                     # pas de lettres parasites après le prénom
+
+
+def test_cin_meme_numero_zone_mrz_et_carte(analyse):
+    """3.11 : contrôle global illisible, mais le n° de la zone MRZ et le n° imprimé « N° … » sont identiques."""
+    carte = "ROYAUME DU MAROC\nCARTE NATIONALE D'IDENTITE\nN° ZZ999999\n" + _controle_illisible(mrz("ZZ999999"))
+    v, _, _, _ = analyse([("cin.jpg", [page(carte)])])
+    assert v["cin"] == "ZZ999999"
+    # recto et verso sur deux pages de la même pièce
+    v, _, _, _ = analyse([("cin.pdf", [page("CARTE NATIONALE D'IDENTITE\nN° ZZ999999"),
+                                       page(_controle_illisible(mrz("ZZ999999")), n=2)])])
+    assert v["cin"] == "ZZ999999"
+
+
+def test_cin_numeros_differents_ou_convertis_reste_oui(analyse):
+    # n° différents : rien n'est écrit
+    carte = "CARTE NATIONALE D'IDENTITE\nN° ZZ999998\n" + _controle_illisible(mrz("ZZ999999"))
+    v, _, _, _ = analyse([("cin.jpg", [page(carte)])])
+    assert v["cin"] == "Oui"
+    # n° imprimé lu « Z2999999 » (Z pris pour 2) : la zone MRZ, convertie lettre → chiffre, donnerait aussi
+    # « Z2999999 » ; la comparaison se fait sur la zone MRZ telle que lue (« ZZ999999 ») : pas de confirmation
+    carte = "CARTE NATIONALE D'IDENTITE\nN° Z2999999\n" + _controle_illisible(mrz("ZZ999999"))
+    v, _, _, _ = analyse([("cin.jpg", [page(carte)])])
+    assert v["cin"] == "Oui"
+
+
 def test_cin_certain_sinon_oui(analyse):
     v, _, _, _ = analyse([("cin.jpg", [page("ROYAUME DU MAROC\nCARTE NATIONALE D'IDENTITE\nValable jusqu'au 01.01.2030\nN° B?X4.1", conf=55)])])
     assert v["cin"] == "Oui"

@@ -183,9 +183,12 @@ def parse_mrz(text):
     if l3:
         parts = l3.split("<<", 1)
         res["nom"] = parts[0].replace("<", " ").strip()
-        res["prenom"] = parts[1].replace("<", " ").strip() if len(parts) > 1 else ""
+        res["prenom"] = parts[1].split("<<")[0].replace("<", " ").strip() if len(parts) > 1 else ""
     if l2:
         l2 = l2.ljust(30, "<")[:30]
+        # 3.11 : zone de remplissage (positions 19 à 29) faite de « < » : un « < » lu C, E, K ou A y redevient « < »
+        if l2[18:29].count("<") >= 5:
+            l2 = l2[:18] + re.sub(r"[CEKA]", "<", l2[18:29]) + l2[29:]
         dob, ok1 = _fix_with_check(l2[0:6], l2[6])
         exp, ok2 = _fix_with_check(l2[8:14], l2[14])
         res["dob_ok"], res["exp_ok"] = ok1, ok2
@@ -215,6 +218,10 @@ def parse_mrz(text):
                 if head_l.isalpha():
                     lead_opts.append(head_l + tail)
             cin_cands = lead_opts
+            # 3.11 : n° tel que lu, sans aucune conversion lettre ↔ chiffre (sert seulement à la comparaison stricte
+            # avec le n° imprimé sur la carte)
+            if re.fullmatch(r"[A-Z]{1,2}\d{4,7}", raw):
+                res["brut"] = raw
         # chiffre de contrôle global (ligne 2, position 30) : départage les candidats
         if l2 and cin_cands:
             l2f = l2.ljust(30, "<")[:30]

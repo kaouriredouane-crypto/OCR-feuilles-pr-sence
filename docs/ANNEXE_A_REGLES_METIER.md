@@ -99,8 +99,12 @@ pièces officielles, la plus récente ; chaque conflit est écrit dans les obser
 - Zone MRZ (verso) : n° CIN validé par le **chiffre de contrôle global** ; dates validées par leur chiffre de
   contrôle ; un caractère illisible n'est corrigé **que s'il était illisible et que la correction est unique**.
 - Recto : « N° ZZ999999 » (jamais le « CAN 000000 ») ; confusions I/1, O/0, B/8, S/5 sur les lettres de tête.
-- **Colonne G : le n° seulement s'il est certain** (chiffres de contrôle, ou même n° lu sur deux pages) ; sinon
-  « Oui » (carte présente) ; « Non » si aucune carte. CIN expirée → observation. Nom de la MRZ différent → observation.
+- **Colonne G : le n° seulement s'il est certain** (chiffres de contrôle, ou même n° lu sur deux pages, ou — 3.11 —
+  même n° lu dans la zone MRZ **et** imprimé « N° … » sur la carte, caractère pour caractère, sans conversion lettre ↔
+  chiffre dans la zone MRZ) ; sinon « Oui » (carte présente) ; « Non » si aucune carte. CIN expirée → observation.
+  Nom de la MRZ différent → observation.
+- Zone de remplissage de la ligne 2 de la MRZ (positions 19 à 29, au moins 5 « < ») : C, E, K, A lus → « < » (3.11) ;
+  prénom de la MRZ arrêté au premier « << » (lettres parasites ignorées).
 
 ## A7. Autorisation (N–R)
 - Année universitaire « 20xx-20xx » ; heures en clair (FR/AR) ; **cohérence obligatoire : total = heures/semaine ×
@@ -288,3 +292,6 @@ verdict modifié**, les 66 tests inchangés et verts.
 3.9 (application, 14/12/2026, accord de l'utilisateur) : redressement des pages de travers avant lecture
 (`reader.skew_angle`, `_straighten`) — **aucune règle ni aucun verdict modifié** ; sur le corpus fictif dégradé
 (tests/qualite_ocr), pages inclinées lues justes à 99 % au lieu de 82 %.
+3.11 (application, 15/12/2026, accord de l'utilisateur) : **règle A6 modifiée** — n° de CIN certain aussi quand la
+zone MRZ et le n° imprimé sur la carte concordent strictement ; remplissage MRZ nettoyé. Corpus fictif : n° de CIN
+juste à 100 % au lieu de 83 %, aucune valeur fausse ; 3 tests ajoutés (`test_rib_cin.py`).

@@ -973,3 +973,16 @@ qu'après validation de l'utilisateur.
   remplacement d'une version publiée. Droit d'écriture limité à ce job (`contents: write`).
 - Méthode inscrite dans `CLAUDE.md` : une branche de travail à la fois, « Rebase and merge », VERSION + notes + décision
   à chaque livraison.
+
+### D-118 — N° de CIN : concordance zone MRZ / n° imprimé (3.11.0, accord de l'utilisateur le 15/12/2026)
+- **Constat (banc D-115)** : n° de CIN juste à 83 % ; les 8 à 10 échecs viennent du chiffre de contrôle global de la
+  MRZ mal lu (6 → 0, 4 → D) ou de « < » de remplissage lus C / E / K, alors que le n° est lu juste dans la MRZ **et**
+  au recto (« N° … »). Une seconde lecture ciblée de la MRZ (liste blanche de caractères, agrandissement) a été essayée :
+  gain irrégulier, non retenue.
+- **Règle A6 modifiée (accord)** : n° certain aussi si le n° imprimé sur la carte est identique, caractère pour
+  caractère, au n° de la zone MRZ **tel que lu** (`parse_mrz` → `brut`, sans conversion lettre ↔ chiffre ; la
+  conversion pourrait faire concorder deux lectures fausses : test dédié). Recto et verso sur deux pages d'une même
+  pièce comptent. Remplissage de la ligne 2 nettoyé ; prénom MRZ arrêté au premier « << ».
+- **Mesure** : n° de CIN 83 % → 100 % ; global 98,9 % → 100 % ; 0 faux. Référence du moteur inchangée (fixtures).
+  Limite assumée : deux zones mal lues à l'identique ne sont pas détectables (même principe que « même n° sur deux
+  pièces »).
