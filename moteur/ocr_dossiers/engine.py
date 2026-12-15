@@ -349,11 +349,14 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
 
     # ---- CIN
     cin_c, mrz_names = [], []
+    mrz_cands, recto = [], []          # 3.11 : n° de la zone MRZ et n° imprimé de la carte, lus séparément
     for p in pages:
         t = p["text"]
         if p["typ"] == "CIN":
             m = E.parse_mrz(t)
             if m:
+                if m.get("brut"):
+                    mrz_cands.append(m["brut"])
                 if m.get("cin"):
                     cin_c.append(Cand(m["cin"], SURE if m.get("ok") else LU, "CIN", None, p["file"] + str(p["page"])))
                 if m.get("nom"):
@@ -362,6 +365,7 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
                     notes.append(f"CIN expirée le {m['expiration'].strftime('%d/%m/%Y')}")
             f = E.cin_from_front(t)
             if f:
+                recto.append(f)
                 cin_c.append(Cand(f, _base_conf(p), "CIN", None, p["file"] + str(p["page"])))
         else:
             f = E.cin_labelled(t)
@@ -374,6 +378,13 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
             if any(o.src != c.src and _same(o.value, c.value) for o in cin_c):
                 sure = [c]
                 break
+    if not sure:
+        # 3.11 (avec accord) : chiffre de contrôle illisible, mais le n° de la zone MRZ et le n° imprimé sur la carte
+        # (« N° … », recto ou verso) sont lus séparément et identiques, caractère pour caractère, sans conversion
+        # lettre ↔ chiffre dans la zone MRZ : n° certain
+        both = next((f for f in recto if f in mrz_cands), None)
+        if both:
+            sure = [Cand(both, SURE, "CIN", None, "")]
     if sure:
         vals["cin"], confs["cin"] = sure[0].value, SURE
     elif "CIN" in types:

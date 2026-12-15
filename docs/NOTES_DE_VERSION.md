@@ -1,5 +1,13 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.11.0 — n° de CIN mieux lu
+- **N° de CIN** : il s'écrit maintenant aussi quand le chiffre de contrôle de la bande du bas de la carte est
+  illisible, à condition que le numéro de cette bande et le numéro imprimé « N° … » sur la carte soient identiques
+  (recto et verso compris, même sur deux pages). Sur les cartes d'essai abîmées, le numéro est trouvé dans 100 % des
+  cas au lieu de 83 %, sans aucune erreur. Si les deux numéros diffèrent, la cellule reste « Oui » : à vérifier.
+- Moins de remarques « nom sur la CIN différent » à tort (lettres parasites lues après le prénom).
+- Les dossiers déjà lus gardent leurs résultats jusqu'à leur prochaine lecture (« Relancer l'OCR »).
+
 ## 3.10.0 — ergonomie et accessibilité
 - **Fiche enseignant** : le filtre global est replié sur une ligne (« Filtre global ▾ », un clic le déplie) ; les
   valeurs lues et la visionneuse remontent dans l'écran.
