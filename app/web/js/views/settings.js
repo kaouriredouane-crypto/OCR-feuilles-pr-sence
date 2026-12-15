@@ -233,7 +233,7 @@ const EDITORS = {
     fill(box, h("div.card", h("h2", "Seuils"),
       h("label.field", { for: "th-score" }, "Score de fiabilité minimal (%)",
         h("small", "En dessous, la ligne est surlignée en jaune dans la grille et dans l'Excel, et le dossier est proposé au retraitement."), s),
-      h("p.small.muted", "Les couleurs des statuts restent celles de l'Excel (vert, orange, rouge, jaune, bleu)."),
+      h("p.small.muted", "Les statuts s'affichent en pastilles (vert, orange, rouge, gris, bleu) ; l'export Excel garde ses couleurs d'origine."),
       saveBar("thresholds", () => ({ score_threshold: Number(s.value) }), redraw)), historyCard("thresholds", d, redraw));
   },
 };
@@ -274,7 +274,7 @@ async function renderAppearance(body) {
   fill(body, h("div.card", h("h2", "Apparence"),
     h("p", "Thème"), skins,
     h("p", "Mode", h("br"), themes),
-    h("p.small.muted", "Les trois thèmes gardent les couleurs des statuts de l'Excel, en clair comme en sombre. Le thème s'affiche dès le clic ; « Enregistrer » le garde."),
+    h("p.small.muted", "Les trois thèmes gardent les mêmes pastilles de statut, en clair comme en sombre. Le thème s'affiche dès le clic ; « Enregistrer » le garde."),
     h("p", "Fond d'écran", h("br"), bgs),
     h("label.field", { for: "ap-color" }, "Couleur principale", h("small", "Par défaut, celle du thème. Une couleur choisie remplace l'accent et le bandeau de l'Accueil ; une couleur trop claire est refusée (texte blanc illisible)."),
       h("label.row", { style: "font-weight:400" }, custom, "Choisir ma propre couleur"), h("div.row", color)),

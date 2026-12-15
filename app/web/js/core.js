@@ -177,6 +177,19 @@ export function filterQuery(f = getFilters()) {
 }
 
 export const STATUS_ICON = { ok: "✓", ko: "✗", av: "⚠", absent: "✗", corrige: "✎" };
+// 3.12 (D-120) : statut de contrôle en pastille (icône dans une pastille + texte ; jamais la couleur seule)
+const PILL_GLYPH = { ok: "✓", ko: "✕", av: "!", absent: "✕", corrige: "✎" };
+const PILL_SR = { ok: "conforme", ko: "non conforme", av: "à vérifier", absent: "absent", corrige: "corrigé" };
+export function pill(st, text) {
+  if (!st || !PILL_GLYPH[st]) return h("span", text);
+  return h("span.pill.p-" + st, h("i", { "aria-hidden": "true" }, PILL_GLYPH[st]), h("span.sr-only", PILL_SR[st] + " : "), h("span.pill-t", text));
+}
+export function scoreBar(v) {
+  const n = Number(v);
+  if (v === null || v === undefined || v === "" || Number.isNaN(n)) return h("span", v === null || v === undefined ? "" : String(v));
+  const c = n >= 80 ? "hi" : n >= 50 ? "mid" : "lo";
+  return h("span.score-cell", h("span.score-bar." + c, { "aria-hidden": "true" }, h("i", { style: `width:${Math.max(0, Math.min(100, n))}%` })), `${n} %`);
+}
 export const BADGE_CLASS = { "Nouveau": "nouveau", "Modifié SI": "modifie", "Sorti": "sorti", "Validé": "valide", "Corrigé": "corrige",
   "Validé puis modifié": "valide-modifie", "Actif période en cours": "periode", "Ajouté à la main": "manuel" };
 export const badge = (b) => h("span.badge." + (BADGE_CLASS[b] || "sorti"), b);

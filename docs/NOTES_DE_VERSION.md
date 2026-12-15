@@ -1,5 +1,21 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.12.0 — dossier de pièces partagé, nouveaux codes couleurs
+- **Codes couleurs de contrôle redessinés** : chaque statut s'affiche en pastille, une icône pleine (✓ conforme,
+  ! à vérifier, ✕ non conforme, ✕ gris pour une pièce absente, ✎ corrigé) avec le texte sur une teinte douce. Fini les
+  aplats vifs : les lignes restent blanches, et « score < 80 % » ou « validé puis modifié » se lisent à un liseré jaune
+  ou bleu à gauche de la ligne. Le score s'accompagne d'une petite barre. Même rendu dans la fiche, les périodes, le
+  partage et l'instantané, dans les 3 thèmes, en clair comme en sombre. **L'export Excel garde ses couleurs d'origine.**
+- **Fichiers déplacés ou renommés** : quand vous réimportez le dossier partagé (Drive…) et qu'un collègue a déplacé ou
+  renommé une pièce, l'application la reconnaît à son contenu : pas de doublon, pas de nouvelle lecture OCR, et les
+  rattachements faits à la main suivent la pièce.
+- **Fichiers disparus** : une pièce qui n'est plus dans le dossier réimporté n'est **jamais retirée** automatiquement.
+  Elle est signalée dans « À traiter » (« Pièce absente du dossier partagé ») et marquée « absente du dossier partagé »
+  dans la visionneuse. Vous décidez : la garder (« Ignorer… ») ou la supprimer. Si elle revient, le signalement
+  disparaît seul.
+- Le résumé de l'import indique combien de fichiers ont été déplacés ou renommés et combien sont absents.
+- Un ZIP de quelques fichiers ajoutés ne fait rien signaler : seul un réimport du même dossier compare les absences.
+
 ## 3.11.0 — n° de CIN mieux lu
 - **N° de CIN** : il s'écrit maintenant aussi quand le chiffre de contrôle de la bande du bas de la carte est
   illisible, à condition que le numéro de cette bande et le numéro imprimé « N° … » sur la carte soient identiques

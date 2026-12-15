@@ -1,6 +1,6 @@
 // Fiche enseignant : valeurs (corrections historisées), validation, anomalies, autorisations, historique,
 // et visionneuse des pièces avec zones surlignées. Raccourcis : J / K (suivant / précédent), Ctrl+Entrée (valider).
-import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, STATUS_ICON, badge, teacherPicker, sizeFR } from "../core.js";
+import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, badge, pill, teacherPicker, sizeFR } from "../core.js";
 import { makeViewer } from "./fiche_viewer.js";
 import { waitJob, STILL_READING } from "./fiche_jobs.js";
 import { setTransition, stamp, ocrLive, ribAssist } from "../motion.js";
@@ -92,8 +92,7 @@ function renderLeft(left) {
     F.anomalies.length ? h("div.card", h("h2", `À traiter (${F.anomalies.length})`), anomaliesList()) : null,
     h("div.card", h("h2", "Observations du moteur"), F.notes.length ? h("ul", F.notes.map((n) => h("li", n))) : h("p.muted", "Aucune.")),
     h("div.card", h("h2", `Autorisation ${F.autorisations.annee_courante}`),
-      F.autorisations.verdict ? h("p" + (F.autorisations.etat ? ".st-" + F.autorisations.etat : ""), { style: "padding:.3rem .5rem" },
-        `${STATUS_ICON[F.autorisations.etat] || ""} ${F.autorisations.verdict}`) : h("p.muted", "Pas encore traité."),
+      F.autorisations.verdict ? h("p", pill(F.autorisations.etat, F.autorisations.verdict)) : h("p.muted", "Pas encore traité."),
       F.autorisations.historique.length ? h("table.simple.small", h("thead", h("tr", ["Année", "Date", "Heures", "Pièce"].map((x) => h("th", x)))),
         h("tbody", F.autorisations.historique.map((a) => h("tr", h("td", (a.annee || "illisible") + (a.annee_source === "à vérifier" ? " (déduite)" : "")),
           h("td", a.date ? dateFR(a.date) : ""), h("td", a.encadrement ? "encadrement" : a.total_h ? `${a.total_h} h` : ""),
@@ -162,7 +161,7 @@ function valuesTable() {
     const corr = F.overrides[k];
     const label = isAut ? `Autorisation ${F.autorisations.annee_courante}` : (F.labels[k] || k);
     const tr = h("tr", h("td", label),
-      h("td" + (st ? ".st-" + st : ""), st && STATUS_ICON[st] ? STATUS_ICON[st] + " " : "", String(v === "" ? "—" : v) + (["score", "rib_score"].includes(k) && v !== "" ? " %" : ""),
+      h("td", pill(st, String(v === "" ? "—" : v) + (["score", "rib_score"].includes(k) && v !== "" ? " %" : "")),
         corr ? h("div.small.muted", `✎ corrigé le ${dateFR(corr.at)}${corr.verified ? " – saisie manuelle vérifiée" : ""}${corr.comment ? " – " + corr.comment : ""} (OCR : ${corr.ocr || "vide"})`) : null),
       h("td.nowrap",
         h("button.icon", { title: "Voir la pièce source", "aria-label": `Voir la pièce source : ${label}`, onclick: () => showSource(k, v) }, "🔍"),

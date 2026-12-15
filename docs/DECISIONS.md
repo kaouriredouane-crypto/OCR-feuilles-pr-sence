@@ -986,3 +986,27 @@ qu'après validation de l'utilisateur.
 - **Mesure** : n° de CIN 83 % → 100 % ; global 98,9 % → 100 % ; 0 faux. Référence du moteur inchangée (fixtures).
   Limite assumée : deux zones mal lues à l'identique ne sont pas détectables (même principe que « même n° sur deux
   pièces »).
+
+### D-119 — Dossier de pièces partagé : déplacés reconnus, absents signalés (3.12.0, choix de l'utilisateur le 15/12/2026)
+- **Besoin** : le dossier Drive est partagé ; des collègues déplacent, renomment, suppriment des fichiers entre deux
+  imports. Avant : un fichier déplacé devenait une nouvelle pièce (doublon) ; un fichier disparu restait sans signal.
+- **Choix « Signaler »** : même contenu (SHA-256) qu'une pièce d'un import précédent du même dossier, absente de son
+  ancien chemin → pièce **remplacée** par la nouvelle (`replaced_by`), rattachements manuels / retraits recopiés, pas
+  de relecture (cache OCR par contenu). Pièce disparue → `document.absent_since` + anomalie `piece_absente`
+  (« à vérifier ») ; jamais retirée ; le drapeau s'efface si le fichier revient.
+- **« Même dossier »** : un import précédent est comparé seulement si au moins la moitié de ses pièces en vigueur sont
+  retrouvées au même chemin (un petit ZIP d'ajouts ne signale rien). Si l'ancien chemin existe encore, la copie est
+  une vraie copie : les deux pièces restent.
+- **Schéma (migration 10)** : `document.absent_since`, `source_bundle.n_moved`, `source_bundle.n_absent` — ajouts de
+  colonnes uniquement, compatibles avec les sauvegardes existantes. Import annulable depuis le journal des opérations.
+
+### D-120 — Statuts à l'écran en pastilles (3.12.0, choix de l'utilisateur le 15/12/2026)
+- **Demande** : codes couleurs « plus élégants, plus premium ». Trois maquettes (pastille, liseré, tonal) sur données
+  fictives ; choix : **pastille**.
+- **Écran** : `pill(st, texte)` (core.js) — disque plein avec icône (✓ ! ✕ ✎) + texte, teinte douce et bordure fine ;
+  texte lu par les lecteurs d'écran (« conforme : … »). Pièce absente : pastille grise à icône rouge (distincte du non
+  conforme). Lignes : liseré gauche 3 px (jaune = score < 80 %, bleu = validé puis modifié) au lieu de l'aplat. Score :
+  mini-barre (vert ≥ 80, orange ≥ 50, rouge). Jetons `--p-*` redéfinis en sombre ; contrastes AA vérifiés (audit axe,
+  3 thèmes × clair / sombre).
+- **Inchangé** : les exports Excel / PDF gardent la palette du modèle (MASTER_PROMPT § 11 amendé), tests de couleurs
+  Excel intacts. Les classes `.st-*` restent (teintes douces) pour le diagnostic.

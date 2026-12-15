@@ -1,5 +1,5 @@
 // Onglet Enseignants : grille (défilement virtuel), colonnes au choix, tri, filtres, recherche, couleurs de l'Excel.
-import { api, h, toast, showError, modal, getFilters, filterQuery, download, STATUS_ICON, badge, dateFR, put } from "../core.js";
+import { api, h, toast, showError, modal, getFilters, filterQuery, download, badge, dateFR, put, pill, scoreBar } from "../core.js";
 import { markShared } from "../motion.js";
 
 const COLS_KEY = "cd-colonnes";
@@ -21,15 +21,12 @@ function fmtCell(cell) {
   const st = (row._st || {})[f];
   const el = cell.getElement();
   el.classList.remove("st-ok", "st-ko", "st-av", "st-absent", "st-corrige");
-  if (st) el.classList.add("st-" + st);
   if (f === "badges") return (v || []).map((b) => badge(b).outerHTML).join("");
   let txt = v === null || v === undefined ? "" : String(v);
-  if (f === "score" || f === "rib_score") txt = txt === "" ? "" : `${txt} %`;
+  if ((f === "score" || f === "rib_score") && st) txt = txt === "" ? "" : `${txt} %`;
   if (f === "traite_le") txt = dateFR(v);
-  const span = document.createElement("span");
-  if (st && STATUS_ICON[st]) span.append(Object.assign(document.createElement("span"), { className: "ico-st", textContent: STATUS_ICON[st], ariaHidden: "true" }));
-  span.append(txt);
-  return span;
+  if ((f === "score" || f === "rib_score") && !st) return scoreBar(v);
+  return st ? pill(st, txt) : txt;
 }
 
 export async function render(main) {
@@ -44,8 +41,9 @@ export async function render(main) {
       h("button", { onclick: exportSelection }, "Exporter la sélection (format modèle OCR)"),
       h("button", { onclick: reprocessSelection }, "Relancer l'OCR de la sélection"),
       h("button", { onclick: validateSelection }, "Valider la sélection"), count),
-    h("p.small.muted", "Légende : ✓ vert = conforme / certain · ⚠ orange = à vérifier · ✗ rouge = non conforme ou absent · ",
-      "ligne jaune = score < 80 % · ligne bleue = validé puis modifié. Cliquez sur une ligne pour ouvrir la fiche ; Ctrl/Maj + clic pour une sélection multiple."),
+    h("p.small.muted.legend", "Légende : ", pill("ok", "conforme / certain"), " ", pill("av", "à vérifier"), " ", pill("ko", "non conforme"), " ",
+      pill("absent", "absent"), " ", pill("corrige", "corrigé"), " · ", h("span.mark.m-jaune", "score < 80 %"), " ", h("span.mark.m-bleu", "validé puis modifié")),
+    h("p.small.muted", "Cliquez sur une ligne pour ouvrir la fiche ; Ctrl/Maj + clic pour une sélection multiple."),
     gridEl);
   const kpi = new URLSearchParams(location.hash.split("?")[1] || "").get("kpi");
   if (kpi) {

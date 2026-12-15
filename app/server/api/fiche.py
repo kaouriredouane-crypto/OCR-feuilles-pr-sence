@@ -65,7 +65,8 @@ def fiche(db, tid):
         read = bool(pages) or os.path.exists(cache_path(d["cache_key"]))     # 3.5 : pièce jamais lue → signalée
         err = None if read else db.val("SELECT error FROM reserve_read_error WHERE document_id=?", (d["id"],))
         docs.append({"id": d["id"], "rel_path": d["rel_path"], "ext": d["ext"], "pages": pages, "read": read,
-                     "forced_doc": forced.get((d["id"], None)), "read_error": err})
+                     "forced_doc": forced.get((d["id"], None)), "read_error": err,
+                     "absent_since": d.get("absent_since")})
     hist = authorizations.by_teacher(db, tid)
     cur = authorizations.current_year(db)
     av, ae = authorizations.verdict(hist, cur)

@@ -1,6 +1,6 @@
 // Onglet Périodes et autorisations : année en cours et semestres, listes d'activité, suivi par période,
 // contrôle des autorisations par année universitaire.
-import { api, h, fill, put, toast, showError, confirmBox, dateTimeFR, setFilters, getFilters, STATUS_ICON, teacherPicker } from "../core.js";
+import { api, h, fill, put, toast, showError, confirmBox, dateTimeFR, setFilters, getFilters, pill, teacherPicker } from "../core.js";
 
 let S, ctx;
 const cards = {};
@@ -199,7 +199,7 @@ async function renderAut(annee, perimetre) {
     const v = q.value.toLowerCase(); tbody.querySelectorAll("tr").forEach((tr) => tr.classList.toggle("hidden", !tr.textContent.toLowerCase().includes(v)));
   } });
   const tbody = h("tbody", r.rows.map((x) => h("tr", h("td", `${x.nom || ""} ${x.prenom || ""}`), h("td.small", x.departement || ""),
-    h("td" + (x.etat ? ".st-" + x.etat : ""), x.etat ? STATUS_ICON[x.etat] + " " : "", x.verdict),
+    h("td", pill(x.etat, x.verdict)),
     h("td.small", x.annees), h("td.small", x.fichiers.join(", ")))));
   fill(cards.aut, h("h2", "Autorisations ", sel, " ", per),
     h("div.kpis", kpi(c.ok, `autorisation ${annee} présente`), kpi(c.av, "à vérifier"), kpi(c.ko, "absente ou d'une autre année"),

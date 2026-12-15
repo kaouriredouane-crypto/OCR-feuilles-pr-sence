@@ -204,4 +204,12 @@ CREATE TABLE activity_override (
 CREATE INDEX ix_activity_override ON activity_override(period_id, enabled)
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8), (9, M9)]
+# Version 3.12 : dossier de pièces partagé (Drive) réimporté en entier — fichier déplacé / renommé reconnu à son
+# contenu (l'ancienne entrée est remplacée), fichier disparu du dossier signalé (« absent du dernier import »).
+M10 = """
+ALTER TABLE document ADD COLUMN absent_since TEXT;
+ALTER TABLE source_bundle ADD COLUMN n_moved INTEGER DEFAULT 0;
+ALTER TABLE source_bundle ADD COLUMN n_absent INTEGER DEFAULT 0
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8), (9, M9), (10, M10)]
