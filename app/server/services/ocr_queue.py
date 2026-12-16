@@ -52,6 +52,24 @@ def cached_pages(state, ck):
     return pages
 
 
+def fresh_pages(state, doc):
+    """Pages en cache lues selon les règles actuelles, y compris la couche texte invisible (D-121) ; sinon None (la
+    pièce doit être relue). Une pièce vérifiée sans couche invisible est marquée à jour dans le cache (une seule fois)."""
+    pages = cached_pages(state, doc["cache_key"])
+    if pages is None:
+        return None
+    from ocr_dossiers.reader import TEXT_VERSION
+    if any(p.get("method") == "texte" and p.get("txtv") != TEXT_VERSION for p in pages if isinstance(p, dict)):
+        try:
+            data = bundles.read_piece(state, doc)
+        except Exception:
+            return pages                     # pièce absente des données : on garde la lecture existante
+        if engine.text_layer_stale(pages, doc["rel_path"], data):
+            return None
+        cache_put(state, doc["cache_key"], pages)
+    return pages
+
+
 def _set_read_error(db, ck, why):
     """Erreur de lecture mémorisée pour chaque pièce de ce contenu (affichée sur la fiche, 3.5.3)."""
     with db.tx() as c:
@@ -411,7 +429,7 @@ class OcrRunner:
         ot = {"teacher": task["teacher_id"], "docs": docs, "pages": {}}
         open_tasks[task_id] = ot
         for d in docs:
-            pages = cached_pages(self.state, d["cache_key"])
+            pages = fresh_pages(self.state, d)          # 3.13 : relit aussi les scans à couche invisible
             if pages is not None:
                 ot["pages"][d["id"]] = pages
                 continue

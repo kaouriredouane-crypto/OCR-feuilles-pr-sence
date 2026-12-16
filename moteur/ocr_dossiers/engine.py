@@ -123,6 +123,27 @@ def _needs_sig(pages):
                for p in pages)
 
 
+def text_layer_stale(pages, name, data):
+    """3.13 (D-121) : pages « texte du PDF » lues avant la règle de la couche invisible. Le PDF est rouvert (sans OCR,
+    rapide) : si une de ces pages n'a qu'une couche invisible (lecture d'un copieur), True → le fichier est relu ;
+    sinon les pages sont marquées à jour (txtv) et False (l'appelant peut réenregistrer le cache)."""
+    from .reader import TEXT_VERSION, invisible_layer
+    old = [p for p in pages if isinstance(p, dict) and p.get("method") == "texte" and p.get("txtv") != TEXT_VERSION]
+    if not old:
+        return False
+    if name.lower().endswith(".pdf"):
+        try:
+            import fitz
+            doc = fitz.open(stream=data, filetype="pdf")
+            if any(invisible_layer(doc[p["page"] - 1]) for p in old if 0 < p.get("page", 0) <= len(doc)):
+                return True
+        except Exception:
+            return True
+    for p in old:
+        p["txtv"] = TEXT_VERSION
+    return False
+
+
 def _worker_init(tessdata):
     from . import reader
     reader.set_tessdata(tessdata)
@@ -158,7 +179,7 @@ def read_all(source, keys_names, tessdata, progress=None, workers=None):
             try:
                 with open(cpath, encoding="utf-8") as fh:
                     cached = json.load(fh)
-                if not _needs_sig(cached):
+                if not _needs_sig(cached) and not text_layer_stale(cached, name, data):
                     results[key] = cached
                     continue
             except Exception:

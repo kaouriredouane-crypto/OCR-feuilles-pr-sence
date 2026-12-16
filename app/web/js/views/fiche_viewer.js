@@ -108,7 +108,8 @@ export function makeViewer(box, deps) {
     (deps.docTypes() || []).map((t) => h("option", { value: t.typ, selected: chosen === t.typ }, t.label)));
     const all = h("input", { type: "checkbox", id: "reclass-all", checked: keep ? keep.all : false,
       onchange: () => { pending = { did: d.id, page, typ: sel.value, all: all.checked }; } });
-    fill(reclassBar, h("span.small.muted", (p.typ ? `Page ${page} reconnue comme « ${labels[p.typ] || p.typ} »` : `Page ${page} pas encore lue`) + `${p.forced ? " (type imposé à la main : " + (labels[p.forced] || p.forced) + ")" : ""}. Type de la page :`),
+    fill(reclassBar, h("span.small.muted", (p.typ ? `Page ${page} reconnue comme « ${labels[p.typ] || p.typ} »` : `Page ${page} pas encore lue`) + `${p.forced ? " (type imposé à la main : " + (labels[p.forced] || p.forced) + ")" : ""}` +
+      (p.method === "texte" ? " – texte du PDF" : p.method === "ocr" ? " – lue par l'OCR" : "") + ". Type de la page :"),
       sel, h("label.small", all, " toute la pièce"),
       h("button.small", { id: "reclass-go", onclick: async () => {
         try {
@@ -116,7 +117,8 @@ export function makeViewer(box, deps) {
           pending = null;
           if (r.reanalysed) toast("Pièce reclassée : dossier recalculé.", "ok");
           else if (r.queued) {
-            toast(`Type enregistré. ${r.unread} pièce(s) du dossier n'avaient jamais été lues : lecture en cours, puis recalcul…`, "ok");
+            toast(r.unread ? `Type enregistré. ${r.unread} pièce(s) du dossier n'avaient jamais été lues : lecture en cours, puis recalcul…`
+              : "Type enregistré. Des pièces du dossier sont relues par l'OCR (règle de lecture mise à jour), puis recalcul…", "ok");
             if (await waitJob()) toast("Pièces lues : dossier recalculé avec le type choisi.", "ok");
             else toast(STILL_READING, "error");
           } else toast("Type enregistré. Un traitement OCR est déjà en cours : cliquez sur « Lire maintenant » à sa fin pour recalculer ce dossier.", "ok");

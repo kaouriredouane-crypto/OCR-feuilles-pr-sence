@@ -1,0 +1,51 @@
+"""3.13 (D-121) : une correction manuelle (type de page, changement d'enseignant) recalcule le dossier tout de suite si
+ses pièces sont lues selon les règles actuelles ; sinon la lecture OCR des pièces à relire est lancée (ex. scan d'un
+copieur lu avant la règle de la couche texte invisible)."""
+import os
+import sys
+
+from .conftest import make_si_xlsx, si_row
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from test_couche_invisible import MAUVAISE_LECTURE, _pdf_scanne  # noqa: E402
+
+
+def _dossier(st, tmp_path, pdf):
+    from server.services import bundles as B
+    from server.services import si_import as S
+    from server.services.ocr_queue import cache_put
+    with open(make_si_xlsx(tmp_path / "si.xlsx", [si_row("FICTIF", "Youssef", "ZZ100001")]), "rb") as fh:
+        S.commit(st.db, S.create_draft(st.db, "si.xlsx", fh.read()))
+    d = tmp_path / "src"
+    d.mkdir()
+    (d / "FICTIF_Youssef_scan.pdf").write_bytes(pdf)
+    _bid, th = B.start_import(st, str(d))
+    th.join(60)
+    tid = st.db.val("SELECT id FROM teacher WHERE nom='FICTIF'")
+    doc = B.teacher_documents(st.db, tid)[0]
+    # lecture faite avec une version précédente (avant la règle de la couche invisible)
+    cache_put(st, doc["cache_key"], [{"text": MAUVAISE_LECTURE, "method": "texte", "conf": 100, "page": 1, "zones": {}}])
+    return tid, doc
+
+
+def test_correction_sur_scan_de_copieur_relance_la_lecture(unlocked, tmp_path):
+    from server.services import reclass as RC
+    st = unlocked
+    tid, doc = _dossier(st, tmp_path, _pdf_scanne(texte_invisible=MAUVAISE_LECTURE))
+    RC.set_page_type(st.db, doc["id"], 1, "CIN")
+    assert RC.refresh(st, tid) == "lecture"
+    job = st.db.one("SELECT * FROM ocr_job ORDER BY id DESC LIMIT 1")
+    assert job["scope"] == "sélection"
+    assert [r["teacher_id"] for r in st.db.q("SELECT teacher_id FROM ocr_task WHERE job_id=?", (job["id"],))] == [tid]
+
+
+def test_correction_sur_vrai_pdf_texte_recalcule_tout_de_suite(unlocked, tmp_path):
+    from ocr_dossiers.reader import TEXT_VERSION
+    from server.services import reclass as RC
+    from server.services.ocr_queue import cache_get
+    st = unlocked
+    tid, doc = _dossier(st, tmp_path, _pdf_scanne(texte_visible=MAUVAISE_LECTURE))
+    RC.set_page_type(st.db, doc["id"], 1, "CIN")
+    assert RC.refresh(st, tid) == "recalculé"
+    assert not st.db.q("SELECT id FROM ocr_job")
+    assert cache_get(st, doc["cache_key"])[0]["txtv"] == TEXT_VERSION        # vérifiée une fois pour toutes

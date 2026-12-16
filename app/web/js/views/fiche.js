@@ -425,8 +425,12 @@ async function movePiece(did) {
   const to = none.checked ? null : pick.id();
   if (!none.checked && !to) return toast("Choisissez un enseignant dans la liste proposée.", "error");
   try {
-    await api(`/documents/${did}/move`, { method: "POST", body: { from_teacher: tid, to_teacher: to } });
+    const r = await api(`/documents/${did}/move`, { method: "POST", body: { from_teacher: tid, to_teacher: to } });
     toast(to ? "Pièce rattachée à l'autre enseignant." : "Pièce remise dans les fichiers non attribués.", "ok");
+    if (Object.values(r.recalculated || {}).some((v) => !v)) {     // pièces à lire ou à relire (D-121)
+      toast("Lecture OCR des pièces concernées en cours, puis recalcul du dossier…", "ok");
+      if (!(await waitJob(180))) toast(STILL_READING, "error");
+    }
     await reloadFiche();
     const n = F.documents.find((x) => x.pages.length) || F.documents[0];
     if (n) viewer.open(n.id, (n.pages[0] || { page_no: 1 }).page_no);

@@ -15,7 +15,14 @@ Chaque règle a été demandée ou validée par l'utilisateur. Les tests corresp
 - **Tous les fichiers d'un même enseignant sont lus** ; fichiers non attribués listés à part.
 
 ## A2. Lecture
-- PDF avec couche texte (≥ 40 caractères) : texte natif (fiable à 100 %). Sinon rendu 300 dpi + OCR.
+- PDF avec couche texte **visible** (≥ 40 caractères) : texte natif (fiable à 100 %). Sinon rendu 300 dpi + OCR.
+  **3.13 (D-121, accord de l'utilisateur)** : une couche texte surtout **invisible** (mode de rendu 3 : lecture posée
+  sous l'image par un copieur ou un logiciel de numérisation) est ignorée ; la page est lue par l'OCR comme une page
+  scannée. Une pièce lue avant cette règle est vérifiée (PDF rouvert, sans OCR) et relue seulement si elle a une telle
+  couche [tests/test_couche_invisible.py].
+- Correction manuelle (type de page imposé, pièce changée d'enseignant) : recalcul immédiat si toutes les pièces du
+  dossier sont lues selon les règles actuelles ; sinon lecture OCR des pièces non lues ou à relire, puis recalcul
+  [tests/app/test_relecture_correction.py].
 - OCR Tesseract : détection d'orientation (OSD) ; on essaie la page telle quelle, puis la rotation OSD, puis (si la
   qualité reste < 60) les autres rotations ; on garde la meilleure. Langue `ara+fra` si écriture arabe détectée,
   sinon `fra+ara`. Modèles `tessdata_best` pour fra/ara.
@@ -295,3 +302,5 @@ verdict modifié**, les 66 tests inchangés et verts.
 3.11 (application, 15/12/2026, accord de l'utilisateur) : **règle A6 modifiée** — n° de CIN certain aussi quand la
 zone MRZ et le n° imprimé sur la carte concordent strictement ; remplissage MRZ nettoyé. Corpus fictif : n° de CIN
 juste à 100 % au lieu de 83 %, aucune valeur fausse ; 3 tests ajoutés (`test_rib_cin.py`).
+3.13 (application, 16/12/2026, accord de l'utilisateur) : **règle A2 modifiée** — couche texte invisible d'un PDF
+scanné ignorée (page lue par l'OCR) ; une correction manuelle relance la lecture des pièces à relire. 6 tests ajoutés.

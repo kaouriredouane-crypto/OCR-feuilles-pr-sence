@@ -1010,3 +1010,16 @@ qu'après validation de l'utilisateur.
   3 thèmes × clair / sombre).
 - **Inchangé** : les exports Excel / PDF gardent la palette du modèle (MASTER_PROMPT § 11 amendé), tests de couleurs
   Excel intacts. Les classes `.st-*` restent (teintes douces) pour le diagnostic.
+
+### D-121 — Couche texte invisible ignorée, relecture après correction manuelle (3.13.0, accord du 16/12/2026)
+- **Constat (capture de l'utilisateur, données non conservées)** : CIN nette non reconnue, n° non lu, même après
+  « type imposé : Carte d'identité ». Cause reproduite sur pièce fictive : PDF de copieur avec couche texte invisible
+  (mode de rendu 3) de mauvaise qualité, prise pour du « texte natif fiable » (A2) ; Tesseract n'était jamais lancé et
+  le reclassement recalculait sur ce même texte.
+- **Règle A2 modifiée (accord)** : `reader.invisible_layer(page)` — caractères invisibles ≥ caractères visibles →
+  page traitée comme scannée (OCR). `TEXT_VERSION = 2` sur les pages texte.
+- **Pièces déjà lues** : pas d'invalidation globale du cache (l'historique des autorisations, la réserve… s'en
+  servent). `engine.text_layer_stale` rouvre le PDF (sans OCR) : couche invisible → relu ; sinon marqué à jour.
+  Appliqué par la file OCR (`fresh_pages`) et par `engine.read_all`.
+- **Correction manuelle** : `reclass.refresh` (type de page) et `profiles.move_document` (changement d'enseignant) :
+  recalcul immédiat si tout est à jour, sinon une lecture OCR « sélection » des dossiers concernés.

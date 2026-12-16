@@ -88,12 +88,18 @@ def move_document(state, did, from_tid, to_tid):
     bundles.unassign(db, did, from_tid)
     if to_tid is not None:
         bundles.assign(db, did, to_tid)
+    from . import ocr_queue as Q
     from .reclass import reanalyse_now
-    done = {}
-    for t in (from_tid, to_tid):
-        if t is not None:
-            done[t] = reanalyse_now(state, t)
-    return done
+    # recalcul immédiat si les pièces sont lues selon les règles actuelles ; sinon une seule lecture OCR pour les
+    # dossiers concernés (pièces jamais lues ou à relire, D-121)
+    need = [t for t in (from_tid, to_tid) if t is not None and not reanalyse_now(state, t, fresh=True)]
+    if need:
+        try:
+            Q.create_job(state, "sélection", need)
+        except ValueError:                  # traitement déjà en cours : recalcul avec les lectures disponibles
+            for t in need:
+                reanalyse_now(state, t)
+    return {t: t not in need for t in (from_tid, to_tid) if t is not None}
 
 
 # ---- suppression (3.5.3, D-105) : réversible par le journal des opérations (rien n'est effacé du disque)
