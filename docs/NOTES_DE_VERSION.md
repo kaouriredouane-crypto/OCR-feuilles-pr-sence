@@ -1,5 +1,14 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.14.0 — n° de CIN des nouvelles cartes, relance depuis la fiche
+- **N° de CIN** : sur les nouvelles cartes, la bande du bas (verso) était souvent rejetée pour un seul caractère, le
+  chiffre de contrôle du n° de document lu comme une lettre (« 8 » lu « B »). Cette position ne contient qu'un
+  chiffre : elle est corrigée, et le chiffre de contrôle global vérifie toujours l'ensemble.
+- Quand le verso est au-dessus du recto sur la même page, le n° imprimé « N° … » n'est plus confondu avec un morceau
+  de la bande du bas : la concordance des deux numéros (3.11) fonctionne.
+- **Fiche enseignant** : nouveau bouton **« ↻ Relancer l'OCR »** pour relire et recalculer ce seul dossier ; vos
+  corrections et votre validation restent. Les dossiers déjà lus se recalculent sans relire les images (rapide).
+
 ## 3.13.0 — scans de copieur mieux lus
 - **PDF scannés par un copieur** : beaucoup de copieurs ajoutent au PDF leur propre lecture du texte, invisible sous
   l'image et souvent fausse (cartes d'identité, RIB). L'application l'utilisait comme un texte fiable et ne lisait pas

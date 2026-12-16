@@ -253,6 +253,10 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".fiche-left h1")).to_contain_text("Nadia")
         expect(page.locator(".notice", has_text="Validé le")).to_be_visible()
         shot(page, "11_fiche_correction_validation")
+        # 3.14 : relance de l'OCR de ce seul dossier depuis la fiche ; la validation et la correction restent
+        page.click("#reprocess-one")
+        expect(page.locator(".toast.ok", has_text="Dossier relu et recalculé")).to_be_visible(timeout=180_000)
+        expect(page.locator(".notice", has_text="Validé le")).to_be_visible()
         page.click("a[data-tab=enseignants]")
         expect(page.locator(".tabulator-row", has_text="Nadia").first).to_contain_text("Validé")
 

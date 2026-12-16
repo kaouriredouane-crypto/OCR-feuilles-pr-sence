@@ -1023,3 +1023,11 @@ qu'après validation de l'utilisateur.
   Appliqué par la file OCR (`fresh_pages`) et par `engine.read_all`.
 - **Correction manuelle** : `reclass.refresh` (type de page) et `profiles.move_document` (changement d'enseignant) :
   recalcul immédiat si tout est à jour, sinon une lecture OCR « sélection » des dossiers concernés.
+
+### D-122 — CIN nouvelle carte : position 15 de la MRZ et n° imprimé hors MRZ (3.14.0, 16/12/2026)
+- **Constat** (capture de l'utilisateur relue en local, rien n'est conservé) : n° non écrit sur une CIN nette lue par
+  l'OCR. (1) Ligne 1 de la MRZ : chiffre de contrôle du n° de document (position 15) lu « B » → contrôle global faux ;
+  (2) `cin_from_front` prenait « B » + n° dans la ligne MRZ (verso au-dessus du recto) → pas de concordance (A6, 3.11).
+- **Corrections de lecture, règle A6 inchangée** : position 15 convertie en chiffre (`_digits`) si lue lettre — le
+  contrôle global reste seul juge ; lignes MRZ (≥ 3 « < ») exclues de la recherche du n° imprimé. 2 tests fictifs
+  (échouent sans la correction). Bouton « Relancer l'OCR » sur la fiche (file « sélection » d'un dossier).

@@ -304,3 +304,5 @@ zone MRZ et le n° imprimé sur la carte concordent strictement ; remplissage MR
 juste à 100 % au lieu de 83 %, aucune valeur fausse ; 3 tests ajoutés (`test_rib_cin.py`).
 3.13 (application, 16/12/2026, accord de l'utilisateur) : **règle A2 modifiée** — couche texte invisible d'un PDF
 scanné ignorée (page lue par l'OCR) ; une correction manuelle relance la lecture des pièces à relire. 6 tests ajoutés.
+3.14 (application, 16/12/2026) : lecture de la MRZ des nouvelles cartes — chiffre de contrôle du n° de document lu
+comme une lettre corrigé, n° imprimé jamais cherché dans les lignes MRZ — **règle A6 inchangée** ; 2 tests ajoutés.
