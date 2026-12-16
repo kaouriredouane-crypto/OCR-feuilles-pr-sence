@@ -15,6 +15,7 @@ from PIL import Image, ImageFilter, ImageOps, ImageStat
 
 DPI = 300
 MIN_TEXT_CHARS = 40          # en dessous : la page PDF est considérée comme scannée
+TEXT_VERSION = 2             # 2 (3.13, D-121) : couche texte invisible (OCR d'un copieur) ignorée → page lue par l'OCR
 
 _APIS = {}
 TESSDATA = None
@@ -213,14 +214,31 @@ def ocr_image(img):
 
 
 # ---------------------------------------------------------------- fichiers ---
+def invisible_layer(page):
+    """Vrai si le texte de la page est surtout INVISIBLE (mode de rendu 3) : c'est la lecture faite par un copieur ou
+    un logiciel de numérisation, posée sous l'image scannée. Elle n'est pas fiable (CIN, RIB…) : la page est alors lue
+    par l'OCR comme une page scannée (3.13, D-121). Le vrai texte d'un PDF numérique (Word, attestation) est visible."""
+    try:
+        vis = inv = 0
+        for s in page.get_texttrace():
+            n = len(s.get("chars") or ())
+            if s.get("type") == 3:
+                inv += n
+            else:
+                vis += n
+        return inv > 0 and inv >= vis
+    except Exception:
+        return False
+
+
 def read_pdf(data):
     import fitz
     pages = []
     doc = fitz.open(stream=data, filetype="pdf")
     for i, page in enumerate(doc):
         txt = page.get_text("text") or ""
-        if len(re.sub(r"\s", "", txt)) >= MIN_TEXT_CHARS:
-            pg = {"text": txt, "conf": 100.0, "method": "texte", "page": i + 1,
+        if len(re.sub(r"\s", "", txt)) >= MIN_TEXT_CHARS and not invisible_layer(page):
+            pg = {"text": txt, "conf": 100.0, "method": "texte", "page": i + 1, "txtv": TEXT_VERSION,
                   "rot": 0, "script": "", "lines": [], "sigv": SIG_VERSION, "ribv": RIB_VERSION}
             if _has_sig_hint(txt):
                 try:
@@ -290,7 +308,7 @@ def read_docx(data):
     for t in d.tables:
         for row in t.rows:
             parts.append(" | ".join(c.text for c in row.cells))
-    pages = [{"text": "\n".join(parts), "conf": 100.0, "method": "texte", "page": 1,
+    pages = [{"text": "\n".join(parts), "conf": 100.0, "method": "texte", "page": 1, "txtv": TEXT_VERSION,
               "rot": 0, "script": "", "lines": [], "sigv": SIG_VERSION, "ribv": RIB_VERSION}]
     # images collées dans le Word (scans de CIN, diplômes...)
     for rel in d.part.rels.values():

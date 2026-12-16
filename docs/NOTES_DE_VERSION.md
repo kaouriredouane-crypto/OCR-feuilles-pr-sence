@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.13.0 — scans de copieur mieux lus
+- **PDF scannés par un copieur** : beaucoup de copieurs ajoutent au PDF leur propre lecture du texte, invisible sous
+  l'image et souvent fausse (cartes d'identité, RIB). L'application l'utilisait comme un texte fiable et ne lisait pas
+  l'image. Désormais cette couche invisible est ignorée et l'image est lue par l'OCR de l'application. Les vrais PDF
+  numériques (Word, attestations) sont toujours lus tels quels.
+- **Après une correction manuelle** (type de page, « Changer d'enseignant… ») : si des pièces du dossier doivent être
+  relues, leur lecture OCR est lancée aussitôt, puis le dossier est recalculé. Vos corrections de valeurs restent.
+- **Pour les dossiers déjà traités** : « Relancer l'OCR » (ou un traitement) relit seulement les pièces concernées ;
+  les autres restent en cache. La visionneuse indique pour chaque page « texte du PDF » ou « lue par l'OCR ».
+
 ## 3.12.0 — dossier de pièces partagé, nouveaux codes couleurs
 - **Codes couleurs de contrôle redessinés** : chaque statut s'affiche en pastille, une icône pleine (✓ conforme,
   ! à vérifier, ✕ non conforme, ✕ gris pour une pièce absente, ✎ corrigé) avec le texte sur une teinte douce. Fini les

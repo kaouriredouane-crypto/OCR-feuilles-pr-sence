@@ -92,20 +92,37 @@ def forced_classification(db, docs, pages_by_doc):
             E.classify = original
 
 
-def reanalyse_now(state, teacher_id):
-    """Recalcule le dossier tout de suite si toutes ses pièces sont déjà lues (cache) ; sinon False (lecture OCR)."""
+def reanalyse_now(state, teacher_id, fresh=False):
+    """Recalcule le dossier tout de suite si toutes ses pièces sont déjà lues (cache) ; sinon False (lecture OCR).
+    fresh=True : False aussi si une pièce a été lue selon une règle de lecture dépassée (à relire, D-121)."""
     from . import bundles, referentials
-    from .ocr_queue import analyse_and_store, cache_get
+    from .ocr_queue import analyse_and_store, cache_get, fresh_pages
     db = state.db
     docs = bundles.teacher_documents(db, teacher_id)
     pages = {}
     for d in docs:
-        pg = cache_get(state, d["cache_key"])
+        pg = fresh_pages(state, d) if fresh else cache_get(state, d["cache_key"])
         if pg is None:
             return False
         pages[d["id"]] = pg
     analyse_and_store(state, teacher_id, docs, pages, None, referentials.grade_table(db))
     return True
+
+
+def refresh(state, teacher_id):
+    """3.13 (D-121) : après une correction manuelle (type de page, changement d'enseignant), le dossier est recalculé
+    tout de suite si ses pièces sont lues selon les règles actuelles ; sinon sa lecture OCR est lancée (pièces jamais
+    lues ou à relire), et le dossier est recalculé à la fin. Renvoie « recalculé », « lecture » ou « occupé » (un
+    traitement tourne déjà : recalcul avec les lectures disponibles, relecture au prochain traitement)."""
+    if reanalyse_now(state, teacher_id, fresh=True):
+        return "recalculé"
+    from . import ocr_queue as Q
+    try:
+        Q.create_job(state, "sélection", [teacher_id])
+        return "lecture"
+    except ValueError:
+        reanalyse_now(state, teacher_id)
+        return "occupé"
 
 
 def add_document(state, teacher_id, filename, data, typ):
