@@ -167,3 +167,35 @@ def test_cin_certain_sinon_oui(analyse):
     assert v["cin"] == "ZZ999999"
     v, _, _, _ = analyse([("cv.pdf", [page("Curriculum vitae\nFormation\nExpériences professionnelles")])])
     assert v["cin"] == "Non"
+
+
+def _doc_controle(chiffre):
+    """N° de document fictif (nouvelle carte : lettres et chiffres) dont le chiffre de contrôle vaut `chiffre`."""
+    return next(d for d in (f"ZZQ{i:05d}X" for i in range(1000)) if E.mrz_check(d) == chiffre)
+
+
+def test_mrz_chiffre_de_controle_du_document_lu_comme_lettre(analyse):
+    """3.14 : sur la nouvelle carte, le chiffre de contrôle du n° de document (position 15) lu « B » au lieu de « 8 »
+    faisait échouer le contrôle global ; cette position ne contient qu'un chiffre."""
+    doc = _doc_controle(8)
+    l1, l2, l3 = mrz("ZZ999999", doc=doc).split("\n")
+    assert l1[14] == "8"
+    lu = "\n".join([l1[:14] + "B" + l1[15:], l2, l3])
+    m = E.parse_mrz(lu)
+    assert m["ok"] and m["cin"] == "ZZ999999"
+    v, _, _, _ = analyse([("cin.jpg", [page("ROYAUME DU MAROC\nCARTE NATIONALE D'IDENTITE\n" + lu)])])
+    assert v["cin"] == "ZZ999999"
+
+
+def test_numero_imprime_jamais_pris_dans_la_zone_mrz(analyse):
+    """3.14 : « N° » mal lu au recto ; la zone MRZ (chiffre de contrôle « B » collé au n°) n'est pas le n° imprimé.
+    Le n° du recto, trouvé seul, concorde avec la zone MRZ telle que lue."""
+    doc = _doc_controle(8)
+    l1, l2, l3 = mrz("ZZ999999", doc=doc).split("\n")
+    zone = "\n".join([l1[:14] + "B" + l1[15:], l2[:29] + "D", l3])       # contrôle global illisible en plus
+    assert E.cin_from_front(zone) is None
+    # verso (zone MRZ) au-dessus du recto sur la même page, comme sur un scan des deux faces
+    carte = zone + "\nROYAUME DU MAROC\nCARTE NATIONALE D'IDENTITE\nvw ZZ999999 Valable jusqu'au 01.01.2030"
+    assert E.cin_from_front(carte) == "ZZ999999"
+    v, _, _, _ = analyse([("cin.jpg", [page(carte)])])
+    assert v["cin"] == "ZZ999999"

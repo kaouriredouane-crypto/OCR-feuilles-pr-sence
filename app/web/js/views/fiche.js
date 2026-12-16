@@ -85,7 +85,9 @@ function renderLeft(left) {
             "reclassez-le à la main ou supprimez-le s'il est inutile."))) : null) : null,
       h("div.row.fiche-actions", h("button.primary-soft", { id: "bulk-import", onclick: bulkImport, title: "Ajouter un ou plusieurs fichiers (ou un ZIP) à ce dossier" },
         "⇪ Importer des pièces…"), F.documents.length ? h("button", { id: "extract-pieces", onclick: extractPieces, title: "Télécharger une, plusieurs ou toutes les pièces de ce dossier" },
-        "⤓ Extraire les pièces…") : null, h("span.spacer"),
+        "⤓ Extraire les pièces…") : null,
+      F.documents.length ? h("button", { id: "reprocess-one", onclick: reprocessOne, title: "Relire les pièces de ce dossier et recalculer ses valeurs (vos corrections restent)" },
+        "↻ Relancer l'OCR") : null, h("span.spacer"),
       h("button.danger-soft", { id: "delete-teacher", onclick: deleteTeacher, title: "Supprimer ce profil (annulable depuis le journal des opérations)" }, "Supprimer le profil…"))),
     h("div.card", h("h2", "Valeurs"), h("p.small.muted", "🔍 affiche la pièce source avec la zone surlignée · ✎ corrige la valeur (historisé ; une relance OCR ne l'écrase jamais)."),
       valuesTable()),
@@ -289,6 +291,20 @@ async function readNow() {
     else toast("Pièces lues : dossier recalculé.", "ok");
     const d = F.documents.find((x) => x.pages.length) || F.documents[0];
     if (d) viewer.open(d.id, (d.pages[0] || { page_no: 1 }).page_no);
+  } catch (e) { showError(e); }
+}
+
+// 3.14 : relance de la lecture de ce seul dossier (pièces à lire ou à relire, puis recalcul ; corrections gardées)
+async function reprocessOne() {
+  const btn = document.getElementById("reprocess-one");
+  try {
+    await api("/jobs", { method: "POST", body: { scope: "sélection", teacher_ids: [tid] } });
+    toast("Relecture du dossier en cours…", "ok");
+    const live = ocrLive();
+    if (btn) btn.replaceWith(live.el);
+    const done = await waitJob(600, (j) => live.update(j));
+    await reloadFiche();
+    toast(done ? "Dossier relu et recalculé. Vos corrections sont conservées." : STILL_READING, done ? "ok" : "error");
   } catch (e) { showError(e); }
 }
 

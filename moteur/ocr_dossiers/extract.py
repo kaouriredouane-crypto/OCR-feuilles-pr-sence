@@ -202,6 +202,10 @@ def parse_mrz(text):
                     pass
     if l1:
         l1 = l1.ljust(30, "<")[:30]
+        # 3.14 : position 15 = chiffre de contrôle du n° de document, toujours un chiffre : une lettre lue à la place
+        # (8 lu B, 0 lu O…) y redevient chiffre ; le chiffre de contrôle global reste seul juge de la lecture
+        if not l1[14].isdigit() and l1[14] != "<":
+            l1 = l1[:14] + _digits(l1[14]) + l1[15:]
         opt = l1[15:30].strip("<")
         opt = opt.split("<")[0]
         cin_cands = []
@@ -247,7 +251,9 @@ CIN_RE = re.compile(r"\b([A-Z]{1,2})\s?(\d{4,7})\b")
 
 def cin_from_front(text):
     """N° CIN au recto/verso : 'N° ZZ999999' (jamais le 'CAN 000000')."""
-    t = text.upper()
+    # 3.14 : les lignes de la zone MRZ (pleines de « < ») ne sont pas le n° imprimé : un chiffre de contrôle collé au
+    # n° (« <8E…< » lu « BE… ») y passait pour le n° de la carte
+    t = "\n".join(l for l in text.upper().splitlines() if l.count("<") < 3)
     t = re.sub(r"CAN\s*[:.]?\s*\d{6}", " ", t)
     pats = [r"(?<![A-Z])N\s*[°ºO]?\s*[:.]?\s*([A-Z0-9]{1,2}\s?\d{4,7})\b",
             r"\b([A-Z]{1,2}\d{5,6})\b"]
