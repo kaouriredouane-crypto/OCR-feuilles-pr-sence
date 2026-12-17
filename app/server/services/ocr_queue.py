@@ -195,13 +195,14 @@ class OcrRunner:
             self._thread = threading.Thread(target=self._loop, name="ocr-runner", daemon=True)
             self._thread.start()
 
-    def stop(self):
+    def stop(self, wait=False):
+        """wait=True : attend la fin des processus de lecture (déplacement du dossier des données)."""
         self._stop = True
         self._evt.set()
         if self._thread:
             self._thread.join(timeout=30)
         if self._pool:
-            self._pool.shutdown(wait=False, cancel_futures=True)
+            self._pool.shutdown(wait=wait, cancel_futures=True)
             self._pool = None
 
     def wake(self):

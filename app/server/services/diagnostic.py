@@ -149,6 +149,23 @@ def _check_disk(id_, title, folder, warn=2e9, error=0.5e9):
     return _item(id_, title, "ok", detail)
 
 
+def _check_data_dir(state):
+    """Place libre + place occupée par l'application, rubrique par rubrique (3.15.0, D-123)."""
+    it = _check_disk("donnees", "Dossier des données", paths.data_dir())
+    try:
+        from . import datadir
+        s = datadir.summary(state.db)
+    except Exception:
+        log.exception("place occupée")
+        s = ""
+    if s:
+        it["detail"] += " " + s
+    if it["status"] in ("attention", "erreur"):
+        it["remedy"] = ("Libérez de la place sur le disque, ou déplacez le dossier des données sur un autre disque "
+                        "(Paramètres › Emplacement des données).")
+    return it
+
+
 def _check_database(state):
     title = "Base de données (chiffrée)"
     if state.db is None:
@@ -261,7 +278,7 @@ def run(state, deep=True):
     items = [_check_program(), _check_tessdata()]
     if deep:
         items.append(_check_ocr(state))
-    items += [_check_disk("donnees", "Dossier des données", paths.data_dir()), _check_database(state),
+    items += [_check_data_dir(state), _check_database(state),
               _check_backups(state), _check_reading_state(state), _check_errors(), _check_system()]
     worst = max((i["status"] for i in items), key=lambda s: ORDER.get(s, 0))
     res = {"at": dt.datetime.now().isoformat(timespec="seconds"), "version": paths.VERSION, "deep": deep,

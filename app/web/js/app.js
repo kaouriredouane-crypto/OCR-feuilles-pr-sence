@@ -39,7 +39,11 @@ const app = document.getElementById("app");
 S.onAuthLost = () => { if (S.csrf) { S.csrf = null; toast("Session expirée : reconnectez-vous.", "error"); boot(); } };
 
 async function boot() {
-  try { S.session = await api("/session"); } catch (e) { fill(app, h("p.boot", e.message)); return; }
+  try { S.session = await api("/session"); } catch (e) {
+    fill(app, h("p.boot", e.message));
+    if (e.code === "moving") setTimeout(boot, 3000);       // déplacement du dossier des données : on attend la fin
+    return;
+  }
   if (!S.session.initialized) return renderSetup();
   if (!S.session.authenticated) return renderLogin();
   S.csrf = S.session.csrf;

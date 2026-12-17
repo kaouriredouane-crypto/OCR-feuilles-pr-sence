@@ -132,7 +132,9 @@ def main(url, work, zip_for_server=None, legacy=False):
         page = ctx.new_page()
         page.on("console", lambda m: problems.append(f"console {m.type}: {m.text}") if m.type == "error" else None)
         page.on("pageerror", lambda e: problems.append(f"erreur JS : {e}"))
-        page.on("response", lambda r: problems.append(f"HTTP {r.status} {r.url}") if r.status >= 500 else None)
+        moving = [False]           # pendant le déplacement des données, l'application répond « patientez » (503) : voulu
+        page.on("response", lambda r: problems.append(f"HTTP {r.status} {r.url}")
+                if r.status >= 500 and not (moving[0] and r.status == 503) else None)
         # une image remplacée avant la fin de son chargement est abandonnée par le navigateur (ERR_ABORTED) : normal
         page.on("requestfailed", lambda r: problems.append(f"requête échouée {r.url} ({r.failure})")
                 if "/api/events" not in r.url and "ERR_ABORTED" not in (r.failure or "") else None)
@@ -763,6 +765,25 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".toast.ok", has_text="Profil supprimé")).to_be_visible()
         expect(page.locator("h1", has_text="Enseignants")).to_be_visible()
 
+        # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
+        # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut
+        page.goto(url + "/#/parametres?onglet=emplacement")
+        expect(page.locator("#loc-usage tr", has_text="Pièces")).to_be_visible()
+        loc = page.evaluate("async () => (await fetch('/api/data-location')).json()")
+        sep = "\\" if "\\" in loc["default"] else "/"
+        dest = loc["default"].rsplit(sep, 1)[0] + sep + "Données déplacées (essai fictif)"
+        page.fill("#loc-target", dest)
+        page.click("#loc-verify")
+        expect(page.locator("#loc-check .ok-notice")).to_be_visible()
+        shot(page, "45_emplacement_des_donnees")
+        moving[0] = True
+        page.click("#loc-move")
+        page.locator(".modal button", has_text="Déplacer").click()
+        expect(page.locator(".toast.ok", has_text="Les données sont maintenant")).to_be_visible(timeout=300_000)
+        moving[0] = False
+        expect(page.locator("code.bk-path")).to_have_text(dest)
+        expect(page.locator("#loc-back")).to_be_visible()
+
         # phase 2 (D-113) : diagnostic de l'installation (vrai processus de lecture + Tesseract) et rapport d'incident
         page.goto(url + "/#/parametres?onglet=diagnostic")
         expect(page.locator("#diag-list .diag-item").first).to_be_visible()
@@ -780,6 +801,15 @@ def main(url, work, zip_for_server=None, legacy=False):
             blob = "".join(zr.read(n).decode("utf-8") for n in zr.namelist()).lower()
         for s in ("youssef", "salma", "karim", "nadia", "zz100001", "zz100002"):     # noms et CIN fictifs
             assert s not in blob, f"rapport d'incident : « {s} » non masqué"
+        page.goto(url + "/#/parametres?onglet=emplacement")
+        moving[0] = True
+        page.click("#loc-back")
+        page.locator(".modal button", has_text="Déplacer").click()
+        expect(page.locator(".toast.ok", has_text="Les données sont maintenant")).to_be_visible(timeout=300_000)
+        moving[0] = False
+        expect(page.locator("code.bk-path")).to_have_text(loc["default"])
+        page.click("a[data-tab=enseignants]")
+        expect(page.locator(".tabulator-row").first).to_be_visible()
 
         # 8. journal d'audit
         page.click("a[data-tab=journal]")
@@ -787,6 +817,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator("td", has_text="correction manuelle")).to_be_visible()
         expect(page.locator("td", has_text="référentiel modifié").first).to_be_visible()
         expect(page.locator("td", has_text="opération annulée").first).to_be_visible()
+        expect(page.locator("td", has_text="déplacement du dossier des données").first).to_be_visible()
         shot(page, "18_journal_audit")
         audit_accessibilite(browser, url, problems)
         browser.close()
@@ -802,7 +833,7 @@ def main(url, work, zip_for_server=None, legacy=False):
 # ---------------------------------------------------------------- accessibilité (phase 5, D-116)
 SKINS = ["majorelle", "merzouga", "tadelakt"]
 VUES_A11Y = ["accueil", "tableau-de-bord", "imports", "traitement", "periodes", "enseignants", "a-traiter",
-             "exports", "partages", "parametres", "operations", "journal"]
+             "exports", "partages", "parametres", "parametres?onglet=emplacement", "operations", "journal"]
 # règles graves seulement ; « aria-required-children » sur la grille vient de la bibliothèque Tabulator (balisage interne)
 A11Y_TOLERES = {("aria-required-children", "#grid")}
 

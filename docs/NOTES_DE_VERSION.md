@@ -1,5 +1,16 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.15.0 — place sur le disque, données déplaçables sur un autre disque
+- **Paramètres › Emplacement des données** (nouvelle rubrique) : place occupée par l'application, rubrique par
+  rubrique (pièces, lectures OCR gardées en mémoire, sauvegardes, base de données), et place libre sur le disque.
+- **Déplacer les données** sur un autre disque de l'ordinateur (ex. D:\ControleDossiers) pour libérer C: : tout est
+  copié, vérifié fichier par fichier, puis l'application reprend au nouvel endroit sans redémarrer ni vous
+  déconnecter ; l'ancienne copie n'est effacée qu'après. En cas de problème pendant la copie, rien ne change : les
+  données restent à l'ancien endroit. « Revenir au dossier par défaut » refait le chemin inverse. Les clés USB,
+  lecteurs réseau et dossiers OneDrive / Dropbox sont refusés (la base s'y abîmerait).
+- **Diagnostic** : la ligne « Dossier des données » indique aussi ce que l'application y occupe, et propose le
+  déplacement quand la place manque.
+
 ## 3.14.0 — n° de CIN des nouvelles cartes, relance depuis la fiche
 - **N° de CIN** : sur les nouvelles cartes, la bande du bas (verso) était souvent rejetée pour un seul caractère, le
   chiffre de contrôle du n° de document lu comme une lettre (« 8 » lu « B »). Cette position ne contient qu'un

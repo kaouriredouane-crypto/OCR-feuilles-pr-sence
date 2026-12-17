@@ -1031,3 +1031,27 @@ qu'après validation de l'utilisateur.
 - **Corrections de lecture, règle A6 inchangée** : position 15 convertie en chiffre (`_digits`) si lue lettre — le
   contrôle global reste seul juge ; lignes MRZ (≥ 3 « < ») exclues de la recherche du n° imprimé. 2 tests fictifs
   (échouent sans la correction). Bouton « Relancer l'OCR » sur la fiche (file « sélection » d'un dossier).
+
+### D-123 — Place occupée et déplacement du dossier des données (3.15.0, accord du 17/12/2026)
+- **Constat** : diagnostic « À vérifier » chez l'utilisateur, 1,8 Go libres sur C: (seuil 2 Go) ; données et
+  sauvegardes sur C:, programme sur D:. Accord demandé et donné (« oui merci ») pour : détail de la place occupée et
+  déplacement du dossier des données sur D:.
+- **Pointeur** : le dossier par défaut (%LOCALAPPDATA%\ControleDossiers) garde toujours `server.json` (lu par le
+  lanceur, inchangé) et `console.log` ; `emplacement.json` y indique le dossier des données s'il est ailleurs.
+  `paths.data_dir()` le lit (résultat gardé en mémoire, `reset_cache` après bascule). Chemins des pièces : relatifs au
+  dossier des données (aucune migration de la base).
+- **Déplacement à chaud** (le lanceur n'attend que 90 s au démarrage : impossible de copier plusieurs Go à ce moment) :
+  refus si lecture OCR ou sauvegarde complète en cours ; arrêt OCR (processus attendus), sauvegardes automatiques,
+  partage ; base fermée ; journal technique fermé ; copie `copyfileobj` + fsync, vérification des tailles ; pointeur
+  écrit ; base rouverte avec la clé gardée en mémoire (session conservée) + `quick_check` ; reprise des services ;
+  enfin effacement de l'ancienne copie. Échec avant la fin de la bascule : copie partielle effacée, pointeur remis,
+  base rouverte à l'ancien endroit. Pendant le déplacement, toute l'API répond 503 « moving » (sauf `/api/health` et
+  `/api/data-location/status`, public : avancement seulement).
+- **Fichier encore ouvert** lors de l'effacement : noté `a_nettoyer` dans le pointeur, effacé au démarrage suivant.
+- **Destination refusée** : chemin relatif, lecteur réseau (UNC, type 4), amovible (2), CD (5), dossier synchronisé
+  (OneDrive, Dropbox, Google Drive, iCloud), dossier du programme, dossier non vide, imbrication avec le dossier
+  actuel, place < données + 500 Mo.
+- **Disque devenu introuvable au démarrage** : le serveur ne démarre pas sur un dossier vide (on créerait un nouveau
+  compte) ; message dans le journal du dossier par défaut, indiqué par le lanceur.
+- **Tests** : 9 tests fictifs (`tests/app/test_dossier_donnees.py`), parcours e2e (Wine, Windows CI) : déplacement
+  vers un dossier à accents, diagnostic au nouvel endroit (vraie lecture Tesseract), retour.
