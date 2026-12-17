@@ -159,15 +159,15 @@ def check(target):
     home = paths.home_dir()
     if _same(t, src):
         raise ValueError("Les données sont déjà dans ce dossier.")
+    if _inside(t, paths.ROOT_DIR):
+        raise ValueError("La destination ne peut pas être dans le dossier du programme (il est remplacé à chaque "
+                         "mise à jour).")
     low = t.lower()
     if any(s in low for s in SYNCED):
         raise ValueError("Ce dossier est synchronisé (OneDrive, Dropbox…) : la base de données s'y abîmerait. "
                          "Choisissez un dossier ordinaire, par exemple D:\\ControleDossiers.")
     if _inside(t, src) or _inside(src, t):
         raise ValueError("La destination ne peut pas être dans le dossier actuel des données, ni le contenir.")
-    if _inside(t, paths.ROOT_DIR):
-        raise ValueError("La destination ne peut pas être dans le dossier du programme (il est remplacé à chaque "
-                         "mise à jour).")
     drive = os.path.splitdrive(t)[0]
     if sys.platform == "win32" and not os.path.isdir(drive + "\\"):
         raise ValueError(f"Le disque {drive} n'existe pas sur cet ordinateur.")
