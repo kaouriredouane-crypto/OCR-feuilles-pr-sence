@@ -212,7 +212,7 @@ def read_all(source, keys_names, tessdata, progress=None, workers=None):
 
 # ======================================================================= agrégation
 PRIO = {"AUTORISATION": 6, "ATT_TRAVAIL": 5, "ATT_ORDRE": 5, "CIN": 4, "CV": 3, "DIPLOME": 2,
-        "ATT_RETRAITE": 1, "AUTRE": 0, "ENGAGEMENT": 1, "CONTRAT": 4, "RIB": 0}
+        "ATT_RETRAITE": 1, "ATT_DEMISSION": 1, "AUTRE": 0, "ENGAGEMENT": 1, "CONTRAT": 4, "RIB": 0}
 
 
 class Cand:
@@ -509,7 +509,8 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
             vals["diplomes"], confs["diplomes"] = None, 0.0
 
     # ---- pièces (colonnes I, J, K, L, M)
-    piece_i = [C.DOC_LABEL[t] for t in ("ENGAGEMENT", "ATT_RETRAITE", "ATT_ORDRE", "AUTORISATION") if t in types]
+    piece_i = [C.DOC_LABEL[t] for t in ("ENGAGEMENT", "ATT_RETRAITE", "ATT_DEMISSION", "ATT_ORDRE", "AUTORISATION")
+               if t in types]
     vals["piece_i"] = " ; ".join(piece_i) if piece_i else "Non"
     vals["contrat"], vals["_contrat_etat"], sigp = contract_status(by("CONTRAT"), nom, notes)
     if sigp is not None:
@@ -537,9 +538,12 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
     # ---- secteur public / privé
     sec_text = " ".join([vals.get("etab") or ""] + [p["text"] for p in by("AUTORISATION", "ATT_TRAVAIL", "ATT_ORDRE")])
     pub, pri = E.secteur_in(sec_text)
+    mil = E.militaire_in(sec_text)
     if any(re.search(r"\bppr\b|رقم التاجير|ر\.ت", E.norm(p["text"])) for p in pages if p["typ"] != "RIB"):
         pub += 2
-    if pub > pri:
+    if mil and mil >= pri:                  # 3.16 (D-124) : militaire (l'emporte sur public)
+        vals["secteur"], confs["secteur"] = "Militaire", (SURE if mil >= 2 and pri == 0 else LU)
+    elif pub > pri:
         vals["secteur"], confs["secteur"] = "Public", (SURE if pub >= 2 and pri == 0 else LU)
     elif pri > pub:
         vals["secteur"], confs["secteur"] = "Privé", (SURE if pri >= 2 and pub == 0 else LU)
@@ -602,8 +606,11 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
         missing.append("Contrat")
     elif vals.get("_contrat_etat") == "KO":
         missing.append("Contrat signé et légalisé")
-    if not auts:
+    dispense, motif = E.autorisation_exigee(vals.get("secteur"), types)
+    if not auts and dispense == "requise":
         missing.append("Autorisation")
+    elif not auts and dispense == "a_confirmer":
+        notes.append(f"Autorisation non requise ? ({motif}) – à confirmer")
     if not ({"ATT_TRAVAIL", "ATT_ORDRE"} & types):
         missing.append("Attestation Ordre/travail")
     if vals.get("rib") == "Non":
@@ -617,7 +624,9 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
 
     # ---- score
     keys = ["grade_check", "etab", "diplomes", "specialite", "cin", "secteur"]
-    if not encadrement:
+    if not auts and dispense == "non_requise":        # autorisation non exigée (D-124) : hors du score
+        pass
+    elif not encadrement:
         keys += auto_keys
     else:
         keys += ["date", "annee"]

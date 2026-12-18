@@ -75,14 +75,16 @@ def detail(tid: int):
     m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
     hist = authorizations.by_teacher(db, tid)
     cur = authorizations.current_year(db)
-    txt, etat = authorizations.verdict(hist, cur)
+    from ..services import dispense as DSP
+    txt, etat = authorizations.verdict(hist, cur, DSP.status(vals) if res else None)
     si = display_si(loads(rec["raw_json"], {}) if rec else {}, loads(m["mapping_json"], {}) if m else {})
     return {"teacher": t, "si": si,
             "activite": activity.teacher_history(db, tid),
             "autorisations": {"annee_courante": cur, "verdict": txt, "etat": etat, "historique": hist or []},
             "values": {k: R.fmt(vals.get(k)) for k in R.OCR_FIELDS if k != "obs"},
             "labels": R.OCR_LABELS, "status": R.cell_status(vals, loads(res["doubtful_json"], []) if res else []),
-            "notes": loads(res["notes_json"], []) if res else [], "computed_at": res["computed_at"] if res else None,
+            "notes": DSP.adjust_notes(loads(res["notes_json"], []), vals, loads(res["values_json"], {})) if res else [],
+            "computed_at": res["computed_at"] if res else None,
             "documents": [{"id": d["id"], "rel_path": d["rel_path"], "size": d["size"]} for d in docs],
             "possible": B.teacher_possible(db, tid), "changes": changes,
             "detail": loads(res["detail_json"], []) if res else []}

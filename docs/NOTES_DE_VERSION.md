@@ -1,5 +1,18 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.16.0 — statut Militaire, autorisation non requise
+- **Privé/public** propose désormais **Militaire** (détecté sur les pièces : FAR, hôpital militaire, gendarmerie
+  royale…, ou choisi à la main).
+- **Autorisation non requise** (en vert) pour le **secteur privé**, et pour le **public ou militaire** dont le dossier
+  contient une **attestation de retraite** ou une **démission acceptée** (nouveau type de pièce).
+- Avec seulement un **engagement sur l'honneur** ou une **attestation de l'Ordre** : « Autorisation non requise ? –
+  à confirmer » (orange). Sur la fiche, **« ✓ Confirmer : autorisation non requise »** la passe au vert ; votre
+  confirmation est conservée (annulable, jamais écrasée par une relance de l'OCR).
+- Secteur inconnu : l'autorisation reste exigée. Une dispense retire « Autorisation » des pièces manquantes.
+- Corriger Privé/public suffit : la dispense est recalculée aussitôt, sans relancer l'OCR.
+- Correction : la case « Inclure les pièces » de la sauvegarde complète ne se décoche plus si on la coche juste
+  après « Sauvegarder maintenant ».
+
 ## 3.15.0 — place sur le disque, données déplaçables sur un autre disque
 - **Paramètres › Emplacement des données** (nouvelle rubrique) : place occupée par l'application, rubrique par
   rubrique (pièces, lectures OCR gardées en mémoire, sauvegardes, base de données), et place libre sur le disque.

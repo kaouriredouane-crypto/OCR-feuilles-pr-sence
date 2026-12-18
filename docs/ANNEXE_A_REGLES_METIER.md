@@ -122,6 +122,23 @@ pièces officielles, la plus récente ; chaque conflit est écrit dans les obser
 - Encadrants de stage (« encadrement des stagiaires ») : O, P, Q = « N/A – Encadrement ».
 - Date N = date valide la plus récente de l'autorisation ; dates futures ou < 2000 rejetées et signalées.
 
+## A7 bis. Autorisation non requise (dispense) — 3.16, accord de l'utilisateur du 18/12/2026 [test_dispense_autorisation, tests/app/test_dispense.py]
+- **Privé/public** prend trois valeurs : **Public**, **Privé**, **Militaire**. Militaire est détecté sur les pièces
+  (Forces Armées Royales, FAR, hôpital militaire, HMIMV, santé militaire, gendarmerie royale, « militaire », et leurs
+  équivalents arabes) ; il l'emporte sur « public » quand ses indices sont au moins aussi nombreux que ceux du privé.
+  Correction manuelle possible comme pour les autres valeurs.
+- **Secteur privé** : autorisation **non requise** (vert, « Autorisation non requise (secteur privé) »).
+- **Public ou militaire** : autorisation **non requise** (vert) si le dossier contient une **attestation de retraite**
+  ou une **démission acceptée** (nouveau type de pièce « Démission acceptée » : document officiel d'acceptation de la
+  démission / radiation des cadres).
+- **Public ou militaire avec seulement un engagement sur l'honneur ou une attestation de l'Ordre** : dispense
+  **à confirmer** (orange, « Autorisation non requise ? (…) – à confirmer »). Un clic sur la fiche
+  (« ✓ Confirmer : autorisation non requise ») la passe au vert ; la confirmation est conservée comme une correction
+  manuelle (historisée, annulable, jamais écrasée par une relance OCR).
+- **Secteur inconnu** : autorisation **exigée** (règle inchangée).
+- Dispense : « Autorisation » retirée des pièces manquantes et les cases N–R ne comptent pas dans le score du dossier.
+  Les verdicts de l'année (A13) affichent la dispense à la place de « Aucune autorisation ».
+
 ## A8. Contrat : signature du vacataire ET légalisation [test_contrats]
 - **Contrat valide = signé par le vacataire ET signature légalisée.** La signature de l'université n'est pas exigée.
 - Case du vacataire repérée par un libellé **imprimé** court : « Le Vacataire », « L'intervenant », « Le Professeur »,
@@ -159,7 +176,7 @@ pièces officielles, la plus récente ; chaque conflit est écrit dans les obser
   nom écrit sur la pièce ; vert si certain, orange si RIB incertain sans nom lisible, code inconnu ou nom différent.
 
 ## A10. Pièces manquantes et observations
-Pièces attendues : CIN, CV, Diplôme, Contrat (signé et légalisé), Autorisation (sauf encadrants), Attestation
+Pièces attendues : CIN, CV, Diplôme, Contrat (signé et légalisé), Autorisation (sauf encadrants et dispenses A7 bis), Attestation
 Ordre/travail, RIB. « AUCUN FICHIER TROUVÉ » si aucun fichier. Observations séparées par « | ».
 
 ## A11. Protection des validations et mises à jour [test_excel]
@@ -306,3 +323,7 @@ juste à 100 % au lieu de 83 %, aucune valeur fausse ; 3 tests ajoutés (`test_r
 scanné ignorée (page lue par l'OCR) ; une correction manuelle relance la lecture des pièces à relire. 6 tests ajoutés.
 3.14 (application, 16/12/2026) : lecture de la MRZ des nouvelles cartes — chiffre de contrôle du n° de document lu
 comme une lettre corrigé, n° imprimé jamais cherché dans les lignes MRZ — **règle A6 inchangée** ; 2 tests ajoutés.
+3.16 (application, 18/12/2026, accord de l'utilisateur) : **règle A7 bis ajoutée** — statut Militaire ; autorisation
+non requise pour le privé, et pour le public/militaire retraité ou dont la démission est acceptée ; engagement sur
+l'honneur ou attestation de l'Ordre seuls : dispense à confirmer. Nouveau type de pièce « Démission acceptée ».
+25 tests ajoutés ; banc de qualité OCR inchangé (100 % juste, 0 faux).

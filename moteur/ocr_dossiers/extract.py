@@ -518,6 +518,44 @@ def secteur_in(text):
     return pub, pri
 
 
+def militaire_in(text):
+    t = re.sub(r"\s+", " ", norm(text))
+    return sum(1 for p in C.MILITAIRE_KW if rx(p).search(t))
+
+
+# ------------------------------------------------------------------ dispense d'autorisation (A7 bis, D-124)
+DISPENSE_SURE = ("ATT_RETRAITE", "ATT_DEMISSION")      # retraite, démission acceptée : dispense certaine
+DISPENSE_A_CONFIRMER = ("ENGAGEMENT", "ATT_ORDRE")     # engagement sur l'honneur, attestation de l'Ordre
+
+
+def autorisation_exigee(secteur, pieces):
+    """Règle validée le 18/12/2026 : l'autorisation n'est pas exigée pour le secteur privé, ni pour un profil public ou
+    militaire qui a quitté sa fonction (attestation de retraite, démission acceptée). Un engagement sur l'honneur ou une
+    attestation de l'Ordre seuls : dispense à confirmer à la main. Secteur inconnu : autorisation exigée.
+    secteur : « Privé » / « Public » / « Militaire » / None ; pieces : types (ATT_RETRAITE…) ou libellés de la
+    colonne « Engagement/Ordre/Autorisation ». Renvoie (code, motif) : code « requise », « non_requise » ou
+    « a_confirmer »."""
+    have = set()
+    for p in pieces or []:
+        p = str(p).strip()
+        have.add(p)
+        for typ, lab in C.DOC_LABEL.items():
+            if p == lab:
+                have.add(typ)
+    sec = (secteur or "").strip()
+    if sec == "Privé":
+        return "non_requise", "secteur privé"
+    if sec not in ("Public", "Militaire"):
+        return "requise", ""
+    for typ in DISPENSE_SURE:
+        if typ in have:
+            return "non_requise", {"ATT_RETRAITE": "retraité", "ATT_DEMISSION": "démission acceptée"}[typ]
+    for typ in DISPENSE_A_CONFIRMER:
+        if typ in have:
+            return "a_confirmer", C.DOC_LABEL[typ].lower()
+    return "requise", ""
+
+
 # ------------------------------------------------------------------ autorisation
 def autorisation_fields(page):
     """Champs N–R d'une page d'autorisation. Renvoie dict valeur/confiance + notes."""

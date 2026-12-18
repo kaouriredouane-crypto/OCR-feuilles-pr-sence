@@ -1055,3 +1055,18 @@ qu'après validation de l'utilisateur.
   compte) ; message dans le journal du dossier par défaut, indiqué par le lanceur.
 - **Tests** : 9 tests fictifs (`tests/app/test_dossier_donnees.py`), parcours e2e (Wine, Windows CI) : déplacement
   vers un dossier à accents, diagnostic au nouvel endroit (vraie lecture Tesseract), retour.
+
+### D-124 — Statut Militaire et autorisation non requise (3.16.0, accord du 18/12/2026)
+- **Demande** : ajouter « Militaire » à Privé/public ; pas d'autorisation exigée pour le privé, ni pour le public ou
+  le militaire retraité ou ayant démissionné. Choix de l'utilisateur : Militaire détecté automatiquement + correction
+  manuelle ; secteur inconnu = autorisation exigée ; affichage « Non requise » en vert ; preuve de démission =
+  démission acceptée, engagement sur l'honneur ou attestation de l'Ordre, ces deux derniers « à vérifier ».
+- **Moteur** (`extract.autorisation_exigee`, `engine`) : règle unique utilisée par le moteur et l'application ;
+  type de pièce `ATT_DEMISSION` (mots-clés FR/AR forts, priorité basse : un contrat qui cite la démission reste un
+  contrat) ; `MILITAIRE_KW`.
+- **Application** (`services/dispense.py`) : statut calculé sur les valeurs affichées (corrections comprises), donc
+  une correction du secteur met à jour la dispense sans relance OCR ; pièces manquantes ajustées partout (grille,
+  fiche, anomalies, export Excel) ; confirmation stockée comme correction du pseudo-champ `_aut_dispense`
+  (« confirmée »), donc historisée, annulable au journal des opérations, jamais écrasée.
+- **Contrôle croisé SI** : Militaire est compatible avec un attendu « Public » (pas d'écart).
+

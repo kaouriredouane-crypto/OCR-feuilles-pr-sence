@@ -70,7 +70,9 @@ def export(db, out_path, teacher_ids, si_columns=(), today=None):
         ovs = db.q("SELECT * FROM override WHERE teacher_id=? AND active=1 ORDER BY id", (tid,))
         vals, corrected = displayed(res, ovs)
         doubtful = set(loads(res["doubtful_json"], [])) - corrected
-        results[r] = {"vals": vals, "doubtful": doubtful, "notes": loads(res["notes_json"], [])}
+        from .dispense import adjust_notes
+        notes = adjust_notes(loads(res["notes_json"], []), vals, loads(res["values_json"], {}))
+        results[r] = {"vals": vals, "doubtful": doubtful, "notes": notes}
         details[(t["nom"], t["prenom"])] = [tuple(d) for d in loads(res["detail_json"], [])]
     unassigned = [d["rel_path"] for d in bundles.unassigned(db)]
     excel_io.write_results(work, results, details, unassigned, today)

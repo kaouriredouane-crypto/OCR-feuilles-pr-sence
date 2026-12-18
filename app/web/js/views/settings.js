@@ -296,7 +296,8 @@ async function renderAppearance(body) {
 const backupsCard = h("div.card");
 async function renderBackups() {
   const b = await api("/backups");
-  const withPieces = h("input", { type: "checkbox", id: "bk-pieces" });
+  // la rubrique est redessinée après « Sauvegarder maintenant » : la case cochée entre-temps reste cochée
+  const withPieces = h("input", { type: "checkbox", id: "bk-pieces", checked: !!document.getElementById("bk-pieces")?.checked });
   const file = h("input", { type: "file", accept: ".cdsave", id: "bk-file" });
   const secret = h("input", { type: "password", id: "bk-secret", placeholder: "Mot de passe ou code de secours de la sauvegarde", style: "width:100%" });
   const exportBox = h("div.export-box");
