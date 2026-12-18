@@ -107,7 +107,12 @@ export function zoomView({ fit = "width" } = {}) {
     else if (e.key === "0") { e.preventDefault(); setMode(lastFit); }
     else if (e.key === "r" || e.key === "R") { e.preventDefault(); rotate(e.shiftKey ? -90 : 90); }
   });
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => layout()).observe(scroller);
+  // mise en page à l'image suivante : la faire dans le rappel même relance l'observateur (avertissement
+  // « ResizeObserver loop » du navigateur, qui s'affichait comme une erreur de l'écran – 3.16.1)
+  let pending = 0;
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => {
+    if (!pending) pending = requestAnimationFrame(() => { pending = 0; layout(); });
+  }).observe(scroller);
   else window.addEventListener("resize", () => layout());
 
   return {

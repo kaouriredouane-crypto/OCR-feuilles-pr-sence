@@ -1070,3 +1070,11 @@ qu'après validation de l'utilisateur.
   (« confirmée »), donc historisée, annulable au journal des opérations, jamais écrasée.
 - **Contrôle croisé SI** : Militaire est compatible avec un attendu « Public » (pas d'écart).
 
+### D-125 — Corrections après le rapport d'incident du 18/12/2026 (3.16.1)
+- « Pièces pas encore lues » (diagnostic, rapport) = pièces rattachées à un dossier (liens effectifs) sans lecture OCR
+  gardée, même règle que la fiche ; fichiers en réserve et sans enseignant comptés à part (`piece_counts`).
+- Ligne Système : `sys.getwindowsversion()` + `PROCESSOR_ARCHITECTURE` au lieu de `platform.platform()`, qui interroge
+  WMI dans Python 3.12 (délai dépassé puis `KeyError: 'Architecture'` sur un PC réel).
+- Visionneuse : mise en page de `ResizeObserver` reportée à l'image suivante ; l'avertissement « ResizeObserver loop »
+  est ignoré par la capture des erreurs de l'écran et par le serveur (onglets ouverts avant la mise à jour).
+
