@@ -69,7 +69,9 @@ def fiche(db, tid):
                      "absent_since": d.get("absent_since")})
     hist = authorizations.by_teacher(db, tid)
     cur = authorizations.current_year(db)
-    av, ae = authorizations.verdict(hist, cur)
+    from ..services import dispense as DSP
+    disp = DSP.status(vals) if res else None
+    av, ae = authorizations.verdict(hist, cur, disp)
     v = db.one("SELECT * FROM validation WHERE teacher_id=? AND active=1", (tid,))
     changed = OV.changed_since_validation(db, tid)
     from ocr_dossiers import config as C
@@ -78,7 +80,7 @@ def fiche(db, tid):
         "values": {k: R.fmt(vals.get(k)) for k in R.OCR_FIELDS if k != "obs"},
         "ocr": {k: R.fmt(ocr.get(k)) for k in R.OCR_FIELDS},
         "labels": R.OCR_LABELS, "status": st, "corrected": sorted(k for k in corrected if not k.startswith("_")),
-        "overrides": ovinfo, "notes": loads(res["notes_json"], []) if res else [],
+        "overrides": ovinfo, "notes": DSP.adjust_notes(loads(res["notes_json"], []), vals, ocr) if res else [],
         "computed_at": res["computed_at"] if res else None, "score": vals.get("score"),
         "documents": docs, "unread": sum(1 for d in docs if not d["read"]), "possible": bundles.teacher_possible(db, tid),
         "doubtful": [{"document_id": d, "rel_path": r, "reason": w}
@@ -88,7 +90,8 @@ def fiche(db, tid):
         "validation": ({"at": v["validated_at"], "comment": v["comment"],
                         "changes": [{"field": R.OCR_LABELS.get(k, k), "before": b, "now": n} for k, b, n in (changed or [])]}
                        if v else None),
-        "autorisations": {"annee_courante": cur, "verdict": av, "etat": ae, "historique": hist or []},
+        "autorisations": {"annee_courante": cur, "verdict": av, "etat": ae, "historique": hist or [],
+                          "dispense": disp},
         "activite": activity.teacher_history(db, tid),
         "anomalies": [a for a in AN.queue(db, state="toutes")
                       if a["teacher_id"] == tid and a["state"] != "résolue automatiquement"],
@@ -126,6 +129,25 @@ def del_override(tid: int, field: str):
         OV.revert(db, tid, field)
         AN.compute(db, [tid])
     audit(db, "correction annulée", "teacher", tid, {"champ": field})
+    return fiche(db, tid)
+
+
+class DispenseIn(BaseModel):
+    confirm: bool
+    comment: str = ""
+
+
+@router.post("/teachers/{tid}/autorisation-dispense")
+def set_dispense(tid: int, body: DispenseIn):
+    """D-124 : confirmer (ou retirer) « autorisation non requise » quand seuls un engagement sur l'honneur ou une
+    attestation de l'Ordre la justifient."""
+    db = get_state().db
+    what = "confirmée" if body.confirm else "retirée"
+    with OPS.operation(db, "correction", f"Dispense d'autorisation {what} – {OPS.tname(db, tid)}",
+                       {"teacher_id": tid, "field": "_aut_dispense", "comment": body.comment}):
+        OV.set_dispense(db, tid, body.confirm, body.comment)
+        AN.compute(db, [tid])
+    audit(db, "dispense d'autorisation " + what, "teacher", tid, {"commentaire": body.comment})
     return fiche(db, tid)
 
 

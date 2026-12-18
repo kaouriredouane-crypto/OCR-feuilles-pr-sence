@@ -106,6 +106,7 @@ def grid_rows(db, filters=None):
     seg = f.get("segment", "vacataires")
     # période d'activité (listes) : "courante", "A:2026-2027" (année) ou "S:2026-2027:S1" (semestre)
     from . import activity, authorizations
+    from . import dispense as DSP
     from . import periods as P
     from .formatting import display_si
     cur_year = P.current_year(db)
@@ -164,12 +165,15 @@ def grid_rows(db, filters=None):
         row = {"id": t["id"], "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"],
                "pole": t["pole"], "grade_si": t["grade_si"], "statut_si": t["statut_si"], "status": t["status"],
                "badges": badges, "traite_le": r["computed_at"] if r else None, "n_files": r["n_files"] if r else None}
+        disp = DSP.status(vals) if r else None
+        if r:
+            notes = DSP.adjust_notes(notes, vals, loads(r["values_json"], {}))
         for k in OCR_FIELDS:
             row[k] = fmt(vals.get(k)) if k != "obs" else " | ".join(notes)
         st = cell_status(vals, doubtful)
         for k in corrected:
             st[k] = "corrige"
-        txt, etat = authorizations.verdict(aut.get(t["id"]), cur_year) if t["id"] in aut else (None, None)
+        txt, etat = authorizations.verdict(aut.get(t["id"]), cur_year, disp) if t["id"] in aut else (None, None)
         row["aut_verdict"] = txt or ("Pas encore traité" if not r else "")
         row["aut_annees"] = authorizations.years_summary(aut.get(t["id"], []))
         if etat:

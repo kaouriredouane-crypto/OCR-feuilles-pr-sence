@@ -259,6 +259,14 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.click("#reprocess-one")
         expect(page.locator(".toast.ok", has_text="Dossier relu et recalculé")).to_be_visible(timeout=180_000)
         expect(page.locator(".notice", has_text="Validé le")).to_be_visible()
+        # 3.16 (D-124) : statut Militaire proposé ; le secteur corrigé en « Privé » rend l'autorisation non requise
+        sect = page.locator("table.valeurs tr", has_text="Privé/public")
+        sect.locator("button[title='Corriger']").click()
+        expect(sect.locator("select option", has_text="Militaire")).to_have_count(1)
+        sect.locator("button", has_text="Annuler").click()
+        aut = page.locator("table.valeurs tr", has_text="Autorisation 20").first
+        expect(aut).to_contain_text(re.compile(r"non requise \(secteur privé\)", re.I))
+        shot(page, "11b_autorisation_non_requise")
         page.click("a[data-tab=enseignants]")
         expect(page.locator(".tabulator-row", has_text="Nadia").first).to_contain_text("Validé")
 

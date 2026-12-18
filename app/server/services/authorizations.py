@@ -66,8 +66,17 @@ def store(db, teacher_id, result_id, entries):
             c.execute("UPDATE result SET aut_scanned=1 WHERE id=?", (result_id,))
 
 
-def verdict(entries, current):
-    """(texte, état) — état : ok / av / ko ; None si le dossier n'a jamais été traité."""
+def verdict(entries, current, dispense=None):
+    """(texte, état) — état : ok / av / ko ; None si le dossier n'a jamais été traité.
+    dispense : `services.dispense.status(valeurs affichées)` (D-124) — sans autorisation de l'année, un profil
+    dispensé est « Autorisation non requise (…) » (vert, ou orange si la dispense est à confirmer)."""
+    txt, etat = _verdict(entries, current)
+    if etat and etat != "ok" and dispense and dispense["code"] != "requise":
+        return "Autorisation " + dispense["label"][0].lower() + dispense["label"][1:], dispense["etat"]
+    return txt, etat
+
+
+def _verdict(entries, current):
     if entries is None:
         return None, None
     if not entries:
@@ -114,13 +123,15 @@ def year_report(db, annee, teacher_ids=None):
         from .ocr_queue import eligible_teachers
         teacher_ids = {t["id"] for t in eligible_teachers(db)}
     teachers = {t["id"]: t for t in db.q("SELECT id, nom, prenom, departement, pole FROM teacher")}
+    from .dispense import by_teacher as dispenses
+    disp = dispenses(db)
     counts = {"ok": 0, "av": 0, "ko": 0, "non_traite": 0}
     rows = []
     for tid in teacher_ids:
         t = teachers.get(tid)
         if not t:
             continue
-        txt, etat = verdict(hist.get(tid), annee)
+        txt, etat = verdict(hist.get(tid), annee, disp.get(tid))
         counts[etat or "non_traite"] += 1
         docs = [e for e in hist.get(tid, []) if e["annee"] == annee]
         rows.append({"id": tid, "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"],

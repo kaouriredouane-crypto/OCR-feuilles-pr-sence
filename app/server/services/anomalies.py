@@ -123,7 +123,9 @@ def crosscheck(si, vals, extra):
         attendu = "Public"
     elif (si.get("n_cnss") or "").strip():
         attendu = "Privé"
-    if attendu and vals.get("secteur") in ("Public", "Privé") and vals["secteur"] != attendu:
+    sec = vals.get("secteur")
+    if attendu and sec in ("Public", "Privé", "Militaire") and sec != attendu and \
+            not (attendu == "Public" and sec == "Militaire"):        # militaire : fonction publique (D-124)
         why = "N° de Somme / établissement public" if attendu == "Public" else "N° CNSS"
         out.append(("Privé/public", f"{attendu} (d'après {why})", vals["secteur"], "à vérifier"))
     if si.get("date_naissance") and (extra or {}).get("naissance"):
@@ -156,7 +158,8 @@ def _found(db, tid, si, res, ovs, aut_hist, cur_year, is_new, quality_ok=False):
             add("nouveau_non_traite", None, "Nouveau vacataire : dossier pas encore traité par l'OCR")
         return out
     vals, corrected = displayed(res, ovs)
-    notes = loads(res["notes_json"], [])
+    from . import dispense as DSP
+    notes = DSP.adjust_notes(loads(res["notes_json"], []), vals, loads(res["values_json"], {}))
     extra = loads(res.get("extra_json"), {}) or {}
     if any(n.startswith("AUCUN FICHIER") for n in notes):
         add("aucun_fichier", None, "Aucun fichier trouvé pour cet enseignant dans les pièces importées")
@@ -196,7 +199,7 @@ def _found(db, tid, si, res, ovs, aut_hist, cur_year, is_new, quality_ok=False):
                 f"(corrigé manuellement en « {fmt(mine)} »)")
     if aut_hist is not None:
         from .authorizations import verdict
-        txt, etat = verdict(aut_hist, cur_year)
+        txt, etat = verdict(aut_hist, cur_year, DSP.status(vals))
         if etat in ("ko", "av"):
             add("autorisation", "aut_verdict", txt)
     return out

@@ -22,7 +22,7 @@ CONTRAT_CHOICES = {"Oui – signé et légalisé": "OK", "Non signé par le vaca
                    "Signé – légalisation à vérifier": "AV", "Signature à vérifier": "AV",
                    "Oui – signature et légalisation à vérifier": "AV", "Non": None}
 CHOICES = {
-    "contrat": list(CONTRAT_CHOICES), "secteur": ["Public", "Privé"], "cv": ["Oui", "Non"],
+    "contrat": list(CONTRAT_CHOICES), "secteur": ["Public", "Privé", "Militaire"], "cv": ["Oui", "Non"],
     "diplome_ok": ["Oui", "Non", "À vérifier"],
 }
 AUTO = "auto : "                       # corrections déduites d'une autre (banque et score RIB d'un RIB saisi)
@@ -153,6 +153,24 @@ def revert(db, tid, field, user_id=1):
                       (tid, {"contrat": "_contrat_etat", "grade_check": "_grade_etat"}[field]))
 
 
+def set_dispense(db, tid, confirm, comment="", user_id=1):
+    """Confirmation « autorisation non requise » (D-124) : correction « _aut_dispense », jamais touchée par l'OCR."""
+    from .dispense import CONFIRMED, FIELD, status
+    res, ovs = _current(db, tid)
+    if not res:
+        raise CorrectionError("Dossier pas encore traité.")
+    vals, _c = displayed(res, ovs)
+    if confirm and status(vals)["code"] != "a_confirmer":
+        raise CorrectionError("Rien à confirmer : la dispense d'autorisation ne dépend pas d'une confirmation pour ce "
+                              "dossier.")
+    with db.tx() as c:
+        c.execute("UPDATE override SET active=0 WHERE teacher_id=? AND field=? AND active=1", (tid, FIELD))
+        if confirm:
+            c.execute("INSERT INTO override(teacher_id, field, old_value, new_value, ocr_value, comment, verified, "
+                      "created_at, user_id, active) VALUES (?,?,?,?,?,?,1,?,?,1)",
+                      (tid, FIELD, dumps(vals.get(FIELD)), dumps(CONFIRMED), dumps(None), comment, now_iso(), user_id))
+
+
 def history(db, tid):
     """Historique complet : corrections, validations, imports SI, traitements OCR."""
     ev = []
@@ -161,6 +179,9 @@ def history(db, tid):
                    f"{C.LABELS.get(o['field'], o['field'])} : « {fmt(loads(o['old_value'])) or 'vide'} » → "
                    f"« {fmt(loads(o['new_value'])) or 'vide'} »" + (f" – {o['comment']}" if o["comment"] else "") +
                    ("" if o["active"] else " (remplacée ou annulée)")})
+    for o in db.q("SELECT * FROM override WHERE teacher_id=? AND field='_aut_dispense' ORDER BY id", (tid,)):
+        ev.append({"at": o["created_at"], "type": "correction", "text": "Autorisation non requise : confirmé" +
+                   (f" – {o['comment']}" if o["comment"] else "") + ("" if o["active"] else " (retiré)")})
     for v in db.q("SELECT * FROM validation WHERE teacher_id=? ORDER BY id", (tid,)):
         ev.append({"at": v["validated_at"], "type": "validation", "text": "Dossier validé" +
                    (f" – {v['comment']}" if v["comment"] else "") + ("" if v["active"] else " (validation retirée)")})

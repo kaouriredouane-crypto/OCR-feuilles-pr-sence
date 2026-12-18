@@ -170,9 +170,29 @@ function valuesTable() {
         F.editable.includes(k) ? h("button.icon", { title: "Corriger", "aria-label": `Corriger : ${label}`, onclick: () => edit(tr, k, v) }, "✎") : null,
         corr ? h("button.icon", { title: "Annuler la correction (retour à la valeur OCR)", "aria-label": `Annuler la correction : ${label}`, onclick: () => revert(k) }, "↺") : null,
         (F.field_types || {})[k] ? h("button.icon", { title: "Ajouter la pièce manquante pour ce champ", "aria-label": `Ajouter la pièce manquante : ${label}`, onclick: () => addPiece(k, label) }, "📎") : null));
+    if (isAut) dispenseActions(tr.children[1]);
     tbody.append(tr);
   }
   return h("table.simple.valeurs", tbody);
+}
+
+// D-124 : « autorisation non requise ? » (engagement sur l'honneur ou attestation de l'Ordre seuls) à confirmer
+function dispenseActions(cell) {
+  const d = F.autorisations.dispense;
+  if (!d || F.autorisations.etat === "ok" && !d.confirmee) return;
+  const send = async (confirm) => {
+    try {
+      F = await api(`/teachers/${tid}/autorisation-dispense`, { method: "POST", body: { confirm } });
+      toast(confirm ? "Dispense d'autorisation confirmée." : "Confirmation retirée.", "ok");
+      renderLeft(document.querySelector(".fiche-left"));
+    } catch (e) { showError(e); }
+  };
+  if (d.code === "a_confirmer") {
+    cell.append(h("div.small", { style: "margin-top:.3rem" }, `Le dossier contient seulement : ${d.motif}. S'il a bien quitté la fonction publique ou militaire, confirmez.`),
+      h("button.small", { id: "aut-dispense-confirm", style: "margin-top:.3rem", onclick: () => send(true) }, "✓ Confirmer : autorisation non requise"));
+  } else if (d.confirmee) {
+    cell.append(h("button.small", { id: "aut-dispense-undo", style: "margin-top:.3rem", onclick: () => send(false) }, "Retirer la confirmation"));
+  }
 }
 
 function edit(tr, k, v) {

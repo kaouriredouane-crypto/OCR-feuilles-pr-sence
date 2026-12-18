@@ -92,10 +92,11 @@ KEEP_BACKUPS = 5
 
 # --------------------------------------------------------------------------- types de pièces
 DOC_TYPES = ["CIN", "RIB", "CV", "DIPLOME", "AUTORISATION", "ATT_TRAVAIL", "ATT_ORDRE",
-             "ATT_RETRAITE", "ENGAGEMENT", "CONTRAT", "AUTRE"]
+             "ATT_RETRAITE", "ATT_DEMISSION", "ENGAGEMENT", "CONTRAT", "AUTRE"]
 DOC_LABEL = {"CIN": "Carte d'identité", "RIB": "RIB", "CV": "CV", "DIPLOME": "Diplôme",
              "AUTORISATION": "Autorisation", "ATT_TRAVAIL": "Attestation de travail",
              "ATT_ORDRE": "Attestation de l'Ordre", "ATT_RETRAITE": "Attestation de retraite",
+             "ATT_DEMISSION": "Démission acceptée",
              "ENGAGEMENT": "Engagement sur l'honneur", "CONTRAT": "Contrat", "AUTRE": "Autre"}
 
 # (motif regex sur texte normalisé sans accents, en minuscules ; poids)
@@ -125,6 +126,10 @@ KEYWORDS = {
                   (r"inscrit au tableau", 4), (r"جدول (المجلس|الأطباء)", 3)],
     "ATT_RETRAITE": [(r"retraite", 4), (r"radie des controles", 6), (r"التقاعد", 5),
                      (r"admis a faire valoir ses droits", 6)],
+    # 3.16 (D-124) : décision ou attestation d'acceptation de la démission (fonction publique ou militaire)
+    "ATT_DEMISSION": [(r"accept(e|ee|ation)( de)? (la |sa |votre )?demission", 8), (r"demission (est )?acceptee", 8),
+                      (r"قبول (طلب )?(ال)?استقالة", 8), (r"(ال)?استقالة", 3), (r"\bdemission\b", 3),
+                      (r"cessation (definitive )?(de|des) fonctions", 2), (r"radie des cadres", 4)],
     "ENGAGEMENT": [(r"engagement sur l'honneur", 8), (r"m'engage", 4), (r"التزام", 4), (r"أتعهد", 5),
                    (r"je soussigne", 1)],
     "CONTRAT": [(r"contrat de (vacation|prestation|travail a duree|enseignement)", 8), (r"\bcontrat\b", 3),
@@ -145,6 +150,7 @@ FILENAME_HINTS = {
     "CIN": ["cin", "cnie", "identite"], "RIB": ["rib"], "CV": ["cv", "curriculum"],
     "DIPLOME": ["diplome", "diplomes", "doctorat"], "AUTORISATION": ["autorisation", "autorisations"],
     "ATT_TRAVAIL": ["travail"], "ATT_ORDRE": ["ordre"], "ATT_RETRAITE": ["retraite"],
+    "ATT_DEMISSION": ["demission"],
     "ENGAGEMENT": ["engagement", "honneur"], "CONTRAT": ["contrat"],
 }
 
@@ -278,6 +284,11 @@ PUBLIC_KW = [r"\bppr\b", r"faculte de (medecine|pharmacie)", r"\bchu\b", r"\bchr
              r"universite (cadi ayyad|mohammed v|hassan ii|sidi mohamed ben abdellah|ibn zohr|mohammed (premier|1er)|abdelmalek)",
              r"القطاع ?: ?العام", r"القطاع العام", r"وزارة الصحة", r"المركز الاستشفائي", r"جامعة القاضي عياض",
              r"\bfmdr\b|\bfmp[a-z]\b|\bhmimv\b", r"delegation du ministere", r"centre de sante"]
+# 3.16 (D-124) : secteur militaire (Forces Armées Royales, santé militaire, Gendarmerie royale) ; l'emporte sur
+# « Public » (un hôpital militaire est aussi public)
+MILITAIRE_KW = [r"forces armees royales", r"forces armees", r"\bf\.?a\.?r\b", r"hopital militaire", r"\bhmimv\b",
+                r"\bhmi\b", r"sante militaire", r"service de sante des far", r"gendarmerie royale", r"\bmilitaire\b",
+                r"القوات المسلحة الملكية", r"المستشفى العسكري", r"العسكري", r"الدرك الملكي"]
 PRIVE_KW = [r"clinique", r"cabinet", r"polyclinique", r"universite (privee|internationale)", r"\bupm\b",
             r"\buir\b", r"um6ss", r"secteur prive", r"القطاع ?: ?الخاص", r"القطاع الخاص", r"liberal",
             r"centre (de radiologie|d'imagerie) prive"]
