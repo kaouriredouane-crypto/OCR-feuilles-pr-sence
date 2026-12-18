@@ -303,3 +303,51 @@ def test_diagnostic_lecture_reelle_tesseract(unlocked):
     finally:
         unlocked.ocr.stop()
     assert it["status"] == "ok", it
+
+
+# ------------------------------------------------------------------------- 3.16.1 (rapport d'incident du 18/12/2026)
+def test_pieces_non_lues_comptees_comme_sur_la_fiche(unlocked):
+    """Avant 3.16.1, tout fichier sans page enregistrée (réserve, fichier sans enseignant) comptait « pas encore lu »."""
+    from server.services import diagnostic
+    from server.services.ocr_queue import cache_path
+    db = unlocked.db
+    with db.tx() as c:
+        tid = c.execute("INSERT INTO teacher(nom, prenom, status) VALUES ('FICTIF','Compte','actif')").lastrowid
+        ids = []
+        for i in range(4):
+            ids.append(c.execute("INSERT INTO document(rel_path, cache_key, sha256, size, ext, created_at) VALUES "
+                                 "(?,?,?,1,'.pdf','')", (f"FICTIF/p{i}.pdf", f"ab{i:030d}", f"s{i}")).lastrowid)
+        for d in ids[:2]:                                            # deux pièces du dossier : une lue, une non
+            c.execute("INSERT INTO document_link(document_id, teacher_id, kind) VALUES (?,?,'manuel')", (d, tid))
+        c.execute("INSERT INTO document_reserve(document_id, motif) VALUES (?, 'fictif')", (ids[2],))
+    p = cache_path(f"ab{0:030d}")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "wb") as fh:
+        fh.write(b"x")
+    assert diagnostic.piece_counts(db) == {"a_lire": 1, "reserve": 1, "sans_enseignant": 1}
+    item = _by_id(diagnostic.run(unlocked, deep=False))["pieces"]
+    assert item["status"] == "ok"
+    assert item["detail"].startswith("1 pièce(s) de dossier pas encore lue(s) ; 1 fichier(s) en réserve ; 1 fichier(s)")
+    assert diagnostic._activity(db)["pieces_a_lire"] == 1
+
+
+def test_ligne_systeme_sans_wmi(monkeypatch):
+    """Sous Windows, platform.platform() interroge WMI, qui peut dépasser son délai : la ligne ne doit rien casser."""
+    from server.services import diagnostic
+
+    def boom(*a, **k):
+        raise KeyError("Architecture")
+    monkeypatch.setattr(diagnostic.platform, "platform", boom)
+    monkeypatch.setattr(diagnostic.platform, "system", boom)
+    assert diagnostic._system_name() == "système inconnu"
+    assert diagnostic._check_system()["status"] == "info"
+
+
+def test_avertissement_resizeobserver_ignore(client, journal):
+    from server.services import diagnostic
+    diagnostic.CLIENT_ERRORS.clear()
+    diagnostic._RATE.clear()
+    h = {"X-Requested-With": "cd"}
+    r = client.post("/api/client-error", headers=h,
+                    json={"message": "ResizeObserver loop completed with undelivered notifications."})
+    assert r.json()["ok"] is False and not diagnostic.CLIENT_ERRORS

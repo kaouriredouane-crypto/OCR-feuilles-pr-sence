@@ -202,6 +202,22 @@ def _check_backups(state):
                  f"Dernière : {d} ({len(autos)} conservée(s)). " + disk["detail"], disk["remedy"])
 
 
+def piece_counts(db):
+    """Pièces rattachées à un dossier et jamais lues (même règle que la fiche : pas de lecture OCR gardée), fichiers
+    en réserve, fichiers sans enseignant (3.16.1 : avant, tout fichier sans page enregistrée comptait comme non lu)."""
+    from .bundles import EFFECTIVE_LINKS
+    from .ocr_queue import cache_path
+    linked = db.q(f"SELECT DISTINCT d.cache_key FROM ({EFFECTIVE_LINKS}) e JOIN document d ON d.id = e.document_id "
+                  "WHERE d.replaced_by IS NULL")
+    reserve = db.val("SELECT COUNT(*) FROM document_reserve r JOIN document d ON d.id = r.document_id "
+                     "WHERE r.active=1 AND d.replaced_by IS NULL")
+    alone = db.val(f"SELECT COUNT(*) FROM document d WHERE d.replaced_by IS NULL "
+                   f"AND d.id NOT IN (SELECT document_id FROM ({EFFECTIVE_LINKS})) "
+                   f"AND d.id NOT IN (SELECT document_id FROM document_reserve WHERE active=1)")
+    return {"a_lire": sum(1 for r in linked if not os.path.exists(cache_path(r["cache_key"]))),
+            "reserve": reserve or 0, "sans_enseignant": alone or 0}
+
+
 def _check_reading_state(state):
     title = "Pièces et file de lecture"
     if state.db is None:
@@ -210,11 +226,14 @@ def _check_reading_state(state):
     errs = db.val("SELECT COUNT(*) FROM reserve_read_error")
     task_errs = db.val("SELECT COUNT(*) FROM ocr_task WHERE state='erreur' AND finished_at >= ?",
                        ((dt.datetime.now() - dt.timedelta(days=7)).isoformat(timespec="seconds"),))
-    unread = db.val("SELECT COUNT(*) FROM document d WHERE (d.replaced_by IS NULL) "
-                    "AND NOT EXISTS (SELECT 1 FROM page p WHERE p.document_id=d.id)")
+    n = piece_counts(db)
     job = db.val("SELECT state FROM ocr_job WHERE state IN ('en cours','en attente','en pause') ORDER BY id DESC "
                  "LIMIT 1")
-    parts = [f"{unread} pièce(s) pas encore lue(s)"]
+    parts = [f"{n['a_lire']} pièce(s) de dossier pas encore lue(s)"]
+    if n["reserve"]:
+        parts.append(f"{n['reserve']} fichier(s) en réserve")
+    if n["sans_enseignant"]:
+        parts.append(f"{n['sans_enseignant']} fichier(s) sans enseignant")
     if job:
         parts.append(f"une lecture est {job}")
     if errs or task_errs:
@@ -264,9 +283,23 @@ def _check_errors():
                  "anonymisées.")
 
 
+def _system_name():
+    """Nom du système sans requête WMI : sous Windows, platform.platform() interroge WMI, qui peut dépasser son délai
+    et lever une erreur dans Python 3.12 (vu sur un PC le 18/12/2026, 3.16.1)."""
+    try:
+        if sys.platform == "win32":
+            v = sys.getwindowsversion()
+            arch = os.environ.get("PROCESSOR_ARCHITECTURE", "")
+            return f"Windows {v.major}.{v.minor}.{v.build}" + (f" SP{v.service_pack_major}" if v.service_pack_major
+                                                                else "") + (f" {arch}" if arch else "")
+        return f"{platform.system()} {platform.release()}"
+    except Exception:                                   # noqa: BLE001 — une ligne d'information ne doit rien casser
+        return "système inconnu"
+
+
 def _check_system():
     import locale
-    win = platform.platform() if sys.platform == "win32" else f"{platform.system()} {platform.release()}"
+    win = _system_name()
     return _item("systeme", "Système", "info",
                  f"{win} ; Python {platform.python_version()} ; encodage {locale.getpreferredencoding(False)} ; "
                  f"{os.cpu_count() or '?'} cœurs.")
@@ -317,6 +350,8 @@ _clog = logging.getLogger("cd.interface")
 
 def record_client_error(payload):
     """Erreur JavaScript remontée par l'écran (fenêtre ou promesse non gérée). Limité à 20 par minute."""
+    if str(payload.get("message") or "").startswith("ResizeObserver loop"):   # bénin (onglets ouverts avant 3.16.1)
+        return False
     now = time.time()
     while _RATE and now - _RATE[0] > 60:
         _RATE.popleft()
@@ -424,8 +459,7 @@ def _activity(db):
         "enseignants": one("SELECT COUNT(*) FROM teacher"),
         "pieces": one("SELECT COUNT(*) FROM document WHERE replaced_by IS NULL"),
         "pages": one("SELECT COUNT(*) FROM page"),
-        "pieces_non_lues": one("SELECT COUNT(*) FROM document d WHERE d.replaced_by IS NULL AND NOT EXISTS "
-                               "(SELECT 1 FROM page p WHERE p.document_id=d.id)"),
+        **{f"pieces_{k}": v for k, v in piece_counts(db).items()},
         "erreurs_de_lecture": one("SELECT COUNT(*) FROM reserve_read_error"),
         "dernieres_lectures": jobs,
         "lectures_en_parallele": db.get_setting("ocr_workers"),

@@ -57,6 +57,7 @@ export function reportClientError(kind, message, extra = {}) {
 export function installErrorCapture() {
   window.addEventListener("error", (e) => {
     if (!e.error && !e.message) return;                   // ressource introuvable (image…) : pas une erreur de code
+    if (/^ResizeObserver loop/.test(e.message || "")) return;   // avertissement bénin du navigateur, pas une erreur
     reportClientError("fenêtre", e.message, { source: e.filename, line: e.lineno, col: e.colno,
       stack: e.error && e.error.stack ? String(e.error.stack).slice(0, 2000) : undefined });
   });

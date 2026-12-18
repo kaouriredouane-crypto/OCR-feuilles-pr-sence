@@ -1,5 +1,14 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.16.1 — corrections suite au rapport d'incident du 18/12/2026
+- **Diagnostic › Pièces** : le nombre de « pièces pas encore lues » comptait aussi les fichiers en réserve et les
+  fichiers sans enseignant. Il ne compte plus que les pièces rattachées à un dossier et jamais lues (comme la fiche) ;
+  la réserve et les fichiers sans enseignant sont indiqués à part.
+- **Diagnostic › Système** : sur certains PC, Windows mettait trop de temps à répondre sur le modèle du processeur et
+  le diagnostic du démarrage enregistrait une erreur. Cette information n'est plus demandée à Windows.
+- **Visionneuse** : l'avertissement « ResizeObserver loop… » du navigateur (sans conséquence) ne s'affiche plus comme
+  une erreur de l'écran et n'est plus compté dans le diagnostic.
+
 ## 3.16.0 — statut Militaire, autorisation non requise
 - **Privé/public** propose désormais **Militaire** (détecté sur les pièces : FAR, hôpital militaire, gendarmerie
   royale…, ou choisi à la main).
