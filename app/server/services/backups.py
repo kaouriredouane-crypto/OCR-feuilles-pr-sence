@@ -142,8 +142,10 @@ class BackupRunner:
         self._t = threading.Thread(target=self._loop, name="sauvegardes", daemon=True)
         self._t.start()
 
-    def stop(self):
+    def stop(self, wait=False):
         self._stop.set()
+        if wait and self._t is not None and self._t is not threading.current_thread():
+            self._t.join(timeout=300)          # sauvegarde en cours : on la laisse finir
 
     def _loop(self):
         last = time.time()

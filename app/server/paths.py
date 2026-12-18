@@ -3,7 +3,7 @@ import os
 import sys
 
 APP_NAME = "ControleDossiers"
-VERSION = "3.14.0"
+VERSION = "3.15.0"
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # .../app
 ROOT_DIR = os.path.dirname(APP_DIR)                                        # dossier portable (ou dépôt)
@@ -119,8 +119,16 @@ def _known_local_appdata():
     return None
 
 
-def data_dir():
-    """Dossier des données : CD_DATA_DIR (tests) sinon %LOCALAPPDATA%\\ControleDossiers."""
+POINTER = "emplacement.json"      # dans le dossier par défaut : dossier des données déplacé ailleurs (D-123)
+
+
+class DataDirMissing(RuntimeError):
+    """Le dossier des données a été déplacé sur un disque qui n'est plus accessible."""
+
+
+def home_dir():
+    """Dossier par défaut : CD_DATA_DIR (tests) sinon %LOCALAPPDATA%\\ControleDossiers. Il garde toujours server.json
+    (lu par le lanceur) et, si les données ont été déplacées, emplacement.json qui indique où elles sont."""
     env = os.environ.get("CD_DATA_DIR")
     if env:
         base = env
@@ -130,6 +138,48 @@ def data_dir():
         base = os.path.join(root, APP_NAME)
     os.makedirs(base, exist_ok=True)
     return base
+
+
+def read_pointer(home=None):
+    """Contenu de emplacement.json ({"data_dir": …, "a_nettoyer": …}) ou {}."""
+    import json
+    try:
+        with open(os.path.join(home or home_dir(), POINTER), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+_RESOLVED: dict = {}
+
+
+def reset_cache():
+    _RESOLVED.clear()
+    _TESS.clear()
+
+
+def data_dir():
+    """Dossier des données : le dossier par défaut, ou celui choisi dans Paramètres › Emplacement des données."""
+    home = home_dir()
+    hit = _RESOLVED.get(home)
+    if hit:
+        return hit
+    target = read_pointer(home).get("data_dir")
+    if target and os.path.normcase(os.path.abspath(target)) != os.path.normcase(os.path.abspath(home)):
+        if not os.path.isdir(target):
+            raise DataDirMissing(target)
+        base = target
+    else:
+        base = home
+    _RESOLVED[home] = base
+    return base
+
+
+def home_sub(*parts):
+    p = os.path.join(home_dir(), *parts)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p
 
 
 def sub(*parts, make=True):

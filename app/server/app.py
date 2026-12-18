@@ -8,13 +8,14 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import crypto, paths
+from .services import datadir as datadir_svc
 from .state import get_state
 
 log = logging.getLogger(__name__)
 
 COOKIE = "cd_session"
 PUBLIC = {"/api/health", "/api/session", "/api/auth/setup", "/api/auth/login", "/api/auth/recover",
-          "/api/system/stop", "/api/client-error"}
+          "/api/system/stop", "/api/client-error", "/api/data-location/status"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 MAX_BODY = 64 * 1024 * 1024
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}
@@ -76,6 +77,9 @@ def create_app():
             return err(400, "Requête invalide.")
         if size > MAX_BODY and not path.startswith(("/api/bundles/", "/api/backups/restore-full")):
             return err(413, "Fichier ou requête trop volumineux.")
+        if path.startswith("/api/") and path not in ("/api/health", "/api/data-location/status") and \
+                datadir_svc.moving():
+            return err(503, "Déplacement du dossier des données en cours : patientez quelques minutes.", "moving")
         if path.startswith("/api/") and path not in PUBLIC:
             st = get_state()
             sess = st.session(request.cookies.get(COOKIE), touch=not path.startswith("/api/events"))
@@ -118,6 +122,7 @@ def create_app():
         backups,
         bundles,
         dashboard,
+        datadir,
         diagnostic,
         exports,
         fiche,
@@ -133,7 +138,7 @@ def create_app():
     )
     for r in (auth.router, imports.router, bundles.router, jobs.router, teachers.router, exports.router, misc.router,
               periods.router, viewer.router, fiche.router, backups.router, dashboard.router, shares.router,
-              referentials.router, operations.router, diagnostic.router):
+              referentials.router, operations.router, diagnostic.router, datadir.router):
         app.include_router(r, prefix="/api")
 
     # Les fichiers de l'interface sont servis sous /v/<version>/ : après une mise à jour, le navigateur ne peut

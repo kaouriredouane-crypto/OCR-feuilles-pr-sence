@@ -352,6 +352,7 @@ tr.clic { cursor: pointer; } tr.clic:hover td, tr.clic:focus td { background: va
 .kpi-banner { display: flex; align-items: center; gap: .6rem; }
 /* exports personnalisables */
 .row.wrap { flex-wrap: wrap; gap: .8rem; align-items: flex-end; }
+#loc-usage td.num { text-align: right; white-space: nowrap; }
 .exp-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; margin: .6rem 0; }
 .exp-avail details { margin-bottom: .4rem; } .exp-avail summary { font-weight: 600; cursor: pointer; }
 .exp-chosen { margin: 0; padding: 0; list-style: none; max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; }

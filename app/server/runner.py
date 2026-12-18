@@ -15,7 +15,7 @@ DEFAULT_PORT = 8741
 
 
 def server_file():
-    return paths.sub("server.json")
+    return paths.home_sub("server.json")      # toujours au même endroit : le lanceur le lit
 
 
 def running_instance():
@@ -64,11 +64,27 @@ def _start_share(state):
     apply_setting(state)
 
 
+def _missing_data_dir(target):
+    """Message lisible dans le journal du dossier par défaut (le lanceur indique ce dossier)."""
+    import datetime as dt
+    msg = (f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} ERROR démarrage : le dossier des données « {target} » est "
+           "introuvable. Vérifiez que ce disque est bien présent, puis relancez l'application. Pour revenir au dossier "
+           f"par défaut, supprimez le fichier {os.path.join(paths.home_dir(), paths.POINTER)} (les données restées "
+           "sur l'autre disque ne seront alors plus utilisées).\n")
+    with open(paths.home_sub("journaux", "app.log"), "a", encoding="utf-8") as fh:
+        fh.write(msg)
+
+
 def serve(port=None, open_browser=False):
     import uvicorn
 
     from .app import create_app
     os.environ.setdefault("OTEL_SDK_DISABLED", "true")
+    try:
+        paths.data_dir()
+    except paths.DataDirMissing as e:      # dossier déplacé sur un disque devenu inaccessible (D-123)
+        _missing_data_dir(str(e))
+        return None
     setup_logging()
     url = running_instance()
     if url:
@@ -77,6 +93,11 @@ def serve(port=None, open_browser=False):
             import webbrowser
             webbrowser.open(url)
         return url
+    try:
+        from .services.datadir import finish_cleanup  # reste d'une ancienne copie après un déplacement
+        finish_cleanup()
+    except Exception:
+        log.exception("nettoyage de l'ancien dossier des données")
     clean_tmp()
     st = get_state()
     st.on_unlock.append(_start_ocr)

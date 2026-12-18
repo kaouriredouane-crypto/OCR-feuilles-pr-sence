@@ -21,7 +21,7 @@ def _redirect_streams():
     """Sous pythonw.exe il n'y a pas de console : sorties vers le journal technique."""
     if sys.stdout is None or sys.stderr is None:
         from server import paths
-        fh = open(paths.sub("journaux", "console.log"), "a", encoding="utf-8", buffering=1)
+        fh = open(paths.home_sub("journaux", "console.log"), "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stdout or fh
         sys.stderr = sys.stderr or fh
 

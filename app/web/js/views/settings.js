@@ -2,7 +2,7 @@
 import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, SKINS, modal, icon, S as SESSION } from "../core.js";
 
 const TABS = [["general", "Général"], ["referentiels", "Référentiels"], ["apparence", "Apparence"], ["sauvegardes", "Sauvegardes"],
-  ["diagnostic", "Diagnostic"]];
+  ["emplacement", "Emplacement des données"], ["diagnostic", "Diagnostic"]];
 const TKEY = "cd-parametres-onglet";
 
 export async function render(main) {
@@ -22,6 +22,7 @@ export async function render(main) {
       else if (id === "referentiels") await renderReferentials(body);
       else if (id === "apparence") await renderAppearance(body);
       else if (id === "diagnostic") await renderDiagnostic(body);
+      else if (id === "emplacement") await renderLocation(body);
       else { fill(body, backupsCard); await renderBackups(); }
     } catch (e) { showError(e); }
   };
@@ -371,6 +372,79 @@ async function followExport(token, box) {
     toast("Sauvegarde complète prête.", "ok");
     return;
   }
+}
+
+// ------------------------------------------------------------------ emplacement des données (3.15.0, D-123)
+async function renderLocation(body) {
+  const d = await api("/data-location");
+  const max = Math.max(1, ...d.parts.map((p) => p.bytes));
+  const target = h("input", { id: "loc-target", placeholder: "D:\\ControleDossiers", style: "width:100%", autocomplete: "off",
+    value: (d.drives.find((x) => !x.current) || {}).suggestion || "" });
+  const checkBox = h("div", { id: "loc-check", role: "status", "aria-live": "polite" });
+  const rows = d.parts.map((p) => h("tr", h("td", p.label), h("td.small.num", sizeFR(p.bytes)),
+    h("td", { style: "width:40%" }, h("div.progress", { "aria-hidden": "true" }, h("div", { style: `width:${Math.max(1, Math.round((100 * p.bytes) / max))}%` })))));
+  const drives = d.drives.length ? h("div.row.wrap", d.drives.map((x) => h("button", { type: "button", disabled: x.current,
+    title: x.current ? "Disque actuel" : "", onclick: () => { target.value = x.suggestion; fill(checkBox); } },
+  `${x.letter}: — ${sizeFR(x.free)} libres${x.current ? " (actuel)" : ""}`))) : null;
+  const backBtn = d.moved ? h("button", { type: "button", id: "loc-back", onclick: () => go(d.default) }, "Revenir au dossier par défaut") : null;
+  fill(body,
+    h("div.card", h("h2", "Place occupée par l'application"),
+      h("p", "Dossier des données : ", h("code.bk-path", d.path), d.moved ? " (déplacé)" : " (dossier par défaut)"),
+      h("p", h("b", sizeFR(d.total)), " au total", d.free != null ? ` · ${sizeFR(d.free)} libres sur ce disque.` : "."),
+      h("table.simple", { id: "loc-usage" }, h("tbody", rows)),
+      d.backups_elsewhere ? h("p.small.muted", `Les sauvegardes automatiques sont dans un autre dossier (${d.backups_elsewhere.path}) : ${sizeFR(d.backups_elsewhere.bytes)}, non comptées ci-dessus.`) : null),
+    h("div.card", h("h2", "Déplacer le dossier des données"),
+      h("p", "Pour libérer de la place sur C:, déplacez les données (base, pièces, lectures, sauvegardes) sur un autre disque de l'ordinateur. Le programme, lui, ne bouge pas."),
+      h("ul.small",
+        h("li", "Tout est copié puis vérifié fichier par fichier ; l'ancienne copie n'est effacée qu'après."),
+        h("li", "L'application est indisponible pendant la copie (quelques minutes pour quelques Go), puis reprend toute seule."),
+        h("li", "Choisissez un disque interne (pas une clé USB ni OneDrive) et un dossier vide ou nouveau.")),
+      drives ? h("p.small", "Disques de l'ordinateur :") : null, drives,
+      h("label.field", { for: "loc-target" }, "Nouveau dossier", target),
+      h("div.row", h("button", { type: "button", id: "loc-verify", onclick: verify }, "Vérifier"),
+        h("button.primary", { type: "button", id: "loc-move", onclick: () => go(target.value) }, "Déplacer les données…"), backBtn),
+      checkBox));
+
+  async function verify() {
+    try {
+      const c = await api("/data-location/check", { method: "POST", body: { target: target.value } });
+      fill(checkBox, h("div.notice.ok-notice.small", `Ce dossier convient : ${sizeFR(c.needed)} à copier, ${sizeFR(c.free)} libres.`));
+    } catch (e) { fill(checkBox, h("div.notice.warn.small", e.message)); }
+  }
+  async function go(dest) {
+    let c;
+    try { c = await api("/data-location/check", { method: "POST", body: { target: dest } }); }
+    catch (e) { fill(checkBox, h("div.notice.warn.small", e.message)); return; }
+    if (!await confirmBox("Déplacer le dossier des données",
+      `Les données (${sizeFR(c.needed)}) vont être copiées dans ${c.target}, vérifiées, puis effacées de l'ancien emplacement. L'application sera indisponible pendant la copie.`,
+      "Déplacer")) return;
+    try { await api("/data-location/move", { method: "POST", body: { target: dest } }); }
+    catch (e) { showError(e); return; }
+    await followMove();
+    await renderLocation(body);
+  }
+}
+
+// fenêtre d'attente pendant le déplacement : la base est fermée, seul l'avancement est disponible
+async function followMove() {
+  const bar = h("div", { style: "width:2%" });
+  const msg = h("p", { role: "status", "aria-live": "polite" }, "Préparation…");
+  const veil = h("div.modal-bg", { id: "move-veil" }, h("div.modal", { role: "dialog", "aria-modal": "true", "aria-labelledby": "move-title" },
+    h("h2", { id: "move-title" }, "Déplacement des données"), msg,
+    h("div.progress", bar), h("p.small.muted", "Ne fermez pas cette fenêtre ni l'application.")));
+  document.body.append(veil);
+  try {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 800));
+      let s;
+      try { s = await api("/data-location/status"); } catch { continue; }
+      const pc = s.total ? Math.min(100, Math.round((100 * s.done) / s.total)) : 2;
+      bar.style.width = `${Math.max(2, pc)}%`;
+      fill(msg, s.message || "", s.state === "copie" && s.total ? ` ${sizeFR(s.done)} sur ${sizeFR(s.total)}.` : "");
+      if (s.state === "terminé") { toast(s.message, "ok"); return; }
+      if (s.state === "erreur") { toast(s.message, "error"); return; }
+    }
+  } finally { veil.remove(); }
 }
 
 // ------------------------------------------------------------------ diagnostic (phase 2, D-113)
