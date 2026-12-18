@@ -339,7 +339,11 @@ def test_ligne_systeme_sans_wmi(monkeypatch):
         raise KeyError("Architecture")
     monkeypatch.setattr(diagnostic.platform, "platform", boom)
     monkeypatch.setattr(diagnostic.platform, "system", boom)
-    assert diagnostic._system_name() == "système inconnu"
+    import sys
+    if sys.platform == "win32":                                  # Windows : version lue sans passer par platform/WMI
+        assert diagnostic._system_name().startswith("Windows ")
+    else:
+        assert diagnostic._system_name() == "système inconnu"
     assert diagnostic._check_system()["status"] == "info"
 
 
