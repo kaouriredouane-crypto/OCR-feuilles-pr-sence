@@ -1078,3 +1078,17 @@ qu'après validation de l'utilisateur.
 - Visionneuse : mise en page de `ResizeObserver` reportée à l'image suivante ; l'avertissement « ResizeObserver loop »
   est ignoré par la capture des erreurs de l'écran et par le serveur (onglets ouverts avant la mise à jour).
 
+### D-126 — Revue rapide par lot (3.17.0, feuille de route validée le 19/12/2026, chantier 1 sur 6)
+- **File** : dossiers traités, non validés, dont la cellule du champ est « à vérifier » (orange, même statut que la
+  grille) et non vide ; tri par score décroissant (les plus proches d'être complets d'abord), puis nom. Filtre global
+  appliqué. Les dossiers validés sont exclus (une correction les ferait passer « Validé puis modifié »).
+- **Enregistrer** = correction manuelle ordinaire (`apply_correction`, partagée avec la fiche) : mêmes contrôles
+  (clé RIB, format CIN, cohérence des heures, libellés exacts des grades), journal des opérations, audit masqué.
+  Commentaire « vérifié (revue rapide) » ou « corrigé (revue rapide) ».
+- **Verdicts** (contrat, grade) : aucun choix présélectionné, valeur hors liste refusée par le serveur — sinon un
+  simple Entrée aurait pu « confirmer » un verdict à vérifier, ou certifier « Conforme » par défaut.
+- **Extrait** : page source = première page de `viewer.sources` (même ordre que la loupe) ; bande pleine largeur autour
+  des zones repérées (`highlights`), hauteur limitée ; zone non repérée → page entière réduite. Pour le grade, le texte
+  cherché est le grade du SI (le verdict n'est pas écrit sur la pièce).
+- Pas de changement de règle métier ; pas de changement de schéma.
+

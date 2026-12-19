@@ -9,6 +9,7 @@ import * as audit from "./views/audit.js";
 import * as periodes from "./views/periodes.js";
 import * as fiche from "./views/fiche.js";
 import * as atraiter from "./views/atraiter.js";
+import * as revue from "./views/revue.js";
 import * as dashboard from "./views/dashboard.js";
 import * as partages from "./views/partages.js";
 import * as operations from "./views/operations.js";
@@ -25,6 +26,7 @@ const TABS = [
   { id: "enseignants", label: "Enseignants", short: "Enseignants", ico: "users", view: teachers, group: "Contrôler" },
   { id: "fiche", label: "Fiche enseignant", short: "Fiche", ico: "file", view: fiche, group: "Contrôler" },
   { id: "a-traiter", label: "À traiter", short: "À traiter", ico: "flag", view: atraiter, group: "Contrôler" },
+  { id: "revue", label: "Revue rapide", short: "Revue", ico: "check", view: revue, group: "Contrôler" },
   { id: "exports", label: "Exports", short: "Exports", ico: "down", view: exportsView, group: "Diffuser" },
   { id: "partages", label: "Partages", short: "Partages", ico: "share", view: partages, group: "Diffuser" },
   { id: "parametres", label: "Paramètres", short: "Réglages", ico: "gear", view: settings, group: "Administrer" },

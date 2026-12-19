@@ -817,3 +817,20 @@ button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, v
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .scroll:focus-visible { outline: 2px solid var(--link, var(--primary)); outline-offset: 2px; }
 .tabulator-row:focus-visible { outline-offset: -2px; }
+
+/* Revue rapide (3.17, D-126) */
+.revue .rv-head { display: flex; gap: 1rem; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.revue .rv-who { text-align: right; }
+.revue .rv-who a { font-weight: 600; font-size: 1.05rem; }
+.revue .rv-body { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr); gap: 1.2rem;
+  align-items: start; margin-top: .8rem; }
+.revue .rv-side { position: sticky; top: 1rem; }
+.revue .rv-zone { border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
+  max-height: 62vh; overflow: auto; padding: .4rem; }
+@media (max-width: 1000px) { .revue .rv-body { grid-template-columns: 1fr; } }
+.revue .rv-zone img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 6px; }
+.revue .rv-edit { display: flex; flex-direction: column; gap: .35rem; margin: .4rem 0 .6rem; }
+.revue .rv-edit input, .revue .rv-edit select { font-size: 1.1rem; padding: .5rem .6rem; width: 100%;
+  font-variant-numeric: tabular-nums; }
+.revue .rv-actions { gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 640px) { .revue .rv-who { text-align: left; } }
