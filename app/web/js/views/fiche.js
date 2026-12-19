@@ -4,6 +4,7 @@ import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTim
 import { makeViewer } from "./fiche_viewer.js";
 import { waitJob, STILL_READING } from "./fiche_jobs.js";
 import { setTransition, stamp, ocrLive, ribAssist } from "../motion.js";
+import { langPicker, letters, mail } from "./relances.js";
 
 let F, tid, viewer, keyHandler;
 const ORDER_KEY = "cd-ordre-grille";
@@ -92,6 +93,7 @@ function renderLeft(left) {
     h("div.card", h("h2", "Valeurs"), h("p.small.muted", "🔍 affiche la pièce source avec la zone surlignée · ✎ corrige la valeur (historisé ; une relance OCR ne l'écrase jamais)."),
       valuesTable()),
     F.anomalies.length ? h("div.card", h("h2", `À traiter (${F.anomalies.length})`), anomaliesList()) : null,
+    relancesCard(),
     h("div.card", h("h2", "Observations du moteur"), F.notes.length ? h("ul", F.notes.map((n) => h("li", n))) : h("p.muted", "Aucune.")),
     h("div.card", h("h2", `Autorisation ${F.autorisations.annee_courante}`),
       F.autorisations.verdict ? h("p", pill(F.autorisations.etat, F.autorisations.verdict)) : h("p.muted", "Pas encore traité."),
@@ -509,3 +511,27 @@ async function reloadFiche() {
   viewer.setDocs(F.documents, F.doc_labels);
 }
 
+
+// 3.18 (D-127) : pièces à demander à l'enseignant, relances déjà faites et leur suivi
+function relancesCard() {
+  const R = F.relances;
+  if (!R || (!R.a_fournir.length && !R.history.length)) return null;
+  const lgs = [...R.default_langs];
+  const CH = { lettre: "lettre", courriel: "courriel" };
+  const ST = { "en retard": "ko", "en attente": "av", "complète": "ok" };
+  return h("div.card#relances-card", h("h2", "Relances"),
+    R.a_fournir.length ? [h("p", "À demander : "), h("ul.rl-items", R.a_fournir.map((c) => h("li", R.labels[c] || c))),
+      langPicker(R.langs, lgs),
+      h("div.row",
+        h("button", { onclick: async () => { if (await mail(tid, lgs)) reloadFiche(); } }, "Courriel…"),
+        h("button", { onclick: async () => { if (await letters([tid], lgs, "pdf")) reloadFiche(); } }, "Lettre PDF"),
+        h("button", { onclick: async () => { if (await letters([tid], lgs, "docx")) reloadFiche(); } }, "Lettre Word"),
+        h("span.small.muted", R.email ? `Courriel du SI : ${R.email}` : "Aucun courriel dans le fichier SI."))]
+      : h("p", pill("ok", "Plus aucune pièce à demander.")),
+    R.history.length ? h("table.simple.small", h("thead", h("tr", ["Date", "Canal", "Langues", "Demandé", "Suivi"].map((x) => h("th", x)))),
+      h("tbody", R.history.map((r) => h("tr", h("td", r.le), h("td", CH[r.channel] || r.channel), h("td", r.langs.join(", ").toUpperCase()),
+        h("td", { title: r.items.map((c) => R.labels[c] || c).join("\n") }, `${r.items.length} pièce(s)`,
+          r.state !== "complète" && r.left.length < r.items.length ? h("div.small.muted", `encore ${r.left.length} à fournir`) : null),
+        h("td", h("span.rl-state." + ST[r.state], r.state), r.state !== "complète" ? h("span.muted", ` · échéance ${r.due}`) : null)))))
+      : h("p.small.muted", "Aucune relance pour l'instant."));
+}

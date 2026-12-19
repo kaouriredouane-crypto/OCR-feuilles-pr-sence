@@ -608,6 +608,9 @@ def cancel(db, iid):
         if db.val(f"SELECT count(*) FROM document_link WHERE teacher_id IN ({q})", created):
             raise ImportErrorFR("Des pièces ont déjà été rattachées aux nouveaux enseignants de cet import : "
                                 "annulation impossible.")
+        if db.val(f"SELECT count(*) FROM relance WHERE teacher_id IN ({q})", created):
+            raise ImportErrorFR("Des relances ont déjà été faites aux nouveaux enseignants de cet import : "
+                                "annulation impossible.")
     with db.tx() as c:
         for t in undo.get("updated", []):
             cols = [k for k in t if k != "id"]

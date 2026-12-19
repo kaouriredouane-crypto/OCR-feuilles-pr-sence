@@ -125,6 +125,8 @@ def grid_rows(db, filters=None):
                   "WHERE a.active=1 AND a.teacher_id IS NOT NULL ORDER BY p.annee DESC, p.semestre"):
         act_hist.setdefault(a["teacher_id"], []).append(P.period_label(a["annee"], a["semestre"]))
     aut = authorizations.all_by_teacher(db)
+    from . import relances as RL
+    last_rel = RL.last_by_teacher(db)
     mapping = {}
     if f.get("with_si", True):
         m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
@@ -182,6 +184,8 @@ def grid_rows(db, filters=None):
         row["_st"] = st
         row["_row"] = "bleu" if val_changed else ("jaune" if r and (vals.get("score") or 0) < C.SCORE_THRESHOLD else "")
         row["valide_le"] = validated[t["id"]]["validated_at"] if t["id"] in validated else None
+        rel = last_rel.get(t["id"])                    # 3.18 : dernière relance et son état
+        row["relance"] = RL.summary_text(rel, RL.items_of_row(row)) if rel else ""
         if f.get("with_si", True):
             row["si"] = display_si(records.get(t["id"], {}), mapping)
         out.append(row)
@@ -198,6 +202,7 @@ def grid_columns(db):
     cols += [{"field": "aut_verdict", "title": f"Autorisation {current_year(db)}"},
              {"field": "aut_annees", "title": "Années d'autorisation (pièces)"},
              {"field": "periodes", "title": "Périodes d'activité (listes)"},
+             {"field": "relance", "title": "Relance"},
              {"field": "traite_le", "title": "Traité le"}, {"field": "valide_le", "title": "Validé le"},
              {"field": "n_files", "title": "Fichiers"}]
     m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")

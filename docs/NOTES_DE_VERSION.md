@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.18.0 — relances aux enseignants
+- Nouvel onglet **Relances** (groupe « Contrôler ») : les dossiers non validés auxquels il manque une pièce, ou dont une
+  pièce n'est pas conforme (contrat non signé ou non légalisé, RIB invalide, autorisation d'une autre année).
+- **Lettres PDF ou Word** pour les enseignants cochés, en **français, arabe et/ou anglais** (au choix à chaque relance) ;
+  **courriel** prérempli (adresse du fichier SI) à relire, puis ouvert dans votre messagerie.
+- **Suivi** : chaque relance a une échéance (8 jours par défaut) et un état — en attente, en retard, complète ;
+  compteurs « Jamais relancés » et « Relances en retard ». Historique sur la fiche et colonne « Relance » dans la liste.
+- Réglages dans **Paramètres › Relances** (en-tête, ville, signataire, délai, langues par défaut). Une relance ne
+  modifie jamais les valeurs du dossier et s'annule depuis le journal des opérations.
+
 ## 3.17.0 — revue rapide par lot
 - Nouvel onglet **Revue rapide** (groupe « Contrôler ») : choisissez un champ (RIB, n° de CIN, contrat, grade,
   année…) et passez en revue, dossier après dossier, toutes les valeurs « à vérifier », sans ouvrir chaque fiche.

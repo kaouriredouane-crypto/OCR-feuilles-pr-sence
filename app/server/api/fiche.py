@@ -75,7 +75,7 @@ def fiche(db, tid):
     v = db.one("SELECT * FROM validation WHERE teacher_id=? AND active=1", (tid,))
     changed = OV.changed_since_validation(db, tid)
     from ocr_dossiers import config as C
-    return {
+    out = {
         "teacher": t, "si": display_si(loads(rec["raw_json"], {}) if rec else {}, loads(m["mapping_json"], {}) if m else {}),
         "values": {k: R.fmt(vals.get(k)) for k in R.OCR_FIELDS if k != "obs"},
         "ocr": {k: R.fmt(ocr.get(k)) for k in R.OCR_FIELDS},
@@ -98,6 +98,13 @@ def fiche(db, tid):
         "history": OV.history(db, tid),
         "editable": OV.EDITABLE, "choices": {**OV.CHOICES, "grade_check": OV.grade_choices()},
     }
+    from ..services import relances as RL  # 3.18 : pièces à demander et relances déjà faites
+    todo = RL.items_of_fiche(out)
+    out["relances"] = {"a_fournir": todo, "labels": RL.labels(db),
+                       "history": RL.history(db, tid, todo), "langs": RL.LANG_LABELS,
+                       "default_langs": RL.settings(db)["langs"],
+                       "email": RL.emails(db).get(tid) or ""}
+    return out
 
 
 @router.get("/teachers/{tid}/fiche")
