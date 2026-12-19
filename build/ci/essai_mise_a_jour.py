@@ -79,7 +79,7 @@ def install(zipname, want):
     while True:
         try:
             j = call("/update/job")
-        except (OSError, urllib.error.URLError):   # l'application s'arrête déjà : installeur lancé
+        except (OSError, urllib.error.URLError, SystemExit):   # arrêtée, ou déjà la nouvelle instance (non connecté)
             j = {"state": "terminé", "error": "(arrêt de l'application en cours)"}
         if j.get("state") != "en cours":
             break

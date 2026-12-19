@@ -93,7 +93,11 @@ async function instanceId() {
 
 async function follow(status, first) {
   let j;
-  try { j = await api("/update/job"); } catch { return waitRestart(status, first); }   // déjà en cours d'arrêt
+  try {                                          // fetch direct : arrêt en cours ou nouvelle instance (non connecté)
+    const r = await fetch("/api/update/job", { cache: "no-store", credentials: "same-origin" });
+    if (!r.ok) return waitRestart(status, first);
+    j = await r.json();
+  } catch { return waitRestart(status, first); }
   if (j.state === "erreur") {
     fill(status, h("div.notice.warn", h("b", "Mise à jour non installée : "), j.error));
     return;
