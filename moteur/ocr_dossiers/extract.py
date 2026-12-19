@@ -83,18 +83,22 @@ def valid_recent(d, today=None):
 
 
 # ------------------------------------------------------------------ classement
-def classify(text, filename=""):
+def classify(text, filename="", keywords=None, hints=None):
+    """keywords / hints : listes à essayer à la place de celles du référentiel (aperçu d'une proposition, 3.20) ;
+    la règle de classement est la même."""
+    keywords = C.KEYWORDS if keywords is None else keywords
+    hints = C.FILENAME_HINTS if hints is None else hints
     t = re.sub(r"\s+", " ", norm(text))
     scores = {}
-    for typ, kws in C.KEYWORDS.items():
+    for typ, kws in keywords.items():
         s = 0
         for pat, w in kws:
             if rx(pat).search(t):
                 s += w
         scores[typ] = s
     fn_tokens = set(ascii_tokens(filename))
-    for typ, hints in C.FILENAME_HINTS.items():
-        if fn_tokens & set(hints):
+    for typ, hs in hints.items():
+        if fn_tokens & set(hs):
             scores[typ] = scores.get(typ, 0) + 4
     # un CV liste beaucoup d'années en début de ligne
     year_lines = len(re.findall(r"(?m)^\W*(depuis\s+)?(19|20)\d\d\b", norm(text)))

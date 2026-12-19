@@ -861,3 +861,9 @@ button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, v
 .wt-list { margin: .3rem 0; }
 .wt-list ul { max-height: 12rem; overflow: auto; margin: .3rem 0; }
 .wt-zips { margin-top: 1rem; }
+
+/* Propositions tirées des corrections (3.20, D-129) */
+.wl-prop h3 { font-size: 1rem; }
+.wl-effect { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.wl-chip { display: inline-block; margin: 0 .3rem .2rem 0; padding: 0 .45rem; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border); font-family: ui-monospace, monospace; }
