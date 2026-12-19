@@ -105,18 +105,23 @@ def get_fiche(tid: int):
     return fiche(get_state().db, tid)
 
 
-@router.post("/teachers/{tid}/overrides")
-def add_override(tid: int, body: CorrectionIn, request: Request):
-    db = get_state().db
-    lab = R.OCR_LABELS.get(body.field, body.field)
+def apply_correction(db, tid, field, value, comment):
+    """Correction manuelle : journal des opérations (annulable), anomalies recalculées, audit (CIN/RIB masqués)."""
+    lab = R.OCR_LABELS.get(field, field)
     with OPS.operation(db, "correction", f"Correction « {lab} » – {OPS.tname(db, tid)}",
-                       {"teacher_id": tid, "field": body.field, "comment": body.comment}):
-        new = OV.correct(db, tid, body.field, body.value, body.comment)
+                       {"teacher_id": tid, "field": field, "comment": comment}):
+        new = OV.correct(db, tid, field, value, comment)
         AN.compute(db, [tid])
     from ..logs import mask_value
     shown = {k: (mask_value(v) if k in ("rib", "cin") and v else v) for k, v in new.items() if not k.startswith("_")}
-    audit(db, "correction manuelle", "teacher", tid,
-          {"champ": body.field, "valeur": str(shown), "commentaire": body.comment})
+    audit(db, "correction manuelle", "teacher", tid, {"champ": field, "valeur": str(shown), "commentaire": comment})
+    return new
+
+
+@router.post("/teachers/{tid}/overrides")
+def add_override(tid: int, body: CorrectionIn, request: Request):
+    db = get_state().db
+    apply_correction(db, tid, body.field, body.value, body.comment)
     return fiche(db, tid)
 
 

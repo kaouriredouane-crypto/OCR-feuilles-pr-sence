@@ -546,6 +546,39 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator("#fiche-ops").scroll_into_view_if_needed()
         shot(page, "33_fiche_operations")
 
+        # 3.17 (D-126) : revue rapide par lot — un champ, l'extrait de la pièce, Entrée enregistre ; annulable au journal
+        page.click("a[data-tab=revue]")
+        expect(page.locator("h1", has_text="Revue rapide")).to_be_visible()
+        summ = page.evaluate("async () => (await (await fetch('/api/review/summary')).json())")
+        assert summ, "aucune valeur à vérifier dans les dossiers fictifs"
+        k = page.locator(".kpi[data-field]").first                 # compteurs de l'écran (filtre global appliqué)
+        expect(k).to_be_visible()
+        count = int(k.locator("b").inner_text())
+        k.click()
+        expect(page.locator(".revue h2")).to_contain_text(f"1 / {count}")
+        page.wait_for_function("() => { const i = document.querySelector('.rv-zone img'); "
+                               "return (i && i.complete && i.naturalWidth > 0) || document.querySelector('.rv-zone .notice'); }",
+                               timeout=120_000)
+        shot(page, "33b_revue_rapide")
+        page.locator(".revue h2").click()                         # aucun champ actif : raccourcis de la revue
+        if page.locator("select#rv-value").count():               # verdict : rien n'est présélectionné
+            page.keyboard.press("Enter")
+            expect(page.locator(".toast.error", has_text="Choisissez le verdict")).to_be_visible()
+            page.locator(".revue h2").click()
+            page.keyboard.press("1")
+        page.keyboard.press("Enter")
+        expect(page.locator(".toast.ok", has_text="Valeur")).to_be_visible()
+        n = page.evaluate("async () => (await (await fetch('/api/review/summary')).json())")
+        assert sum(x["count"] for x in n) == sum(x["count"] for x in summ) - 1, (summ, n)
+        page.click("a[data-tab=operations]")
+        last = page.locator("table.ops tbody tr").first
+        expect(last).to_contain_text("Correction")
+        last.locator("button[data-act=undo]").click()
+        page.locator(".modal button", has_text="Annuler l'opération").click()
+        expect(page.locator(".toast.ok", has_text="annulée")).to_be_visible()
+        n = page.evaluate("async () => (await (await fetch('/api/review/summary')).json())")
+        assert n == summ, (summ, n)
+
         # 3.3 : rattachement manuel d'un fichier non attribué (le choix d'une suggestion ne doit plus vider la liste)
         page.click("a[data-tab=imports]")
         un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))
@@ -822,7 +855,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         # 8. journal d'audit
         page.click("a[data-tab=journal]")
         expect(page.locator("td", has_text="import SI validé").first).to_be_visible()      # deux imports (3.4)
-        expect(page.locator("td", has_text="correction manuelle")).to_be_visible()
+        expect(page.locator("td", has_text="correction manuelle").first).to_be_visible()
         expect(page.locator("td", has_text="référentiel modifié").first).to_be_visible()
         expect(page.locator("td", has_text="opération annulée").first).to_be_visible()
         expect(page.locator("td", has_text="déplacement du dossier des données").first).to_be_visible()

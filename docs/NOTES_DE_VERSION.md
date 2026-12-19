@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.17.0 — revue rapide par lot
+- Nouvel onglet **Revue rapide** (groupe « Contrôler ») : choisissez un champ (RIB, n° de CIN, contrat, grade,
+  année…) et passez en revue, dossier après dossier, toutes les valeurs « à vérifier », sans ouvrir chaque fiche.
+- L'extrait de la pièce autour de la zone lue (signature et cachet pour le contrat, ligne du RIB, bande de la CIN…)
+  est affiché à côté de la valeur ; l'extrait suivant est préparé pendant que vous lisez.
+- Clavier : **Entrée** enregistre, **C** modifie, **↓ / ↑** passe ou revient, **F** ouvre la fiche, **1 à 9** choisit
+  un verdict. Pour le contrat et le grade, aucun verdict n'est présélectionné.
+- Les dossiers les plus proches d'être complets passent d'abord ; les dossiers validés ne sont pas proposés. Chaque
+  enregistrement est une correction manuelle (historisée, annulable au journal des opérations).
+
 ## 3.16.1 — corrections suite au rapport d'incident du 18/12/2026
 - **Diagnostic › Pièces** : le nombre de « pièces pas encore lues » comptait aussi les fichiers en réserve et les
   fichiers sans enseignant. Il ne compte plus que les pièces rattachées à un dossier et jamais lues (comme la fiche) ;

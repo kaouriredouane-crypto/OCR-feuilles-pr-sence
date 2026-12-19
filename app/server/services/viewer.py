@@ -250,3 +250,26 @@ def sources(db, teacher_id, field):
     else:
         cand.sort(key=lambda p: (rank[p["typ"]], p["document_id"], p["page_no"]))
     return [{"document_id": p["document_id"], "page": p["page_no"], "typ": p["typ"]} for p in cand]
+
+
+def zone_png(state, doc, page_no, field, value, width=1100, pad=60, max_h=520):
+    """Bande de la page autour de la zone lue (revue rapide, 3.17) : toute la largeur, hauteur limitée.
+    Zone non repérée : la page entière réduite. Renvoie (png, trouvée) ; (None, False) pour un document Word."""
+    e = coord_image(state, doc, page_no)
+    img = e["img"]
+    if img is None:
+        return None, False
+    hl = highlights(state, doc, page_no, field, value, width=img.width)
+    boxes = hl["boxes"]
+    found = bool(boxes)
+    if found:
+        top = max(0, min(b["y"] for b in boxes) - pad)
+        bottom = min(img.height, max(b["y"] + b["h"] for b in boxes) + pad)
+        if bottom - top > max_h * img.width / width:     # zones éloignées : on garde le haut de la première
+            bottom = min(img.height, top + round(max_h * img.width / width))
+        img = img.crop((0, top, img.width, bottom))
+    if img.width > width:
+        img = img.resize((width, max(1, round(img.height * width / img.width))), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "PNG", optimize=True)
+    return buf.getvalue(), found
