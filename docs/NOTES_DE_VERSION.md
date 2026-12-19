@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.19.0 — surveillance du dossier Drive
+- **Imports › Dossier Drive surveillé** : indiquez le dossier partagé synchronisé sur ce PC (Google Drive pour
+  ordinateur, OneDrive) ; l'application le vérifie toutes les 15 minutes (réglable) tant qu'elle est ouverte. Les
+  nouveaux ZIP déposés dans « Téléchargements » peuvent aussi être repérés.
+- La vérification ne regarde que les noms, tailles et dates : aucun fichier n'est ouvert ni téléchargé.
+- Fichiers nouveaux, modifiés ou disparus, nouveaux ZIP : **pastille** sur l'onglet Imports et détail dans la carte.
+  **Importer et lire** importe les seuls fichiers changés puis relit les seuls dossiers touchés. Rien n'est importé
+  sans ce clic.
+- Correction : contraste des suggestions de nom (« ↳ NOM Prénom ») en thème sombre.
+
 ## 3.18.0 — relances aux enseignants
 - Nouvel onglet **Relances** (groupe « Contrôler ») : les dossiers non validés auxquels il manque une pièce, ou dont une
   pièce n'est pas conforme (contrat non signé ou non légalisé, RIB invalide, autorisation d'une autre année).
