@@ -27,10 +27,23 @@ rouvre simplement le navigateur si l'application tourne déjà.</li>
 </ol>
 <p><b>Raccourci sur le bureau :</b> clic droit sur ControleDossiers.exe › « Afficher d'autres options » › « Envoyer vers » ›
 « Bureau (créer un raccourci) ».</p>
-<p><b>Mettre à jour :</b> extrayez la nouvelle version dans un nouveau dossier et lancez son ControleDossiers.exe ; il remplace
-automatiquement l'ancienne version ouverte. Vos données ne sont pas dans le dossier du programme mais dans
-<i>%LOCALAPPDATA%\ControleDossiers</i> : elles sont conservées et mises à niveau automatiquement. Vous pouvez ensuite supprimer
-l'ancien dossier du programme.</p>
+<p><b>Mettre à jour (à partir de la version 3.21.0) :</b> téléchargez le fichier « ControleDossiers-&lt;version&gt;.zip »
+de la nouvelle version, sans l'extraire. Dans <b>Paramètres › Mise à jour</b> (une pastille sur « Réglages » signale qu'il
+est arrivé dans Téléchargements), cliquez sur <b>« Installer la version… »</b>, ou sur « Choisir le fichier… » s'il est
+ailleurs. L'application :</p>
+<ol><li>vérifie chaque fichier du ZIP (empreinte) : un ZIP incomplet, abîmé ou modifié est refusé ;</li>
+<li>fait une sauvegarde de vos données ;</li>
+<li>remplace le programme <b>au même endroit</b> (vos raccourcis restent valables) et redémarre toute seule en une
+minute environ : la page se recharge et vous saisissez votre mot de passe ;</li>
+<li>supprime l'ancienne version dès que la nouvelle a démarré. Si la nouvelle version ne démarre pas, l'ancienne est
+remise en place automatiquement, avec vos données d'avant la mise à jour, et un message vous l'indique.</li></ol>
+<p>Les traitements OCR et les imports doivent être terminés. L'application ne va jamais chercher la mise à jour sur
+Internet : c'est vous qui téléchargez le ZIP. Vos données ne sont pas dans le dossier du programme mais dans
+<i>%LOCALAPPDATA%\ControleDossiers</i> : elles ne sont jamais déplacées.</p>
+<img src="CAPTURE:48_mise_a_jour"/>
+<p><i>Depuis une version antérieure à 3.21.0</i> : extrayez la nouvelle version dans un nouveau dossier et lancez son
+ControleDossiers.exe ; il remplace automatiquement l'ancienne version ouverte. Vous pouvez ensuite supprimer l'ancien
+dossier du programme.</p>
 <p><b>Arrêter :</b> bouton <b>« Quitter l'application »</b> en haut à droite. Un traitement en cours reprendra là où il s'est
 arrêté au prochain lancement.</p>
 

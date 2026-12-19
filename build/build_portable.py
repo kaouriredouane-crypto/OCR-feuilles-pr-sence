@@ -102,6 +102,17 @@ def build_launcher():
                           env=env)
 
 
+def write_manifest():
+    """MANIFEST.json : version + empreinte de chaque fichier (mise à jour en un clic, D-130)."""
+    import re
+    sys.path.insert(0, os.path.join(ROOT, "build", "ci"))
+    import manifeste
+    with open(os.path.join(ROOT, "app", "server", "paths.py"), encoding="utf-8") as fh:
+        version = re.search(r'VERSION = "([^"]+)"', fh.read())[1]
+    manifeste.write(PKG, version)
+    return version
+
+
 def make_zip():
     z = os.path.join(OUT, "ControleDossiers.zip")
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
@@ -130,6 +141,7 @@ if __name__ == "__main__":
     make_examples()
     precompile()
     build_launcher()
+    write_manifest()
     z = make_zip()
     print(f"dossier : {PKG} ({size(PKG) / 1e6:.0f} Mo)")
     print(f"ZIP     : {z} ({os.path.getsize(z) / 1e6:.0f} Mo)")

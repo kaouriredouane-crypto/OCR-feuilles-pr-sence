@@ -910,6 +910,16 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.evaluate("async (m) => { for (const [i, k] of m.ids) await fetch(`/api/teachers/${i}/overrides/${k}`,"
                       " {method: 'DELETE', headers: {'X-CSRF-Token': m.tok, 'X-Requested-With': 'cd'}}); }", made)
 
+        # 3.21 (D-130) : mise à jour en un clic (Paramètres › Mise à jour) ; l'installation elle-même est vérifiée
+        # par un essai séparé (mise à jour réussie puis retour automatique à l'ancienne version)
+        page.goto(url + "/#/parametres?onglet=mise-a-jour")
+        expect(page.locator("h2", has_text="Mise à jour du programme")).to_be_visible(timeout=60_000)
+        expect(page.locator("button", has_text="Choisir le fichier")).to_be_visible()
+        mj = page.evaluate("async () => (await (await fetch('/api/update')).json())")
+        print("mise à jour :", mj["version"], "installable :", mj["can_install"], "trouvées :",
+              [c["version"] for c in mj["candidates"]])
+        shot(page, "48_mise_a_jour")
+
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
         # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut
         page.goto(url + "/#/parametres?onglet=emplacement")

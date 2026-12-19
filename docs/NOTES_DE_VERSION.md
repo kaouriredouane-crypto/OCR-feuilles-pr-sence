@@ -1,5 +1,17 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.21.0 — mise à jour en un clic
+- **Paramètres › Mise à jour** : téléchargez le ZIP de la nouvelle version (sans l'extraire), puis « Installer la
+  version… ». Une pastille sur « Réglages » signale un ZIP plus récent arrivé dans Téléchargements ; « Choisir le
+  fichier… » reste possible.
+- Chaque fichier du ZIP est vérifié avant l'installation (ZIP incomplet, abîmé ou modifié : refusé), puis vos données
+  sont sauvegardées. Le programme est remplacé **au même endroit** (raccourcis inchangés) et redémarre tout seul.
+- L'ancienne version est supprimée dès que la nouvelle a démarré ; si la nouvelle ne démarre pas, l'ancienne est
+  remise en place automatiquement avec vos données d'avant la mise à jour.
+- L'application ne se connecte jamais à Internet : c'est vous qui téléchargez le ZIP.
+- Cette version-ci s'installe encore à la main (extraire dans un nouveau dossier, comme avant). Les suivantes
+  s'installeront en un clic.
+
 ## 3.20.0 — apprendre des corrections
 - **Paramètres › Propositions** : l'application analyse vos corrections et propose d'enrichir les référentiels :
   mots-clés de classement et indices du nom de fichier (pages reclassées à la main dans au moins 3 dossiers), codes

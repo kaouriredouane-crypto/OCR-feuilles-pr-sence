@@ -1152,3 +1152,29 @@ qu'après validation de l'utilisateur.
   lectures réutilisées). Proposition écartée : mémorisée dans `setting apprentissage` (pas de changement de schéma).
 - Analyse mise en cache tant que corrections, reclassements, référentiels et pièces n'ont pas changé. Aucun appel
   réseau.
+
+### D-130 — Mise à jour en un clic (3.21.0, chantier 5 sur 6, réponses de l'utilisateur du 19/12/2026)
+- **Aucun appel réseau** : l'utilisateur télécharge le ZIP. L'application le repère dans « Téléchargements » (nom
+  « ControleDossiers*.zip », plus récent que la version installée ; pastille sur « Réglages ») ou le reçoit par
+  « Choisir le fichier… ». Ces ZIP ne sont jamais proposés comme ZIP de pièces par la surveillance (D-128).
+- **Vérification** (choix : contrôle d'intégrité) : `MANIFEST.json` écrit à la fabrication (version, SHA-256 et taille
+  de chaque fichier ; `build/ci/manifeste.py`). Refus si : pas un ZIP de l'application, version égale ou plus
+  ancienne, fichier en trop ou manquant, chemin hors du dossier, taille différente, empreinte différente (calculée
+  pendant l'extraction : au moindre écart, tout ce qui a été extrait est effacé). Refus aussi pendant un traitement
+  OCR ou un import, ou s'il manque de la place (taille du programme + 200 Mo).
+- **Même dossier** (choix de l'utilisateur) : extraction dans « <dossier>.nouvelle-<version> » (même disque, renommage
+  instantané), sauvegarde de la base « avant-maj-<version> », puis l'**installeur** prend la main : c'est le lanceur de
+  la NOUVELLE version, copié dans `<données>\maj` (Windows interdit de renommer le dossier d'un programme en cours),
+  lancé détaché avec `--installer`. Il arrête l'application (`/api/system/stop`, D-049), renomme le dossier en
+  « … (ancienne X) » puis le nouveau à sa place (renommages réessayés 60 s : antivirus, OneDrive), démarre la nouvelle
+  version (sans navigateur ni message : la page ouverte attend la nouvelle instance et se recharge).
+- **Réussite** : l'ancienne version est supprimée (choix : « supprimer après succès ») ; ce qui n'a pas pu l'être est
+  noté dans `maj\resultat.json` et effacé au démarrage suivant (seuls les chemins nommés sont supprimés).
+- **Échec** (la nouvelle version ne répond pas en 3 min, ou son lanceur s'arrête) : remise en place de l'ancienne
+  version, **copie de la base d'avant la mise à jour** (les pièces, ajoutées sans écrasement, ne changent pas),
+  redémarrage de l'ancienne version, message à l'ouverture. Journal : `maj\installeur.log` (aucune donnée personnelle).
+- Résultat montré une fois à l'ouverture suivante et noté dans le journal d'audit (« mise à jour installée » /
+  « mise à jour annulée »).
+- **Essais** : tests unitaires (vérification, préparation, message, nettoyage) ; essai réel sous Wine et sur Windows
+  (CI, dossier à accents) : version suivante installée, puis version qui ne démarre pas → retour automatique.
+- La 3.21.0 elle-même s'installe à la main (les versions précédentes n'ont pas le bouton).

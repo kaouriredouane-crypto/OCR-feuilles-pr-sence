@@ -15,6 +15,7 @@ from ocr_dossiers import engine
 
 from .. import paths
 from ..db import now_iso
+from . import update
 
 log = logging.getLogger(__name__)
 
@@ -195,7 +196,7 @@ def scan_zips(db, s):
                                                          "WHERE state IN ('terminé','en cours')")}
     out = []
     for f in os.listdir(d):
-        if not f.lower().endswith(".zip"):
+        if not f.lower().endswith(".zip") or update.is_update_zip(f):    # ZIP de l'application (D-130)
             continue
         full = os.path.join(d, f)
         try:

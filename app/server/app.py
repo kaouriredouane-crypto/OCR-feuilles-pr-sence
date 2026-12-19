@@ -137,13 +137,15 @@ def create_app():
         review,
         shares,
         teachers,
+        update,
         viewer,
         watch,
     )
     for r in (auth.router, imports.router, bundles.router, jobs.router, teachers.router, exports.router, misc.router,
               periods.router, viewer.router, fiche.router, backups.router, dashboard.router, shares.router,
               referentials.router, operations.router, diagnostic.router, datadir.router, review.router,
-              relances.router, watch.router, learning.router):
+              relances.router, watch.router, learning.router,
+              update.router):
         app.include_router(r, prefix="/api")
 
     # Les fichiers de l'interface sont servis sous /v/<version>/ : après une mise à jour, le navigateur ne peut
