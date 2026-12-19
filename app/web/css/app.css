@@ -834,3 +834,17 @@ button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, v
   font-variant-numeric: tabular-nums; }
 .revue .rv-actions { gap: .5rem; flex-wrap: wrap; }
 @media (max-width: 640px) { .revue .rv-who { text-align: left; } }
+
+/* Relances (3.18, D-127) */
+.rl-langs { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin: .6rem 0; }
+.rl-lang { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.rl-items { margin: 0; padding-left: 1.1rem; }
+.rl-items li { margin: .1rem 0; }
+.rl-table td { vertical-align: top; }
+.rl-state { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-weight: 600; }
+.rl-state.ok { background: var(--ok); color: var(--ok-text); }
+.rl-state.av { background: var(--av); color: var(--av-text); }
+.rl-state.ko { background: var(--ko); color: var(--ko-text); }
+.rl-mail { display: grid; gap: .5rem; min-width: min(40rem, 80vw); }
+.rl-mail label { display: grid; gap: .2rem; }
+.rl-body { width: 100%; font: inherit; }

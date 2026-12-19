@@ -212,4 +212,13 @@ ALTER TABLE source_bundle ADD COLUMN n_moved INTEGER DEFAULT 0;
 ALTER TABLE source_bundle ADD COLUMN n_absent INTEGER DEFAULT 0
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8), (9, M9), (10, M10)]
+# Version 3.18 (D-127, accord du 19/12/2026) : relances aux enseignants — trace de chaque relance (pièces demandées,
+# langues, date limite, lettre ou courriel). Ajout seulement.
+M11 = """
+CREATE TABLE relance (
+  id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES teacher(id), created_at TEXT NOT NULL,
+  channel TEXT NOT NULL, langs TEXT NOT NULL, items_json TEXT NOT NULL, due_date TEXT NOT NULL, comment TEXT);
+CREATE INDEX ix_relance_teacher ON relance(teacher_id, created_at)
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8), (9, M9), (10, M10), (11, M11)]

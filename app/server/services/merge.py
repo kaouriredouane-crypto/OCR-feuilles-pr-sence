@@ -24,6 +24,7 @@ def merge(db, a, b):
             c.execute("INSERT OR IGNORE INTO document_link(document_id, teacher_id, kind, active, created_at) "
                       "VALUES (?,?,?,?,?)", (ln["document_id"], k, ln["kind"], ln["active"], now_iso()))
         c.execute("UPDATE activity SET teacher_id=? WHERE teacher_id=?", (k, d))
+        c.execute("UPDATE relance SET teacher_id=? WHERE teacher_id=?", (k, d))          # 3.18 : suivi conservé
         have = {r["field"] for r in c.execute("SELECT field FROM override WHERE teacher_id=? AND active=1", (k,))}
         for o in c.execute("SELECT * FROM override WHERE teacher_id=? AND active=1", (d,)).fetchall():
             if o["field"] not in have:

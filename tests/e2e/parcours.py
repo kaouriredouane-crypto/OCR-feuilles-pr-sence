@@ -579,6 +579,42 @@ def main(url, work, zip_for_server=None, legacy=False):
         n = page.evaluate("async () => (await (await fetch('/api/review/summary')).json())")
         assert n == summ, (summ, n)
 
+        # 3.18 (D-127) : relances — pièces à fournir, lettres FR + AR, suivi « en attente », annulable au journal
+        page.click("a[data-tab=relances]")
+        expect(page.locator("h1", has_text="Relances")).to_be_visible()
+        rl = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
+        assert rl, "aucun dossier fictif à relancer"
+        expect(page.locator("table.rl-table tbody tr").first).to_be_visible()     # filtre global appliqué à l'écran
+        shown = page.locator("table.rl-table tbody tr").count()
+        assert page.locator(".kpi[data-show=tous] b").inner_text() == str(shown) and 0 < shown <= len(rl), (shown, len(rl))
+        page.locator(".rl-lang", has_text="العربية").locator("input").check()
+        row = page.locator("table.rl-table tbody tr").first
+        tid = int(row.get_attribute("data-id"))
+        row.locator("input[type=checkbox]").check()
+        with page.expect_download(timeout=120_000) as dl:
+            page.locator("button", has_text="Lettres PDF").click()
+        out = os.path.join(work, "relance.pdf")
+        dl.value.save_as(out)
+        with open(out, "rb") as fh:
+            assert fh.read(5) == b"%PDF-"
+        expect(page.locator(".toast.ok", has_text="relance enregistrée")).to_be_visible()
+        expect(page.locator(f"table.rl-table tr[data-id='{tid}'] .rl-state")).to_have_text("En attente")
+        shot(page, "33c_relances")
+        page.evaluate(f"() => {{ location.hash = '#/fiche?id={tid}'; }}")
+        card = page.locator("#relances-card")
+        expect(card.locator("tbody tr").first).to_contain_text("en attente")
+        expect(card.locator("tbody tr").first).to_contain_text("FR, AR")
+        card.scroll_into_view_if_needed()
+        shot(page, "33d_fiche_relance")
+        page.click("a[data-tab=operations]")
+        last = page.locator("table.ops tbody tr").first
+        expect(last).to_contain_text("Relance par lettre")
+        last.locator("button[data-act=undo]").click()
+        page.locator(".modal button", has_text="Annuler l'opération").click()
+        expect(page.locator(".toast.ok", has_text="annulée")).to_be_visible()
+        rl2 = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
+        assert rl2 == rl, (rl, rl2)
+
         # 3.3 : rattachement manuel d'un fichier non attribué (le choix d'une suggestion ne doit plus vider la liste)
         page.click("a[data-tab=imports]")
         un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))

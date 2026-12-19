@@ -2,7 +2,7 @@
 import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, SKINS, modal, icon, S as SESSION } from "../core.js";
 
 const TABS = [["general", "Général"], ["referentiels", "Référentiels"], ["apparence", "Apparence"], ["sauvegardes", "Sauvegardes"],
-  ["emplacement", "Emplacement des données"], ["diagnostic", "Diagnostic"]];
+  ["relances", "Relances"],   ["emplacement", "Emplacement des données"], ["diagnostic", "Diagnostic"]];
 const TKEY = "cd-parametres-onglet";
 
 export async function render(main) {
@@ -23,6 +23,7 @@ export async function render(main) {
       else if (id === "apparence") await renderAppearance(body);
       else if (id === "diagnostic") await renderDiagnostic(body);
       else if (id === "emplacement") await renderLocation(body);
+      else if (id === "relances") await renderRelances(body);
       else { fill(body, backupsCard); await renderBackups(); }
     } catch (e) { showError(e); }
   };
@@ -496,4 +497,33 @@ async function renderDiagnostic(body) {
       h("div.row", reportBtn)));
   const d = await api("/diagnostic?refresh=0");
   draw(d);
+}
+
+// ------------------------------------------------------------------ relances (3.18, D-127)
+async function renderRelances(body) {
+  const [s, all] = await Promise.all([api("/relances/settings"), api("/relances").then((r) => r.langs)]);
+  const sig = h("input", { id: "rl-sig", value: s.signataire });
+  const ent = h("textarea", { id: "rl-ent", rows: 3 }, s.entete);
+  const ville = h("input", { id: "rl-ville", value: s.ville });
+  const delai = h("input", { id: "rl-delai", type: "number", min: 1, max: 90, value: s.delai, style: "width:6rem" });
+  const boxes = Object.entries(all).map(([k, l]) => h("label.rl-lang", h("input", { type: "checkbox", value: k, checked: s.langs.includes(k) }), " ", l));
+  fill(body, h("form.card", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      const langs = boxes.map((b) => b.querySelector("input")).filter((c) => c.checked).map((c) => c.value);
+      if (!langs.length) return toast("Choisissez au moins une langue.", "error");
+      try {
+        await api("/relances/settings", { method: "PUT",
+          body: { signataire: sig.value, entete: ent.value, ville: ville.value, delai: Number(delai.value), langs } });
+        toast("Réglages des relances enregistrés.", "ok");
+      } catch (err) { showError(err); }
+    },
+  }, h("h2", "Lettres et courriels de relance"),
+  h("p.small.muted", "Repris dans chaque lettre et chaque courriel. Les textes sont fixes et existent en français, en arabe et en anglais."),
+  h("label.field", { for: "rl-ent" }, "En-tête", h("small", "Une ligne par ligne d'en-tête (ex. nom de l'établissement, service)."), ent),
+  h("label.field", { for: "rl-ville" }, "Ville", h("small", "Pour « Fait à …, le … » ; vide : seulement la date."), ville),
+  h("label.field", { for: "rl-sig" }, "Signataire", sig),
+  h("label.field", { for: "rl-delai" }, "Délai de réponse (jours)", h("small", "L'échéance de chaque relance ; passé ce délai, elle est « en retard »."), delai),
+  h("div.field", h("span", "Langue(s) proposée(s) par défaut"), h("div.rl-langs", boxes)),
+  h("button.primary", { type: "submit" }, "Enregistrer")));
 }

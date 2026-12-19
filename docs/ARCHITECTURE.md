@@ -120,6 +120,7 @@ il est vérifié via `keystore.json` (§ 4).
 | `si_record` | id, import_id, teacher_id, n_ligne, **raw_json** (toutes les colonnes, y compris non mappées), mapped_json (champs métier) — unique (import_id, teacher_id) |
 | `si_change` | id, import_id, teacher_id, nature (`nouveau`/`modifié`/`sorti`/`réintégré`), champ, ancienne_valeur, nouvelle_valeur |
 | `duplicate_candidate` | id, import_id, teacher_a, teacher_b, motif (`même nom, CIN différente` / `même CIN, noms différents`), état (`à confirmer`/`même personne`/`personnes différentes`), décidé_le |
+| `relance` (3.18) | id, teacher_id, créé_le, canal (`lettre`/`courriel`), langues (`fr,ar,en`), pièces demandées (items_json), échéance, commentaire — suivie par le journal des opérations |
 
 Identité (§ 8.1) : matricule SI › CIN (majuscules, sans espaces) › nom + prénom normalisés (accents, casse, ordre
 des mots, séparateurs : réutilise `extract.ascii_tokens`). Champs métier reconnus automatiquement par le titre :

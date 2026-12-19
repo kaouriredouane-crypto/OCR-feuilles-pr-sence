@@ -1092,3 +1092,20 @@ qu'après validation de l'utilisateur.
   cherché est le grade du SI (le verdict n'est pas écrit sur la pièce).
 - Pas de changement de règle métier ; pas de changement de schéma.
 
+### D-127 — Relances aux enseignants (3.18.0, chantier 2 sur 6, réponses de l'utilisateur du 19/12/2026)
+- **Contenu** (choix de l'utilisateur : « manquantes + non conformes ») : pièces manquantes d'après les observations du
+  moteur, recoupées avec les valeurs affichées (une correction manuelle « Oui » retire la pièce) ; contrat « KO »
+  (non signé / non légalisé) ; autorisation de l'année absente ou d'une autre année (sauf encadrants, « N/A ») ; RIB
+  invalide. Dossiers validés exclus. Aucune règle métier modifiée : la liste ne fait que lire les statuts.
+- **Langues** (choix : « au choix à chaque relance ») : FR, AR, EN, cochées à chaque fois ; défaut réglable. Textes
+  fixes, traduits dans le code (`services/relances.py`). Arabe : page RTL ; noms, dates, années et signataire en
+  écriture latine isolés par U+202A…U+202C (LRE/PDF) — LRI/PDI s'affiche en carrés avec la police de secours.
+- **Suivi** (choix : « garder la trace ») : nouvelle table `relance` (migration 11 : enseignant, date, canal lettre /
+  courriel, langues, pièces demandées, échéance, commentaire), suivie par le journal des opérations (annulable),
+  reportée lors d'une fusion de doublons ; l'annulation d'un import SI est refusée si ses enseignants ont été relancés.
+  État : « complète » si plus aucune pièce demandée ne manque, sinon « en retard » après l'échéance, sinon « en attente ».
+- **Délai** (choix : 8 jours) : réglable de 1 à 90 jours (`setting relances`).
+- **Courriel** : aucun envoi par l'application (aucun appel réseau) ; lien `mailto:` vers la messagerie de
+  l'ordinateur, texte copiable si la messagerie tronque. La trace n'est enregistrée que sur « Ouvrir la messagerie » ou
+  « Copié, c'est envoyé ». Le journal d'audit ne contient ni CIN ni RIB (nombre d'enseignants, langues, canal).
+
