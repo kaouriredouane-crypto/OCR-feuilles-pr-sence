@@ -1129,3 +1129,26 @@ qu'après validation de l'utilisateur.
 - Réglages dans `setting surveillance` (pas de changement de schéma) ; dossier refusé s'il est (ou contient) le dossier
   du programme ou des données. Aucune règle métier modifiée ; aucun appel réseau.
 
+### D-129 — Apprendre des corrections (3.20.0, chantier 4 sur 6, réponses de l'utilisateur du 19/12/2026)
+- **Principe** : l'apprentissage ne touche que les **données des référentiels** (D-075), jamais les règles du moteur.
+  Rien n'est appliqué sans accord : une proposition acceptée = `RF.save` dans une opération « referentiel » (nouvelle
+  version commentée, annulable depuis le journal). Les corrections manuelles restent prioritaires.
+- **Propositions** (choix de l'utilisateur) : mots-clés de classement, indices du nom de fichier, codes banques ;
+  « erreurs fréquentes » à titre d'information seulement.
+- **Seuil** (choix : 3 dossiers) : une proposition exige au moins 3 dossiers différents concernés.
+- **Mots-clés** : n-grammes (1 à 3 mots) communs aux pages reclassées à la main (≥ 60 %), rares ailleurs ; on essaie les
+  poids 4, 5, 6, 8 et on garde le premier qui reclasse bien ≥ 80 % des pages ; refus si les pages qui changeraient de
+  type sans reclassement manuel dépassent 1/5 des pages corrigées. L'effet est **calculé sur les pages déjà lues**
+  (cache OCR), en ne reclassant que les pages touchées. Deux candidats au même effet : on garde le plus précis (le plus
+  long). `extract.classify` reçoit en option les mots-clés et indices à essayer (règle inchangée, valeurs par défaut
+  identiques).
+- **Indices du nom de fichier** : mots des noms de fichiers des pages reclassées, sans les mots du nom de
+  l'enseignant, les mots vides et les extensions.
+- **Codes banques** : corrections manuelles de la banque (hors corrections déduites) dont les 3 premiers chiffres du RIB
+  sont les mêmes et dont le nom diffère du référentiel.
+- **Erreurs fréquentes** : par champ, nombre de corrections ; pour le CIN et le RIB, seulement les substitutions de
+  caractères (« O→0 »), **jamais les numéros** ; autres champs : couples « lu → corrigé » vus au moins 2 fois.
+- **Après accord** (choix : proposer le recalcul) : bouton « Recalculer les dossiers déjà lus » (travail « recalcul »,
+  lectures réutilisées). Proposition écartée : mémorisée dans `setting apprentissage` (pas de changement de schéma).
+- Analyse mise en cache tant que corrections, reclassements, référentiels et pièces n'ont pas changé. Aucun appel
+  réseau.

@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.20.0 — apprendre des corrections
+- **Paramètres › Propositions** : l'application analyse vos corrections et propose d'enrichir les référentiels :
+  mots-clés de classement et indices du nom de fichier (pages reclassées à la main dans au moins 3 dossiers), codes
+  banques (même banque corrigée dans au moins 3 dossiers).
+- Chaque proposition montre son effet sur les pages déjà lues avant d'être acceptée. **Rien n'est appliqué sans votre
+  accord** ; une proposition acceptée devient une nouvelle version du référentiel, annulable depuis le journal des
+  opérations, et le recalcul des dossiers déjà lus est proposé.
+- **Erreurs de lecture fréquentes** (information) : champs les plus corrigés et erreurs typiques ; pour le n° de CIN et
+  le RIB, seuls les caractères confondus (« O→0 ») sont indiqués, jamais les numéros.
+
 ## 3.19.0 — surveillance du dossier Drive
 - **Imports › Dossier Drive surveillé** : indiquez le dossier partagé synchronisé sur ce PC (Google Drive pour
   ordinateur, OneDrive) ; l'application le vérifie toutes les 15 minutes (réglable) tant qu'elle est ouverte. Les

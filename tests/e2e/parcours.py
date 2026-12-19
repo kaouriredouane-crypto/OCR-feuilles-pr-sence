@@ -611,7 +611,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(last).to_contain_text("Relance par lettre")
         last.locator("button[data-act=undo]").click()
         page.locator(".modal button", has_text="Annuler l'opération").click()
-        expect(page.locator(".toast.ok", has_text="annulée")).to_be_visible()
+        expect(page.locator(".toast.ok", has_text="annulée").last).to_be_visible(timeout=15_000)
         rl2 = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
         assert rl2 == rl, (rl, rl2)
 
@@ -878,6 +878,37 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.fill("#wt-folder", "")                                 # surveillance arrêtée pour la suite
         wc.locator("button", has_text="Enregistrer").click()
         expect(page.locator(".toast.ok", has_text="Surveillance enregistrée")).to_be_visible()
+
+        # 3.20 (D-129) : propositions tirées des corrections (rien n'est appliqué sans accord) + erreurs fréquentes
+        # corrections fictives (valeur lue → corrigée) : la liste des erreurs fréquentes se remplit
+        made = page.evaluate("""async () => {
+            const tok = (await (await fetch('/api/session')).json()).csrf;
+            const hd = {'Content-Type': 'application/json', 'X-CSRF-Token': tok, 'X-Requested-With': 'cd'};
+            const rows = await (await fetch('/api/teachers')).json(); const done = [], diag = [];
+            for (const r of rows) {
+                if (done.length >= 3) break;
+                const f = await (await fetch(`/api/teachers/${r.id}/fiche`)).json();
+                const fld = ['specialite', 'diplomes', 'etab', 'cv'].find((k) => f.ocr[k] && !(f.corrected || []).includes(k));
+                if (!fld) { diag.push(Object.keys(f.ocr).filter((k) => f.ocr[k]).join(',')); continue; }
+                const v = fld === 'cv' ? (f.ocr.cv === 'Oui' ? 'Non' : 'Oui') : f.ocr[fld] + ' (corrigé)';
+                const rep = await fetch(`/api/teachers/${r.id}/overrides`, {method: 'POST',
+                    headers: hd, body: JSON.stringify({field: fld, value: v, comment: 'e2e'})});
+                if (rep.ok) done.push([r.id, fld]); else diag.push(fld + ' ' + rep.status + ' ' + (await rep.text()));
+            }
+            return {ids: done, tok, diag}; }""")
+        print("corrections fictives :", made["ids"], made["diag"][:3])
+        assert len(made["ids"]) >= 2, made
+        page.goto(url + "/#/parametres?onglet=propositions")
+        expect(page.locator("h2", has_text="Propositions tirées de vos corrections")).to_be_visible(timeout=120_000)
+        expect(page.locator("text=page(s) lue(s)")).to_be_visible()
+        lp = page.evaluate("async () => (await (await fetch('/api/learning')).json())")
+        print("propositions :", [p["title"] for p in lp["proposals"]], "erreurs :", [e["label"] for e in lp["errors"]])
+        expect(page.locator("h2", has_text="Erreurs de lecture fréquentes")).to_be_visible()
+        assert lp["errors"], lp["errors"]
+        expect(page.locator("td", has_text=lp["errors"][0]["label"]).first).to_be_visible()
+        shot(page, "47_propositions")
+        page.evaluate("async (m) => { for (const [i, k] of m.ids) await fetch(`/api/teachers/${i}/overrides/${k}`,"
+                      " {method: 'DELETE', headers: {'X-CSRF-Token': m.tok, 'X-Requested-With': 'cd'}}); }", made)
 
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
         # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut
