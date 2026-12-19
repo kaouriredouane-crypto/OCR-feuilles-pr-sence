@@ -842,6 +842,43 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".toast.ok", has_text="Profil supprimé")).to_be_visible()
         expect(page.locator("h1", has_text="Enseignants")).to_be_visible()
 
+        # 3.19 (D-128) : dossier Drive surveillé — à jour, puis un fichier ajouté signalé, importé et lu en un clic
+        drive = os.path.join(work, "Drive synchronisé (fictif)")
+        with zipfile.ZipFile(os.path.join(work, "pieces_fictives.zip")) as zf:
+            zf.extractall(drive)
+        loc = page.evaluate("async () => (await fetch('/api/data-location')).json()")
+        seen = ("Z:" + os.path.abspath(drive).replace("/", "\\")) if "\\" in loc["default"] and os.name != "nt" else drive
+        page.click("a[data-tab=imports]")
+        wc = page.locator("#watch-card")
+        page.fill("#wt-folder", seen)
+        page.uncheck("#wt-dl")
+        wc.locator("button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.ok", has_text="Surveillance enregistrée")).to_be_visible()
+        expect(wc.locator(".wt-result")).to_contain_text("À jour")
+        with open(os.path.join(drive, "FICTIF Youssef", "Contrat_FICTIF_Youssef_both.pdf"), "rb") as a, \
+                open(os.path.join(drive, "FICTIF Youssef", "Contrat_FICTIF_Youssef_signe.pdf"), "wb") as b:
+            b.write(a.read())
+        wc.locator("button", has_text="Vérifier maintenant").click()
+        expect(wc.locator(".wt-result")).to_contain_text("1 changement(s)")
+        expect(page.locator(".nav a[data-tab=imports] .nav-count")).to_have_text("1")
+        wc.locator(".wt-list summary").first.click()
+        wc.scroll_into_view_if_needed()
+        shot(page, "46_dossier_surveille")
+        page.click("#wt-import")
+        expect(page.locator(".toast.ok", has_text="Import lancé")).to_be_visible()
+        expect(wc.locator(".notice", has_text="lecture de 1 dossier(s) lancée")).to_be_visible(timeout=120_000)
+        expect(wc.locator(".wt-result")).to_contain_text("À jour")
+        expect(page.locator(".nav a[data-tab=imports] .nav-count")).to_have_count(0)
+        for _ in range(300):                                        # lecture du dossier touché terminée
+            j = page.evaluate("async () => (await (await fetch('/api/jobs/current')).json())")
+            if j.get("state") not in ("en attente", "en cours", "en pause"):
+                break
+            page.wait_for_timeout(1000)
+        assert j.get("scope") == "sélection" and j.get("state") == "terminé", j
+        page.fill("#wt-folder", "")                                 # surveillance arrêtée pour la suite
+        wc.locator("button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.ok", has_text="Surveillance enregistrée")).to_be_visible()
+
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
         # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut
         page.goto(url + "/#/parametres?onglet=emplacement")
@@ -927,6 +964,8 @@ def audit_accessibilite(browser, url, problems):
     page.click("text=Se connecter")
     page.wait_for_selector("nav a[data-tab=accueil]")
     page.evaluate("() => { location.hash = '#/enseignants'; }")
+    page.wait_for_selector(".tabulator-row", timeout=60_000)
+    page.wait_for_timeout(1500)                      # grille prête au clavier (Wine : premier affichage lent)
     page.locator(".tabulator-row").first.focus()
     page.keyboard.press("Enter")                     # clavier : Entrée sur une ligne ouvre la fiche
     page.wait_for_function("() => location.hash.startsWith('#/fiche?id=')")

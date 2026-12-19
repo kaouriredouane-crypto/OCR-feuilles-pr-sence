@@ -435,6 +435,7 @@ label.check { display: block; margin-top: .4rem; }
 }
 [data-theme="sombre"] body { background: var(--bg); color: var(--text); }
 [data-theme="sombre"] a { color: #9cc7f0; }
+[data-theme="sombre"] button.chip { color: #9cc7f0; }
 [data-theme="sombre"] .nav a.active, [data-theme="sombre"] .nav a.active .ico { color: #cfe3f7; }
 [data-theme="sombre"] input, [data-theme="sombre"] select, [data-theme="sombre"] textarea { background: #0e100f; color: var(--text); }
 [data-theme="sombre"] button:hover { background: #26282a; }
@@ -848,3 +849,15 @@ button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, v
 .rl-mail { display: grid; gap: .5rem; min-width: min(40rem, 80vw); }
 .rl-mail label { display: grid; gap: .2rem; }
 .rl-body { width: 100%; font: inherit; }
+
+/* Surveillance du dossier Drive (3.19, D-128) */
+.nav a { position: relative; }
+.nav-count { position: absolute; top: .2rem; right: .35rem; min-width: 1.15rem; height: 1.15rem; padding: 0 .3rem;
+  border-radius: 999px; background: var(--av); color: var(--av-text); font-size: .7rem; font-weight: 700;
+  line-height: 1.15rem; text-align: center; }
+.wt-form { display: grid; gap: .6rem; }
+.wt-form input#wt-folder { width: 100%; }
+.wt-result { margin-top: .8rem; }
+.wt-list { margin: .3rem 0; }
+.wt-list ul { max-height: 12rem; overflow: auto; margin: .3rem 0; }
+.wt-zips { margin-top: 1rem; }

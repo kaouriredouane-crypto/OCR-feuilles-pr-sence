@@ -23,6 +23,7 @@ class AppState:
         self.server = None
         self.ocr = None               # OcrRunner, démarré au premier déverrouillage
         self.backups = None           # BackupRunner (sauvegardes automatiques)
+        self.watch = None             # WatchRunner (surveillance du dossier Drive, 3.19)
         self.share = None             # ShareServer (serveur de partage LAN, seulement si « Partage actif »)
 
     # ------------------------------------------------------------ déverrouillage

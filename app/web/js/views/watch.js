@@ -1,0 +1,121 @@
+// Surveillance du dossier Drive (3.19, D-128) : carte de l'onglet Imports et pastille de la navigation.
+// Vérification légère toutes les 15 minutes (noms, tailles, dates) ; rien n'est importé sans « Importer et lire ».
+import { api, h, fill, toast, showError, dateTimeFR, sizeFR, pill } from "../core.js";
+
+let card = null;
+let badgeTimer = null;
+
+const total = (f) => (f ? f.n_new + f.n_modified + f.n_removed : 0);
+
+/** Pastille sur l'onglet Imports + bandeau discret : interrogée chaque minute (résultat déjà calculé côté serveur). */
+export function startBadge() {
+  clearInterval(badgeTimer);
+  const tick = async () => {
+    let w;
+    try { w = await api("/watch", { timeout: 20000 }); } catch { return; }
+    setBadge(w.pending);
+  };
+  tick();
+  badgeTimer = setInterval(tick, 60000);
+}
+export function stopBadge() { clearInterval(badgeTimer); badgeTimer = null; }
+
+function setBadge(n) {
+  const a = document.querySelector(".nav a[data-tab=imports]");
+  if (!a) return;
+  let b = a.querySelector(".nav-count");
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = h("span.nav-count"); a.append(b); }
+  b.textContent = n > 99 ? "99+" : String(n);
+  b.title = `${n} changement(s) dans le dossier Drive ou nouveau(x) ZIP : voir Imports`;
+  b.setAttribute("aria-label", b.title);
+}
+
+function list(title, items, n) {
+  if (!n) return null;
+  return h("details.wt-list", h("summary", `${title} (${n})`),
+    h("ul.small", items.map((x) => h("li", x))),
+    n > items.length ? h("p.small.muted", `… et ${n - items.length} autre(s).`) : null);
+}
+
+async function startImport(what, path) {
+  let r;
+  try { r = await api("/watch/import", { method: "POST", body: { what, path } }); } catch (e) { return showError(e); }
+  toast("Import lancé : la lecture des dossiers touchés suivra automatiquement.", "ok");
+  const bid = r.id;
+  for (let i = 0; i < 400; i++) {              // jusqu'à ~20 min pour un très gros ZIP
+    await new Promise((ok) => setTimeout(ok, 3000));
+    if (!card || !card.isConnected) return;
+    let b;
+    try { b = await api(`/bundles/${bid}`); } catch { break; }
+    if (b.state !== "en cours") break;
+  }
+  await new Promise((ok) => setTimeout(ok, 1500));    // lecture lancée juste après la fin de l'import
+  await refresh();
+}
+
+/** Carte « Dossier Drive surveillé » (onglet Imports). */
+export async function renderWatch(el) {
+  card = el;
+  await refresh();
+}
+
+async function refresh(force = false) {
+  if (!card) return;
+  let w, sugg = [];
+  try {
+    w = await api(force ? "/watch/check" : "/watch", force ? { method: "POST" } : {});
+    sugg = await api("/watch/suggestions");
+  } catch (e) { return showError(e); }
+  setBadge(w.pending);
+  const s = w.settings, r = w.result || {}, f = r.folder;
+  const folder = h("input#wt-folder", { value: s.folder, placeholder: "ex. C:\\Users\\vous\\Google Drive\\Pièces vacataires",
+    list: "wt-sugg", autocomplete: "off", spellcheck: "false" });
+  const dl = h("input#wt-dl", { type: "checkbox", checked: s.downloads });
+  const every = h("select#wt-every", [5, 15, 30, 60, 120].map((m) => h("option", { value: m, selected: m === s.interval }, `${m} min`)));
+  const save = async (e) => {
+    e.preventDefault();
+    try {
+      await api("/watch/settings", { method: "PUT", body: { folder: folder.value, downloads: dl.checked, interval: Number(every.value) } });
+      toast("Surveillance enregistrée.", "ok");
+      await refresh();
+    } catch (err) { showError(err); }
+  };
+  const n = total(f);
+  const li = w.last_import;
+  fill(card, h("h2", "Dossier Drive surveillé"),
+    h("p.small.muted", `Vérifié toutes les ${s.interval} minutes tant que l'application est ouverte : seuls les noms, tailles et `,
+      "dates des fichiers sont regardés (rien n'est téléchargé ni importé). Un changement vous est signalé ; ",
+      h("b", "Importer et lire"), " importe les seuls fichiers changés puis relit les dossiers touchés."),
+    h("form.wt-form", { onsubmit: save },
+      h("label.field", { for: "wt-folder" }, "Dossier synchronisé (Google Drive pour ordinateur, OneDrive…)",
+        h("small", "Dans l'Explorateur : clic droit sur le dossier › « Copier en tant que chemin d'accès », puis collez ici. Vide : pas de dossier surveillé."),
+        folder, h("datalist#wt-sugg", sugg.map((p) => h("option", { value: p })))),
+      h("label.rl-lang", dl, " Repérer aussi les nouveaux ZIP dans « Téléchargements »"),
+      h("label", "Fréquence ", every),
+      h("div.row", h("button.primary", { type: "submit" }, "Enregistrer"),
+        h("button", { type: "button", onclick: () => refresh(true) }, "Vérifier maintenant"),
+        r.checked_at ? h("span.small.muted", `Dernière vérification : ${dateTimeFR(r.checked_at)}`) : null)),
+    w.error ? h("div.notice.warn", "Vérification impossible : ", w.error) : null,
+    f ? (f.error ? h("div.notice.warn", f.error)
+      : h("div.wt-result",
+        n ? [h("p", h("b", `${n} changement(s)`), ` dans le dossier (${f.n_files} fichier(s) au total).`),
+          list("Nouveaux", f.new, f.n_new), list("Modifiés", f.modified, f.n_modified),
+          list("Disparus (seront signalés, jamais retirés)", f.removed, f.n_removed),
+          h("button.primary#wt-import", { onclick: (e) => { e.currentTarget.disabled = true; startImport("folder"); } },
+            `Importer et lire (${f.n_new + f.n_modified} fichier(s))`)]
+          : h("p", pill("ok", `À jour : ${f.n_files} fichier(s), rien de nouveau depuis le dernier import.`))))
+      : null,
+    (r.zips || []).length ? h("div.wt-zips", h("h3", "Nouveaux ZIP dans « Téléchargements »"),
+      h("table.simple.small", h("tbody", r.zips.map((z) => h("tr",
+        h("td", h("b", z.name)), h("td", sizeFR(z.size)), h("td", dateTimeFR(z.mtime)),
+        h("td.nowrap", h("button.small.primary", { onclick: (e) => { e.currentTarget.disabled = true; startImport("zip", z.path); } }, "Importer et lire"),
+          h("button.small", { onclick: async () => {
+            try { await api("/watch/ignore", { method: "POST", body: { name: z.name, size: z.size } }); await refresh(); } catch (err) { showError(err); }
+          } }, "Écarter"))))))) : null,
+    li && (li.message || li.job_id) ? h("div.notice" + (li.job_id ? "" : ".warn"), li.job_id
+      ? [`Dernier import : lecture de ${li.teachers} dossier(s) lancée — `, h("a", { href: "#/traitement" }, "voir Traitement OCR"), "."]
+      : li.message) : null);
+}
+
+export function leaveWatch() { card = null; }

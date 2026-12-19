@@ -2,22 +2,25 @@
 import { api, h, toast, showError, confirmBox, modal, dateTimeFR, sizeFR, fill, put, putFile, pill } from "../core.js";
 import { closePreview } from "../preview.js";
 import { cards, renderUnassigned, renderReserve, stopReserveTimer } from "./imports_files.js";
+import { renderWatch, leaveWatch } from "./watch.js";
 
 let ctx, pollTimer;
 
-export function leave() { clearTimeout(pollTimer); stopReserveTimer(); closePreview(); }
+export function leave() { clearTimeout(pollTimer); stopReserveTimer(); closePreview(); leaveWatch(); }
 
 export async function render(main, context) {
   ctx = context;
   put(main, h("h1", "Imports"));
   const siCard = h("div.card"), zipCard = h("div.card");
-  put(main, h("div.grid2", siCard, zipCard));
+  const watchCard = h("div.card#watch-card");
+  put(main, h("div.grid2", siCard, zipCard), watchCard);
   const histCard = h("div.card"), dupCard = h("div.card"), unCard = h("div.card"), migCard = h("div.card"), qCard = h("div.card");
   const resCard = h("div.card");
   Object.assign(cards, { hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard, res: resCard });
   put(main, histCard, qCard, dupCard, unCard, resCard, migCard);
   renderSiStart(siCard);
   renderZip(zipCard);
+  renderWatch(watchCard);
   renderHistory(histCard);
   renderQuality(qCard);
   renderDuplicates(dupCard);

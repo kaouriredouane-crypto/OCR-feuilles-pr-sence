@@ -1109,3 +1109,23 @@ qu'après validation de l'utilisateur.
   l'ordinateur, texte copiable si la messagerie tronque. La trace n'est enregistrée que sur « Ouvrir la messagerie » ou
   « Copié, c'est envoyé ». Le journal d'audit ne contient ni CIN ni RIB (nombre d'enseignants, langues, canal).
 
+### D-128 — Surveillance du dossier Drive (3.19.0, chantier 3 sur 6, réponses de l'utilisateur du 19/12/2026)
+- **Sources** (choix : « les deux ») : un dossier synchronisé au choix et, en option, les nouveaux ZIP de
+  « Téléchargements » (déposés après l'activation, ni importés — même nom et taille qu'un import réussi — ni écartés ;
+  un ZIP de moins de 20 s est supposé en cours de téléchargement).
+- **Action** (choix : « signaler + 1 clic ») : pastille sur l'onglet Imports et carte détaillée ; « Importer et lire »
+  lance l'import ordinaire (D-119) puis une lecture « sélection » des seuls enseignants dont une pièce vient d'arriver.
+  Si un traitement est déjà en cours, l'import se fait et la lecture est seulement proposée (message).
+- **Fréquence** (choix : 15 min) : fil `surveillance`, réglable de 5 à 120 min, seulement application ouverte ;
+  « Vérifier maintenant ». Vérification = `os.stat` (nom, taille, date) : rien n'est lu, un Drive « à la demande »
+  n'est pas téléchargé.
+- **Changements** : nouveau = chemin inconnu ; modifié = taille différente, ou date postérieure à la fois à la pièce et
+  au dernier import de la surveillance, ou pièce marquée absente revenue ; disparu = règle D-119 (imports de ce dossier
+  dont la moitié des pièces sont retrouvées). Point de départ = moment où le dossier est indiqué (un dossier recopié ou
+  synchronisé a des dates récentes sans changement de contenu).
+- **Préfixe** : un ZIP du Drive contient souvent le dossier lui-même (« Pièces/Nom/CIN.pdf ») ; le préfixe qui fait
+  correspondre le plus de chemins connus est ajouté aux chemins du dossier, pour ne pas créer de doublons.
+- **Import partiel** : `import_into(only=…)` ne lit que les fichiers changés ; les autres comptent comme présents.
+- Réglages dans `setting surveillance` (pas de changement de schéma) ; dossier refusé s'il est (ou contient) le dossier
+  du programme ou des données. Aucune règle métier modifiée ; aucun appel réseau.
+

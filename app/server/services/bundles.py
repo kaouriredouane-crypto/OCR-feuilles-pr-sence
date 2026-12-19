@@ -44,7 +44,11 @@ def suggestion():
 
 
 # ----------------------------------------------------------------------- import
-def start_import(state, path, display_name=None, delete_after=False):
+def start_import(state, path, display_name=None, delete_after=False, prefix="", then=None, only=None):
+    """prefix : préfixe ajouté aux chemins relatifs (dossier surveillé dont les imports précédents venaient d'un ZIP
+    contenant le dossier parent, 3.19) ; then(bid) : appelé après un import réussi (lecture automatique) ;
+    only : chemins (préfixés) à lire — les autres fichiers du dossier sont connus et inchangés : ils ne sont pas relus
+    (dossier Drive « à la demande » : pas de téléchargement), mais comptent comme présents."""
     if not os.path.exists(path):
         raise ValueError("Fichier ou dossier introuvable : " + path)
     db = state.db
@@ -53,13 +57,13 @@ def start_import(state, path, display_name=None, delete_after=False):
         c.execute("INSERT INTO source_bundle(imported_at, filename, original_path, state) VALUES (?,?,?, 'en cours')",
                   (now_iso(), name, path))
         bid = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
-    t = threading.Thread(target=_run_import, args=(state, bid, path, delete_after), daemon=True,
+    t = threading.Thread(target=_run_import, args=(state, bid, path, delete_after, prefix, then, only), daemon=True,
                          name=f"bundle-{bid}")
     t.start()
     return bid, t
 
 
-def _run_import(state, bid, path, delete_after):
+def _run_import(state, bid, path, delete_after, prefix="", then=None, only=None):
     db = state.db
     from . import operations as OPS  # journal des opérations : import annulable (fil d'arrière-plan)
     name = db.val("SELECT filename FROM source_bundle WHERE id=?", (bid,)) or "pièces"
@@ -67,7 +71,7 @@ def _run_import(state, bid, path, delete_after):
         with OPS.operation(db, "import_pieces", f"Import des pièces « {name} »", {"bundle_id": bid}) as op:
             with db.tx() as c:
                 c.execute("UPDATE source_bundle SET state='en cours' WHERE id=?", (bid,))
-            import_into(state, bid, path)
+            import_into(state, bid, path, prefix, only)
             rematch(db)
             from . import anomalies  # 3.5.1 : rattachements automatiques douteux signalés
             anomalies.compute(db)
@@ -80,6 +84,11 @@ def _run_import(state, bid, path, delete_after):
                     op["label"] += f", {b['n_moved']} déplacé(s) ou renommé(s)"
                 if b["n_absent"]:
                     op["label"] += f", {b['n_absent']} absent(s) du dossier"
+        if then is not None:
+            try:
+                then(bid)
+            except Exception:
+                log.exception("suite de l'import")
     except Exception as e:                                    # message lisible pour l'utilisateur
         if isinstance(e, ValueError):                         # fichier refusé (ZIP endommagé…) : pas un bug (D-113)
             log.warning("import ZIP refusé : %s", type(e).__name__)
@@ -100,13 +109,13 @@ def _run_import(state, bid, path, delete_after):
                 pass
 
 
-def import_into(state, bid, path):
+def import_into(state, bid, path, prefix="", only=None):
     db = state.db
     if path.lower().endswith(".zip"):
         from ..fileio import check_zip_file  # pièces surdimensionnées / archive piégée : refus
         check_zip_file(path)
     src = engine.Source(path)
-    files = src.files
+    files = [(prefix + n, k) for n, k in src.files] if prefix else src.files
     sha_file = hashlib.sha256()
     if os.path.isfile(path):
         with open(path, "rb") as fh:
@@ -124,6 +133,8 @@ def import_into(state, bid, path):
         moved_by_sha.setdefault(d["sha256"], []).append(d)
     n_moved = 0
     for i, (name, k) in enumerate(files, 1):
+        if only is not None and name not in only:
+            continue
         data = src.read(k)
         sha = hashlib.sha256(data).hexdigest()
         same = db.one("SELECT id FROM document WHERE rel_path=? AND sha256=? AND replaced_by IS NULL", (name, sha))
@@ -167,6 +178,9 @@ def import_into(state, bid, path):
             with db.tx() as c:
                 c.execute("UPDATE source_bundle SET progress=?, n_files=?, n_new_files=?, n_moved=? WHERE id=?",
                           (i, i, new, n_moved, bid))
+    with db.tx() as c:                              # fichiers non relus (only) compris
+        c.execute("UPDATE source_bundle SET progress=?, n_files=?, n_new_files=?, n_moved=? WHERE id=?",
+                  (len(files), len(files), new, n_moved, bid))
     _mark_absent(db, bid, gone)
 
 
