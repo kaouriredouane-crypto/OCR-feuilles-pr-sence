@@ -52,6 +52,11 @@ def _start_ocr(state):
     from .services.backups import BackupRunner  # sauvegardes automatiques (3 min, si changement)
     state.backups = BackupRunner(state)
     state.backups.start()
+    from .services.watch import WatchRunner  # surveillance du dossier Drive (3.19) : noms, tailles, dates seulement
+    if state.watch is None:                  # une seule surveillance (déverrouillages suivants, restauration)
+        state.watch = WatchRunner(state)
+        state.watch.start()
+    state.watch.check_soon()
 
 
 def _start_diagnostic(state):

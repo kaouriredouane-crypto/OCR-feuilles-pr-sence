@@ -11,6 +11,7 @@ import * as fiche from "./views/fiche.js";
 import * as atraiter from "./views/atraiter.js";
 import * as revue from "./views/revue.js";
 import * as relances from "./views/relances.js";
+import { startBadge, stopBadge } from "./views/watch.js";
 import * as dashboard from "./views/dashboard.js";
 import * as partages from "./views/partages.js";
 import * as operations from "./views/operations.js";
@@ -198,6 +199,7 @@ function renderShell() {
       h("a", { href: "/guide", target: "_blank", rel: "noopener" }, "Guide d'utilisation (PDF)")));
   fill(app, layout);
   api("/appearance").then(applyAppearance).catch(() => { /* apparence par défaut */ });
+  startBadge();                                   // 3.19 : changements du dossier Drive surveillé
   window.onhashchange = route;
   renderFilters();
   route();
@@ -263,6 +265,7 @@ async function route() {
 }
 
 async function logout() {
+  stopBadge();
   try { await api("/auth/logout", { method: "POST" }); } catch { /* ignoré */ }
   S.csrf = null; boot();
 }
