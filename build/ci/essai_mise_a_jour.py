@@ -76,7 +76,13 @@ def install(zipname, want):
     check(c, f"{zipname} non proposé")
     first = health()["instance"]
     call("/update/install", {"path": c["path"]})
-    while (j := call("/update/job")).get("state") == "en cours":
+    while True:
+        try:
+            j = call("/update/job")
+        except (OSError, urllib.error.URLError):   # l'application s'arrête déjà : installeur lancé
+            j = {"state": "terminé", "error": "(arrêt de l'application en cours)"}
+        if j.get("state") != "en cours":
+            break
         time.sleep(1)
     print("  préparation :", j.get("state"), j.get("error") or "")
     check(j["state"] == "terminé", "préparation")

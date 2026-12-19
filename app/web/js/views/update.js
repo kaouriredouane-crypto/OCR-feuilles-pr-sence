@@ -62,7 +62,7 @@ export async function renderUpdate(body) {
         : h("p.muted", "Aucune version plus récente dans le dossier Téléchargements."),
       h("div.row", fileIn, h("button", { disabled: !!blocked, onclick: () => fileIn.click() }, "Choisir le fichier…")),
       last, status));
-  if (u.job && u.job.state === "en cours") follow(status);
+  if (u.job && u.job.state === "en cours") follow(status, await instanceId());
 
   async function install(version, run) {
     const ok = await confirmBox("Installer la mise à jour",
@@ -70,7 +70,8 @@ export async function renderUpdate(body) {
       "toute seule (environ une minute) : vous devrez saisir à nouveau votre mot de passe. Les traitements doivent être terminés.",
       "Installer et redémarrer");
     if (!ok) return;
-    try { await run(); follow(status); } catch (e) { showError(e); }
+    const first = await instanceId();            // instance actuelle : la page attendra la suivante
+    try { await run(); follow(status, first); } catch (e) { showError(e); }
   }
   async function send(file) {
     await install(null, async () => {
@@ -86,23 +87,25 @@ export async function renderUpdate(body) {
 const PHASES = { "vérification": "Vérification du ZIP", "vérification et extraction": "Vérification de chaque fichier et préparation",
   sauvegarde: "Sauvegarde de vos données", "redémarrage": "Remplacement du programme et redémarrage" };
 
-async function follow(status) {
+async function instanceId() {
+  try { return (await (await fetch("/api/health", { cache: "no-store" })).json()).instance; } catch { return null; }
+}
+
+async function follow(status, first) {
   let j;
-  try { j = await api("/update/job"); } catch (e) { return showError(e); }
+  try { j = await api("/update/job"); } catch { return waitRestart(status, first); }   // déjà en cours d'arrêt
   if (j.state === "erreur") {
     fill(status, h("div.notice.warn", h("b", "Mise à jour non installée : "), j.error));
     return;
   }
   const pc = j.total ? Math.min(100, Math.round(100 * j.done / j.total)) : 0;
   fill(status, h("p", h("b", PHASES[j.phase] || j.phase || "Préparation"), "…"), h("div.progress", h("div", { style: `width:${j.phase === "redémarrage" ? 100 : pc}%` })));
-  if (j.state === "en cours") { setTimeout(() => follow(status), 800); return; }
-  waitRestart(status);
+  if (j.state === "en cours") { setTimeout(() => follow(status, first), 800); return; }
+  waitRestart(status, first);
 }
 
 /** Attend l'arrêt de l'application puis la nouvelle instance, et recharge la page (écran de connexion). */
-async function waitRestart(status) {
-  let first = null;
-  try { first = (await (await fetch("/api/health", { cache: "no-store" })).json()).instance; } catch { /* déjà arrêtée */ }
+function waitRestart(status, first) {
   fill(status, h("div.notice", h("b", "L'application redémarre…"), " Cette page se rechargera d'elle-même. Ne fermez pas le navigateur."));
   const t0 = Date.now();
   const tick = async () => {
