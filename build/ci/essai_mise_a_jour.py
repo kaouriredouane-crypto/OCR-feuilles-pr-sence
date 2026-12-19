@@ -61,9 +61,15 @@ def check(cond, what):
         raise SystemExit("ÉCHEC : " + what)
 
 
-def leftovers():
+def leftovers(wait=90):
+    """Dossiers restant à côté du programme (l'ancienne version est supprimée juste après le redémarrage)."""
     parent, name = os.path.split(os.path.normpath(PROG))
-    return [d for d in os.listdir(parent) if d != name and d.startswith(name)]
+    t0 = time.time()
+    while True:
+        left = [d for d in os.listdir(parent) if d != name and d.startswith(name)]
+        if not left or time.time() - t0 > wait:
+            return left
+        time.sleep(2)
 
 
 def install(zipname, want):
@@ -112,7 +118,8 @@ elif MODE == "reussite":
     n = install(OPT["--zip"], OPT["--version"])
     check(n and n["ok"] and n["version"] == OPT["--version"], "message de réussite")
     check("FICTIF" in [t["nom"] for t in call("/teachers")], "données conservées")
-    check(not leftovers(), f"dossiers restants : {leftovers()}")
+    left = leftovers()
+    check(not left, f"dossiers restants : {left}")
     with open(os.path.join(PROG, "MANIFEST.json"), encoding="utf-8") as fh:
         check(json.load(fh)["version"] == OPT["--version"], "programme remplacé")
     print("MISE A JOUR OK")
@@ -123,7 +130,8 @@ elif MODE == "echec":
     check(n and n["ok"] is False and "remise en place" in n["message"], "message de retour arrière")
     names = [t["nom"] for t in call("/teachers")]
     check("FICTIF" in names and "AVANTECHEC" in names, "données d'avant la mise à jour")
-    check(not leftovers(), f"dossiers restants : {leftovers()}")
+    left = leftovers()
+    check(not left, f"dossiers restants : {left}")
     with open(os.path.join(PROG, "MANIFEST.json"), encoding="utf-8") as fh:
         check(json.load(fh)["version"] == OPT["--version"], "ancienne version remise")
     print("RETOUR ARRIERE OK")

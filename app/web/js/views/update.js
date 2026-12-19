@@ -4,6 +4,7 @@
 import { api, h, fill, toast, showError, confirmBox, sizeFR, dateTimeFR, putFile, modal } from "../core.js";
 
 let badgeTimer = null;
+const FLAG = "cd-maj-lancee";
 
 /** Pastille sur « Réglages » quand un ZIP plus récent est dans Téléchargements (vérifié toutes les 30 min). */
 export function startUpdateBadge() {
@@ -32,8 +33,15 @@ function setBadge(version) {
 
 /** Résultat de la dernière mise à jour, montré une seule fois après le redémarrage. */
 export async function showUpdateNotice() {
-  let r;
-  try { r = (await api("/update/notice", { method: "POST" })).notice; } catch { return; }
+  let waiting = false;                           // page qui a lancé la mise à jour : le résultat peut arriver un peu après
+  try { waiting = Date.now() - Number(sessionStorage.getItem(FLAG) || 0) < 120000; } catch { /* ignoré */ }
+  let r = null;
+  for (let i = 0; i < (waiting ? 15 : 1); i++) {
+    try { r = (await api("/update/notice", { method: "POST" })).notice; } catch { return; }
+    if (r) break;
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+  try { sessionStorage.removeItem(FLAG); } catch { /* ignoré */ }
   if (!r) return;
   if (r.ok) toast(`Mise à jour installée : version ${r.version}. Vos données sont conservées.`, "ok");
   else modal("Mise à jour non installée", h("p", r.message || "La mise à jour n'a pas abouti : rien n'a été changé."));
@@ -115,7 +123,11 @@ function waitRestart(status, first) {
   const tick = async () => {
     try {
       const hl = await (await fetch("/api/health", { cache: "no-store" })).json();
-      if (hl.instance && hl.instance !== first) { location.href = "/"; return; }
+      if (hl.instance && hl.instance !== first) {
+        try { sessionStorage.setItem(FLAG, String(Date.now())); } catch { /* ignoré */ }
+        location.href = "/";
+        return;
+      }
     } catch { /* arrêt en cours */ }
     if (Date.now() - t0 > 5 * 60000) {
       fill(status, h("div.notice.warn", "Le redémarrage prend plus de temps que prévu. Double-cliquez sur ControleDossiers.exe ",

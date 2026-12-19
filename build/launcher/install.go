@@ -205,11 +205,10 @@ func install(args []string) {
 
 	// 3. démarrage de la nouvelle version
 	if startAndWait(o.target, o.version, 180*time.Second) {
-		var left []string
-		if !removeRetry(old) {
-			left = append(left, old)
-		}
-		writeResult(o, true, "", left)
+		// résultat écrit AVANT la suppression (longue) : la page rechargée le montre tout de suite ; si la
+		// suppression échoue, l'application la refait au prochain démarrage (chemin nommé dans le résultat)
+		writeResult(o, true, "", []string{old})
+		removeRetry(old)
 		return
 	}
 
@@ -235,11 +234,8 @@ func install(args []string) {
 			logf("base d'avant la mise à jour restaurée")
 		}
 	}
-	var left []string
-	if !removeRetry(failed) {
-		left = append(left, failed)
-	}
 	writeResult(o, false, "La version "+o.version+" n'a pas démarré : la version "+o.oldVersion+
-		" a été remise en place avec vos données d'avant la mise à jour."+restored, left)
+		" a été remise en place avec vos données d'avant la mise à jour."+restored, []string{failed})
+	removeRetry(failed)
 	startAndWait(o.target, o.oldVersion, 120*time.Second)
 }
