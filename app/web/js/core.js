@@ -192,7 +192,7 @@ export function scoreBar(v) {
   return h("span.score-cell", h("span.score-bar." + c, { "aria-hidden": "true" }, h("i", { style: `width:${Math.max(0, Math.min(100, n))}%` })), `${n} %`);
 }
 export const BADGE_CLASS = { "Nouveau": "nouveau", "Modifié SI": "modifie", "Sorti": "sorti", "Validé": "valide", "Corrigé": "corrige",
-  "Validé puis modifié": "valide-modifie", "Actif période en cours": "periode", "Ajouté à la main": "manuel" };
+  "Validé puis modifié": "valide-modifie", "Validé – heures à confirmer": "valide-modifie", "Actif période en cours": "periode", "Ajouté à la main": "manuel" };
 export const badge = (b) => h("span.badge." + (BADGE_CLASS[b] || "sorti"), b);
 
 // envoi d'un fichier en flux (PUT, corps brut) avec suivi de progression

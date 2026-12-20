@@ -1203,3 +1203,27 @@ qu'après validation de l'utilisateur.
   même n°) ; un contenu différent reçoit le numéro suivant. Historique (200 derniers) dans le réglage
   `etats_paiement` (pas de changement de schéma) et dans le journal d'audit (« export paiement » : n°, format, nombre,
   montant, empreinte ; aucun nom ni numéro).
+
+### D-132 — Clôture d'année (3.23.0, feuille de route n° 2, chantier 1 sur 6, réponses de l'utilisateur du 20/12/2026)
+- **Ce qui reste valable** (choix de l'utilisateur) : tout ce qui a été fourni (CIN, diplômes, CV, RIB certain,
+  attestation de travail, contrat) ; **seule l'autorisation de l'année est à présenter de nouveau**. Elle est déjà
+  rattachée à son année (A-règles des autorisations) : l'ancienne cesse de compter dès que l'année courante change.
+  Une CIN expirée (note « CIN expirée le … » du moteur, calculée à la lecture) est redemandée par les relances
+  (nouvelle pièce « cin_expiree »).
+- **Validations gardées** (choix : « l'autorisation de l'année à présenter ») ; pour les heures (choix : « vérifier
+  les heures ») : un dossier validé avant la clôture dont seules les valeurs de l'autorisation changent (date, total,
+  heures/semaine, semaines, année) passe **« Validé – heures à confirmer »** au lieu de « Validé puis modifié ». Il
+  compte parmi les validés, mais **pas sur l'état de paiement** tant que les heures ne sont pas confirmées (carte de
+  l'onglet Revue, ou bouton de la fiche ; la confirmation est une nouvelle validation, annulable). Tout autre
+  changement donne « Validé puis modifié » comme avant.
+- **Relances** : un dossier validé l'année précédente peut être relancé (autorisation de la nouvelle année).
+- **Archive** (choix : dans l'application + fichier) : nouvelle table `year_archive` (ajout seulement, migration 12) :
+  lignes de la liste de l'année (valeurs affichées, statuts, verdicts, prêt pour paiement), indicateurs du tableau de
+  bord, états de paiement édités depuis la clôture précédente ; compressée, dans la base chiffrée, en lecture seule
+  (écran de consultation avec recherche, CIN et RIB masqués ; Excel de l'année). Fichier
+  `sauvegardes\archives\Archive_annee_<année>.cdsave` : sauvegarde complète sans les pièces, restaurable avec le mot de
+  passe de l'application.
+- **Déroulé** : refus pendant un traitement OCR ou un import ; confirmation en tapant l'année ; sauvegarde
+  « avant-cloture-<année> » ; archive + passage à l'année suivante dans **une opération du journal** (« Clôture
+  d'année »). Annulable au journal **tant qu'aucun travail n'a été fait dans la nouvelle année** (import, lecture,
+  correction, validation, relance…) ; sinon le message indique la sauvegarde d'avant clôture à restaurer.

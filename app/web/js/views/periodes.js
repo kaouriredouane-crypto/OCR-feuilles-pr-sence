@@ -1,5 +1,6 @@
 // Onglet Périodes et autorisations : année en cours et semestres, listes d'activité, suivi par période,
 // contrôle des autorisations par année universitaire.
+import { renderCloture } from "./cloture.js";
 import { api, h, fill, put, toast, showError, confirmBox, dateTimeFR, setFilters, getFilters, pill, teacherPicker } from "../core.js";
 
 let S, ctx;
@@ -8,11 +9,12 @@ const cards = {};
 export async function render(main, context) {
   ctx = context;
   S = await api("/periods/settings");
-  for (const k of ["params", "imp", "hist", "unm", "suivi", "aut", "conf"]) cards[k] = h("div.card");
+  for (const k of ["params", "imp", "hist", "unm", "suivi", "aut", "conf", "clo"]) cards[k] = h("div.card");
   put(main, h("h1", "Périodes et autorisations"),
     h("p.muted", "Les listes d'activité sont facultatives : si vous n'en importez pas, l'application fonctionne comme avant."),
-    cards.conf, h("div.grid2", cards.suivi, cards.aut), h("div.grid2", cards.imp, cards.params), cards.hist, cards.unm);
+    cards.conf, h("div.grid2", cards.suivi, cards.aut), h("div.grid2", cards.imp, cards.params), cards.hist, cards.unm, cards.clo);
   renderConflicts();
+  renderCloture(cards.clo, () => { main.replaceChildren(); return render(main, context); }).catch(showError);
   renderParams(); renderImportStart(); renderHistory(); renderUnmatched(); renderSuivi(S.annee_courante);
   renderAut(S.annee_courante, "actifs_si");
 }

@@ -722,7 +722,7 @@ button.hero-kpi:hover, button.kpi.clic:hover { transform: translateY(-2px); }
 .home-timeline li { position: relative; display: grid; gap: .05rem; }
 .home-timeline li::before { content: ""; position: absolute; left: calc(-1rem - 6px); top: .45rem; width: 10px; height: 10px; border-radius: 50%;
   background: var(--surface); border: 2px solid var(--primary); }
-.home-timeline li.undone { opacity: .6; } .home-timeline li.undone .tl-label { text-decoration: line-through; }
+.home-timeline li.undone .tl-label { text-decoration: line-through; } /* 3.23 : plus d’opacité (contraste AA) */
 .tl-when { color: var(--muted); font-size: .8em; } .tl-kind { font-size: .78em; font-weight: 650; color: var(--primary); text-transform: uppercase; letter-spacing: .05em; }
 .tl-label { overflow-wrap: anywhere; }
 .home-more { display: inline-block; margin-top: .8rem; font-weight: 600; text-decoration: none; }
@@ -867,3 +867,4 @@ button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, v
 .wl-effect { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 .wl-chip { display: inline-block; margin: 0 .3rem .2rem 0; padding: 0 .45rem; border-radius: 999px;
   background: var(--surface-2); border: 1px solid var(--border); font-family: ui-monospace, monospace; }
+.modal:has(.archive-view) { width: min(1100px, 100%); }   /* 3.23 : archive d’une année clôturée */

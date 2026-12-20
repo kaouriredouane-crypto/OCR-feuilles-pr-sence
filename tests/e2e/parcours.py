@@ -943,6 +943,35 @@ def main(url, work, zip_for_server=None, legacy=False):
         else:
             expect(page.locator("#pay-xlsx")).to_be_disabled()
 
+        # 3.23 (D-132) : clôture de l'année (Périodes), archive consultable, puis annulation au journal
+        page.goto(url + "/#/periodes")
+        an0 = page.evaluate("async () => (await (await fetch('/api/cloture')).json())")
+        expect(page.locator("#clo-go")).to_be_visible(timeout=60_000)
+        page.click("#clo-go")
+        page.fill("#clo-annee", an0["annee"])
+        page.locator(".modal button.danger", has_text="Clôturer").click()
+        expect(page.locator(".toast", has_text="clôturée").last).to_be_visible(timeout=300_000)
+        expect(page.locator("h2", has_text=f"Clôture de l'année {an0['nouvelle']}")).to_be_visible(timeout=60_000)
+        page.locator("button", has_text="Consulter").first.click()
+        expect(page.locator(".modal h2", has_text=f"Année {an0['annee']}")).to_be_visible()
+        expect(page.locator(".modal tbody tr").first).to_be_visible()
+        shot(page, "50_archive_annee_cloturee")
+        page.locator(".modal button", has_text="Fermer").click()
+        with page.expect_download(timeout=120_000) as dl:
+            page.locator("button", has_text="Excel").first.click()
+        assert dl.value.suggested_filename == f"Archive_annee_{an0['annee']}.xlsx"
+        page.locator("#clo-go").scroll_into_view_if_needed()
+        shot(page, "51_cloture_annee")
+        undo = page.evaluate("""async () => {
+            const tok = (await (await fetch('/api/session')).json()).csrf;
+            const ops = await (await fetch('/api/operations?kind=cloture')).json();
+            const op = ops.rows[0];
+            const r = await fetch(`/api/operations/${op.id}/undo`, {method: 'POST', headers: {'Content-Type': 'application/json',
+                'X-CSRF-Token': tok, 'X-Requested-With': 'cd'}, body: JSON.stringify({ids: [op.id]})});
+            return {status: r.status, annee: (await (await fetch('/api/cloture')).json()).annee}; }""")
+        print("clôture :", an0["annee"], "→", an0["nouvelle"], "; annulée :", undo)
+        assert undo["status"] == 200 and undo["annee"] == an0["annee"], undo
+
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
         # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut
         page.goto(url + "/#/parametres?onglet=emplacement")

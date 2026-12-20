@@ -18,7 +18,8 @@ from ..db import dumps, loads, now_iso
 TRACKED = ["teacher", "si_record", "si_change", "si_import", "field_mapping", "duplicate_candidate", "si_exclusion",
            "override", "validation", "anomaly", "source_bundle", "document", "document_link", "result", "activity",
            "activity_import", "period", "authorization_doc", "export_template", "share", "referential_version",
-           "settings", "page_type_override", "document_reserve", "reserve_match", "activity_override", "relance"]
+           "settings", "page_type_override", "document_reserve", "reserve_match", "activity_override", "relance",
+           "year_archive"]
 FK_COLS = {"document_id": "document", "import_id": None, "period_id": "period", "result_id": "result",
            "bundle_id": "source_bundle", "teacher_a": "teacher", "teacher_b": "teacher"}
 CHILDREN = {"document": [("page", "document_id")]}      # lignes dérivées non suivies (métadonnées OCR, en cache)
@@ -36,7 +37,7 @@ KIND_LABELS = {
     "reserve": "Mise en réserve", "reserve_retour": "Retour de la réserve", "reserve_decision": "Réserve : correspondance",
     "reserve_auto": "Réserve : rattachement automatique",
     "profil": "Profil enseignant", "statut_periode": "Statut par période", "deplacement_piece": "Pièce changée d'enseignant",
-    "suppression": "Suppression", "relance": "Relance",
+    "suppression": "Suppression", "relance": "Relance", "cloture": "Clôture d'année",
 }
 
 
@@ -188,6 +189,9 @@ def plan(db, oid):
         raise ValueError(f"Cette action ne peut pas être annulée : {op['reason'] or 'action sans retour possible'}.")
     if op["state"] != "active":
         raise ValueError("Cette opération est déjà annulée.")
+    if op["kind"] == "cloture":                          # 3.23 (D-132) : seulement tant que rien n'a été fait depuis
+        from . import year_close
+        year_close.check_undo(db, op)
     deps = dependents(db, oid)
     ops = [op] + [get(db, d) for d in deps]
     return {"target": _public(db, op), "dependents": [_public(db, o) for o in ops[1:]],

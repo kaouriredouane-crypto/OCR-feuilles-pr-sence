@@ -221,4 +221,14 @@ CREATE TABLE relance (
 CREATE INDEX ix_relance_teacher ON relance(teacher_id, created_at)
 """
 
-MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8), (9, M9), (10, M10), (11, M11)]
+# Version 3.23 (D-132, accord du 20/12/2026) : clôture d'année — archive figée de l'année (lignes de la liste,
+# tableau de bord, états de paiement), compressée, en lecture seule. Ajout seulement.
+M12 = """
+CREATE TABLE year_archive (
+  id INTEGER PRIMARY KEY, annee TEXT NOT NULL, closed_at TEXT NOT NULL, summary_json TEXT NOT NULL,
+  data TEXT NOT NULL);
+CREATE INDEX ix_year_archive ON year_archive(annee)
+"""
+
+MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8), (9, M9), (10, M10), (11, M11),
+              (12, M12)]
