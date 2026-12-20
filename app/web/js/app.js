@@ -12,6 +12,7 @@ import * as atraiter from "./views/atraiter.js";
 import * as revue from "./views/revue.js";
 import * as relances from "./views/relances.js";
 import { startBadge, stopBadge } from "./views/watch.js";
+import { startUpdateBadge, stopUpdateBadge, showUpdateNotice } from "./views/update.js";
 import * as dashboard from "./views/dashboard.js";
 import * as partages from "./views/partages.js";
 import * as operations from "./views/operations.js";
@@ -200,6 +201,8 @@ function renderShell() {
   fill(app, layout);
   api("/appearance").then(applyAppearance).catch(() => { /* apparence par défaut */ });
   startBadge();                                   // 3.19 : changements du dossier Drive surveillé
+  startUpdateBadge();                             // 3.21 : nouvelle version dans Téléchargements
+  showUpdateNotice();                             // 3.21 : résultat de la mise à jour qui vient d'être faite
   window.onhashchange = route;
   renderFilters();
   route();
@@ -266,6 +269,7 @@ async function route() {
 
 async function logout() {
   stopBadge();
+  stopUpdateBadge();
   try { await api("/auth/logout", { method: "POST" }); } catch { /* ignoré */ }
   S.csrf = null; boot();
 }

@@ -181,6 +181,27 @@ jobs:
       - name: Le dossier du programme n'a pas été modifié
         shell: pwsh
         run: python build\ci\empreinte.py (Join-Path $env:DOSSIER_ACCENTS 'ControleDossiers') empreinte.json --comparer
+      - name: Mise à jour en un clic (réussite, puis retour automatique à l'ancienne version)
+        # D-130 : vraie mise à jour du programme lancé, dans le dossier à accents : versions « suivantes » fabriquées à
+        # partir du paquet testé (numéro changé ; la seconde ne démarre pas exprès), déposées dans Téléchargements.
+        shell: pwsh
+        run: |
+          $prog = Join-Path $env:DOSSIER_ACCENTS 'ControleDossiers'
+          $data = Join-Path $env:LOCALAPPDATA 'ControleDossiers'
+          $dl = Join-Path $env:USERPROFILE 'Downloads'
+          New-Item -ItemType Directory -Force -Path $dl | Out-Null
+          $v = python -c "import json;print(json.load(open(r'$prog\MANIFEST.json'))['version'])"
+          $p = $v.Split('.'); $v1 = "$($p[0]).$($p[1]).$([int]$p[2] + 1)"; $v2 = "$($p[0]).$($p[1]).$([int]$p[2] + 2)"
+          python build\ci\manifeste.py --version-suivante paquet\ControleDossiers.zip $v1 (Join-Path $dl "ControleDossiers-$v1.zip")
+          python build\ci\manifeste.py --version-suivante paquet\ControleDossiers.zip $v2 (Join-Path $dl "ControleDossiers-$v2.zip") --casse
+          python build\ci\essai_mise_a_jour.py $data $prog $dl "phrase de passe fictive 2026" reussite --version $v1 --zip "ControleDossiers-$v1.zip"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python build\ci\essai_mise_a_jour.py $data $prog $dl "phrase de passe fictive 2026" echec --version $v1 --zip "ControleDossiers-$v2.zip"
+          $code = $LASTEXITCODE
+          Write-Host "--- installeur.log"
+          Get-ChildItem -Recurse $data -Filter installeur.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName }
+          if ($code -eq 0) { Write-Host "::notice::Mise à jour en un clic vérifiée sur Windows ($v → $v1, puis $v2 refusée et retour à $v1)" }
+          exit $code
       - name: Journaux de l'application en cas d'échec
         if: failure()
         shell: pwsh

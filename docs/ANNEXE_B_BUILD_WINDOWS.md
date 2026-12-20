@@ -90,3 +90,13 @@ la page « Releases » du dépôt, sans attendre un envoi.
 
 Méthode (rappelée dans `CLAUDE.md`) : une seule branche de travail à la fois ; chaque livraison = VERSION augmentée,
 section ajoutée en tête de `NOTES_DE_VERSION.md`, contrôle Windows vert, fusion par « Rebase and merge ».
+
+## B11. Mise à jour en un clic (D-130)
+- `build_portable.py` écrit `ControleDossiers/MANIFEST.json` (version, SHA-256 et taille de chaque fichier) avant le
+  ZIP : c'est ce que l'application vérifie avant d'installer. Ne jamais modifier un fichier du paquet après coup sans
+  réécrire le manifeste (`python build/ci/manifeste.py <dossier> <version>`).
+- Le lanceur sert aussi d'installeur (`ControleDossiers.exe --installer …`, `build/launcher/install.go`).
+- Essai réel : `python build/ci/manifeste.py --version-suivante ControleDossiers.zip 3.21.1 ControleDossiers-3.21.1.zip`
+  (ajouter `--casse` pour une version qui ne démarre pas), déposer le ZIP dans Téléchargements, puis
+  `python build/ci/essai_mise_a_jour.py <données> <programme> <Téléchargements> <mot de passe> reussite|echec
+  --version <attendue> --zip <nom>`. Le contrôle Windows (B9) fait les deux essais après le parcours.

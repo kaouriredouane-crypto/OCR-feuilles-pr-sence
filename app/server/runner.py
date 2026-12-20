@@ -59,6 +59,14 @@ def _start_ocr(state):
     state.watch.check_soon()
 
 
+def _cleanup_update():
+    from .services.update import cleanup  # restes d'une mise à jour (ancienne version, installeurs copiés : D-130)
+    try:
+        cleanup()
+    except Exception:
+        log.exception("nettoyage après mise à jour")
+
+
 def _start_diagnostic(state):
     from .services.diagnostic import run_at_startup  # contrôle de l'installation en arrière-plan (D-113)
     run_at_startup(state)
@@ -104,6 +112,8 @@ def serve(port=None, open_browser=False):
     except Exception:
         log.exception("nettoyage de l'ancien dossier des données")
     clean_tmp()
+    import threading
+    threading.Thread(target=_cleanup_update, daemon=True, name="nettoyage-maj").start()
     st = get_state()
     st.on_unlock.append(_start_ocr)
     st.on_unlock.append(_start_share)
@@ -118,7 +128,6 @@ def serve(port=None, open_browser=False):
     st.server = server
     log.info("serveur démarré sur 127.0.0.1:%s", st.port)
     if open_browser:
-        import threading
         import webbrowser
         threading.Timer(1.0, webbrowser.open, args=(f"http://127.0.0.1:{st.port}",)).start()
     try:

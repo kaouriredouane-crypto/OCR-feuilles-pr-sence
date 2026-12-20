@@ -3,6 +3,7 @@
 //  1. Si une instance tourne déjà (server.json + /api/health) : ouvre simplement le navigateur.
 //  2. Sinon démarre runtime\pythonw.exe app\main.py, attend que le serveur réponde, puis ouvre le navigateur
 //     par défaut sur http://127.0.0.1:<port>.
+//  3. Avec --installer (mise à jour en un clic, D-130) : voir install.go.
 package main
 
 import (
@@ -21,6 +22,9 @@ import (
 const appName = "ControleDossiers"
 
 func msgBox(text string) {
+	if byInstaller {
+		return
+	}
 	user32 := syscall.NewLazyDLL("user32.dll")
 	mb := user32.NewProc("MessageBoxW")
 	t, _ := syscall.UTF16PtrFromString(text)
@@ -103,12 +107,22 @@ func stopOther(in *instance) bool {
 }
 
 func openBrowser(url string) {
+	if byInstaller {
+		return
+	}
 	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	_ = cmd.Start()
 }
 
+// Lancé par l'installeur (mise à jour) : ni navigateur (la page ouverte se recharge seule) ni fenêtre de message.
+var byInstaller = os.Getenv("CD_PAR_INSTALLEUR") == "1"
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--installer" {
+		install(os.Args[2:])
+		return
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		msgBox("Impossible de localiser le programme.")
