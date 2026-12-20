@@ -1,5 +1,16 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.22.0 — export prêt pour paiement
+- **Paramètres › Paiement** : saisissez le taux horaire de chaque grade (et, si vous le souhaitez, le titre de l'état et
+  les cadres de signature).
+- **Exports › Prêt pour paiement** : seuls les dossiers **validés** (et non modifiés depuis) et **prêts pour paiement**
+  (contrat signé et légalisé, RIB certain, autorisation de l'année) sont retenus. Montant brut = total des heures ×
+  taux du grade. La carte affiche le nombre d'enseignants, les heures, le montant total et pourquoi les autres dossiers
+  ne figurent pas.
+- **Fichier Excel** pour le service financier (CIN et RIB complets, feuille « À compléter » avec ce qui manque,
+  feuille « Contrôle ») et **état PDF à signer** (total en chiffres et en lettres, cadres de signature, CIN et RIB
+  masqués). Les deux portent le même n° d'état (EP-2026-001…) et la même empreinte.
+
 ## 3.21.0 — mise à jour en un clic
 - **Paramètres › Mise à jour** : téléchargez le ZIP de la nouvelle version (sans l'extraire), puis « Installer la
   version… ». Une pastille sur « Réglages » signale un ZIP plus récent arrivé dans Téléchargements ; « Choisir le

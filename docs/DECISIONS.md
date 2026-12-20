@@ -1178,3 +1178,28 @@ qu'après validation de l'utilisateur.
 - **Essais** : tests unitaires (vérification, préparation, message, nettoyage) ; essai réel sous Wine et sur Windows
   (CI, dossier à accents) : version suivante installée, puis version qui ne démarre pas → retour automatique.
 - La 3.21.0 elle-même s'installe à la main (les versions précédentes n'ont pas le bouton).
+
+### D-131 — Export « prêt pour paiement » (3.22.0, chantier 6 sur 6, réponses de l'utilisateur du 20/12/2026)
+- **Qui** (choix : validés et prêts) : vacataires actifs du filtre global (département, pôle, période) dont le dossier
+  est **validé et non modifié depuis** ET **prêt pour paiement** au sens de l'A17, inchangé (contrat signé et
+  légalisé, RIB certain à 100 %, autorisation de l'année). Les autres ne sont jamais « arrangés » : ils figurent dans
+  la feuille « À compléter » avec la raison (non validé, modifié après validation, contrat, RIB, autorisation, total des
+  heures absent, taux du grade non renseigné).
+- **Montant** (choix : heures × taux par grade) : taux horaires saisis dans **Paramètres › Paiement**, un par grade
+  (libellés exacts de la table des grades + grades du SI absents de la table, signalés). Le grade utilisé est celui du
+  SI (jamais modifié), comparé sans tenir compte de la casse ni des espaces. Montant brut = total des heures (valeur
+  affichée : correction sinon OCR) × taux, arrondi au centime. Réglages enregistrés dans le journal des opérations
+  (annulables). Aucune retenue ni impôt : le service financier les applique.
+- **Fichiers** (choix : format standard + état PDF) : Excel à 3 feuilles (« État de paiement » : N°, nom, prénom,
+  matricule, CIN, grade SI, contrôle du grade, département d'attache, établissement, année, heures/semaine, semaines,
+  total des heures, taux, montant, banque, RIB + total ; « À compléter » ; « Contrôle » : n° d'état, date, périmètre,
+  totaux, montant en lettres, empreinte). **CIN et RIB complets dans l'Excel** (nécessaires au virement), **masqués sur
+  l'état PDF** (4 derniers caractères) qui circule sur papier. État PDF : en-tête des relances, titre réglable, tableau,
+  total, « Arrêté le présent état à la somme de … » (montant en lettres, orthographe traditionnelle), 2 à 4 cadres de
+  signature réglables (par défaut : Établi par / Vérifié par / Visa de l'ordonnateur).
+- **Empreinte** : 16 caractères tirés du SHA-256 des lignes (nom, prénom, CIN, RIB, heures, taux, montant) et des
+  totaux, imprimée sur l'Excel et le PDF : deux fichiers de même empreinte portent sur les mêmes lignes.
+- **N° d'état** « EP-<année>-<n° à 3 chiffres> » : un même contenu garde son numéro (l'Excel et le PDF d'un état ont le
+  même n°) ; un contenu différent reçoit le numéro suivant. Historique (200 derniers) dans le réglage
+  `etats_paiement` (pas de changement de schéma) et dans le journal d'audit (« export paiement » : n°, format, nombre,
+  montant, empreinte ; aucun nom ni numéro).
