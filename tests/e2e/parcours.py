@@ -920,6 +920,29 @@ def main(url, work, zip_for_server=None, legacy=False):
               [c["version"] for c in mj["candidates"]])
         shot(page, "48_mise_a_jour")
 
+        # 3.22 (D-131) : taux horaires par grade (Paramètres › Paiement), puis carte « Prêt pour paiement » (Exports)
+        page.goto(url + "/#/parametres?onglet=paiement")
+        expect(page.locator("h2", has_text="Taux horaires par grade")).to_be_visible(timeout=60_000)
+        rates = page.locator("input.rate")
+        for i in range(rates.count()):
+            rates.nth(i).fill("250,00")
+        page.click("#pay-save")
+        expect(page.locator(".toast", has_text="Réglages du paiement enregistrés").last).to_be_visible(timeout=15_000)
+        page.goto(url + "/#/exports")
+        expect(page.locator("#pay-card h2", has_text="Prêt pour paiement")).to_be_visible(timeout=60_000)
+        pv = page.evaluate("async () => (await (await fetch('/api/payment/preview')).json())")
+        print("paiement :", pv["totals"], [r["raison"] for r in pv["raisons"]])
+        assert not pv["grades_sans_taux"], pv["grades_sans_taux"]
+        page.locator("#pay-card").scroll_into_view_if_needed()
+        shot(page, "49_pret_pour_paiement")
+        if pv["totals"]["n"]:
+            for btn, ext in (("#pay-xlsx", ".xlsx"), ("#pay-pdf", ".pdf")):
+                with page.expect_download(timeout=120_000) as dl:
+                    page.click(btn)
+                assert dl.value.suggested_filename.startswith("Etat_paiement_EP-") and dl.value.suggested_filename.endswith(ext)
+        else:
+            expect(page.locator("#pay-xlsx")).to_be_disabled()
+
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
         # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut
         page.goto(url + "/#/parametres?onglet=emplacement")

@@ -1,10 +1,11 @@
 // Paramètres (phase 4) : général (compte, OCR, port, priorités), référentiels historisés, apparence, sauvegardes.
 import { renderLearning } from "./learning.js";
+import { renderPaymentSettings } from "./payment.js";
 import { renderUpdate } from "./update.js";
 import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, SKINS, modal, icon, S as SESSION } from "../core.js";
 
 const TABS = [["general", "Général"], ["referentiels", "Référentiels"], ["propositions", "Propositions"], ["apparence", "Apparence"], ["sauvegardes", "Sauvegardes"],
-  ["relances", "Relances"], ["emplacement", "Emplacement des données"], ["mise-a-jour", "Mise à jour"], ["diagnostic", "Diagnostic"]];
+  ["relances", "Relances"], ["paiement", "Paiement"], ["emplacement", "Emplacement des données"], ["mise-a-jour", "Mise à jour"], ["diagnostic", "Diagnostic"]];
 const TKEY = "cd-parametres-onglet";
 
 export async function render(main) {
@@ -28,6 +29,7 @@ export async function render(main) {
       else if (id === "relances") await renderRelances(body);
       else if (id === "propositions") await renderLearning(body);
       else if (id === "mise-a-jour") await renderUpdate(body);
+      else if (id === "paiement") await renderPaymentSettings(body);
       else { fill(body, backupsCard); await renderBackups(); }
     } catch (e) { showError(e); }
   };

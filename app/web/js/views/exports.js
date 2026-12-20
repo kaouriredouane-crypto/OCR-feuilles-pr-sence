@@ -1,11 +1,15 @@
 // Onglet Exports : exports personnalisables + modèles (phase 3) ; export « Format modèle OCR » (phase 1).
 import { api, h, toast, showError, download, getFilters, put, fill, confirmBox } from "../core.js";
 import { filterLabel } from "./dashboard.js";
+import { renderPaymentCard } from "./payment.js";
 
 export async function render(main) {
   const custom = h("div");
   put(main, h("h1", "Exports"), custom);
   await renderCustom(custom);
+  const payCard = h("div");
+  put(main, payCard);
+  try { await renderPaymentCard(payCard); } catch (e) { showError(e); }
   const ocrCard = h("div");
   put(main, ocrCard);
   await renderOcr(ocrCard);
