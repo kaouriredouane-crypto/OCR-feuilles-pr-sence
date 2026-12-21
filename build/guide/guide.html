@@ -217,6 +217,17 @@ absents ou incertains, pièces manquantes, écarts entre le SI et les pièces (C
 fiches SI suspectes, autorisation de l'année manquante… Ouvrez la fiche, puis marquez l'anomalie « Traitée » ou
 « Ignorer » (motif obligatoire, conservé dans le journal).</p>
 <img src="CAPTURE:16_a_traiter"/>
+<h3>Contrôles de cohérence entre dossiers</h3>
+<p>À chaque calcul des anomalies, l'application compare aussi les dossiers entre eux. Quatre files bloquantes :
+<b>« Même RIB qu'un autre enseignant »</b> et <b>« Même n° de CIN qu'un autre enseignant »</b> (valeurs lues ou
+corrigées, et n° de CIN du SI ; le message nomme l'autre dossier, numéro masqué), <b>« Même fichier rattaché à un
+autre dossier »</b> (la même pièce, à l'octet près, dans deux dossiers) et <b>« Heures incohérentes »</b> (heures par
+semaine × semaines différent du total de plus d'une heure, ou total supérieur au plafond annuel, 200 h par défaut,
+réglable dans Paramètres › Référentiels › Seuils). Tant qu'une de ces anomalies est ouverte, le dossier ne figure pas
+sur l'état de paiement (la raison est affichée) : corrigez la valeur, ou marquez l'anomalie « Traitée » ou
+« Ignorer » avec un motif (par exemple un compte joint réellement partagé). Dès que la valeur est corrigée, l'anomalie
+se ferme d'elle-même des deux côtés.</p>
+<img src="CAPTURE:52_meme_rib_deux_dossiers"/>
 <h3>Revue rapide : un champ à la fois</h3>
 <p>L'onglet <b>Revue rapide</b> présente, pour un champ choisi (RIB, n° de CIN, contrat, grade, année…), tous les
 dossiers où la valeur lue est « à vérifier », les plus proches d'être complets d'abord. Pour chacun, l'extrait de la

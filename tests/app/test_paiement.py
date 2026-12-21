@@ -18,8 +18,9 @@ def trois(unlocked, tmp_path):
         S.commit(db, S.create_draft(db, "si.xlsx", fh.read()))
     ids = {r["prenom"]: r["id"] for r in db.q("SELECT id, prenom FROM teacher")}
     db.set_setting("annee_courante", "2026-2027")
-    for p in ids:
-        _result(db, ids[p], [], total_h="45,5", h_sem="3,5", semaines="13", banque="Banque fictive")
+    for i, p in enumerate(ids):                     # RIB et CIN propres à chaque dossier (contrôles D-133)
+        _result(db, ids[p], [], total_h="45,5", h_sem="3,5", semaines="13", banque="Banque fictive",
+                rib=f"0074500000123456789012{i:02d}", cin=f"ZZ50000{i + 1}")
         with db.tx() as c:
             c.execute("INSERT INTO authorization_doc(teacher_id, annee, annee_source, created_at) "
                       "VALUES (?, '2026-2027', 'lue', datetime('now'))", (ids[p],))
@@ -53,7 +54,7 @@ def test_pret_paiement_reste_la_regle_a17(trois):
     from server.services import payment as PAY
     db, ids = trois
     PAY.save_settings(db, {"taux": {"Docteur": 300}})
-    _result(db, ids["Amina"], [], total_h="45", rib_score=80)
+    _result(db, ids["Amina"], [], total_h="45", rib_score=80, rib="007450000012345678901200", cin="ZZ500001")
     from server.services import overrides as OV
     OV.validate(db, ids["Amina"])
     b = PAY.build(db)
@@ -88,7 +89,7 @@ def test_excel_pdf_empreinte_et_numero(trois):
     ws = wb["État de paiement"]
     head = [c.value for c in ws[1]]
     assert head == PAY.COLUMNS
-    assert ws.cell(2, head.index("RIB") + 1).value == "007450000012345678901234"   # complet dans l'Excel
+    assert ws.cell(2, head.index("RIB") + 1).value == "007450000012345678901200"   # complet dans l'Excel
     assert ws.cell(2, head.index("Montant brut") + 1).value == 13650
     ctl = {r[0].value: r[1].value for r in wb["Contrôle"].iter_rows()}
     fp = ctl["Empreinte (identique sur l'état PDF)"]
@@ -97,7 +98,7 @@ def test_excel_pdf_empreinte_et_numero(trois):
     import unicodedata
     txt = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", " ".join(pg.get_text() for pg in fitz.open(stream=p, filetype="pdf"))))
     assert fp in txt and "Visa fictif" in txt and "Treize mille six cent cinquante dirhams" in txt
-    assert "007450000012345678901234" not in txt and "1234" in txt            # RIB masqué sur le PDF
+    assert "007450000012345678901200" not in txt and "1200" in txt            # RIB masqué sur le PDF
     assert "ZZ500001" not in txt
     # contenu différent → nouveau numéro ; historique et audit
     PAY.save_settings(db, {"taux": {"Docteur": 310}})

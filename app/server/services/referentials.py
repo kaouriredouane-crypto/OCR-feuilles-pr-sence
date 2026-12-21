@@ -54,7 +54,7 @@ def default(kind):
     if kind == "filename_hints":
         return {t: list(v) for t, v in _ORIGINAL["FILENAME_HINTS"].items()}
     if kind == "thresholds":
-        return {"score_threshold": _ORIGINAL["SCORE_THRESHOLD"]}
+        return {"score_threshold": _ORIGINAL["SCORE_THRESHOLD"], "plafond_heures": 200}
     raise ValueError("Référentiel inconnu.")
 
 
@@ -152,7 +152,14 @@ def check(kind, content):
             raise ValueError("Seuil invalide.") from None
         if not 1 <= s <= 100:
             raise ValueError("Le seuil du score doit être compris entre 1 et 100 %.")
-        return {"score_threshold": s}
+        try:                                       # 3.24 (D-133) : plafond annuel d'heures d'un vacataire
+            v = (content or {}).get("plafond_heures")
+            ph = 200 if v in (None, "") else int(v)
+        except (TypeError, ValueError):
+            raise ValueError("Plafond d'heures invalide.") from None
+        if not 1 <= ph <= 2000:
+            raise ValueError("Le plafond annuel d'heures doit être compris entre 1 et 2 000 h.")
+        return {"score_threshold": s, "plafond_heures": ph}
     raise ValueError("Référentiel inconnu.")
 
 
