@@ -259,12 +259,49 @@ def read_pdf(data):
     return pages
 
 
-RIB_VERSION = 1
+RIB_VERSION = 2            # 3.28 (D-137) : relecture ciblée des lignes du RIB (rib_text)
+
+
+def _rib_lines(img, lines):
+    """3.28 (D-137) : troisième lecture, indépendante, des seules lignes qui portent beaucoup de chiffres (le RIB) :
+    zone agrandie, chiffres seulement, une ligne à la fois. Renvoie le texte (une ligne par zone relue)."""
+    import tesserocr
+    out = []
+    if img is None or not lines:
+        return ""
+    W, H = img.size
+    zones = []
+    for ln in lines:
+        t = "".join(w["t"] for w in ln.get("words", []))
+        digw = [w["b"] for w in ln.get("words", []) if w.get("b") and sum(ch.isdigit() for ch in w["t"]) >= 2]
+        if sum(ch.isdigit() for ch in t) >= 10 and digw:
+            # seulement les mots chiffrés : « RIB : » lu en chiffres ajouterait des chiffres parasites
+            x0, y0 = min(b[0] for b in digw), min(b[1] for b in digw)
+            x1, y1 = max(b[2] for b in digw), max(b[3] for b in digw)
+            ph = max(6, (y1 - y0) // 3)
+            zones.append((max(0, x0 - 12), max(0, y0 - ph), min(W, x1 + 12), min(H, y1 + ph)))
+    api = _api("eng", tesserocr.PSM.SINGLE_LINE)
+    api.SetVariable("tessedit_char_whitelist", "0123456789 ")
+    try:
+        for z in zones[:6]:
+            g = img.crop(z).convert("L")
+            f = max(1.0, min(3.0, 64 / max(1, z[3] - z[1])))
+            g = g.resize((int(g.size[0] * f), int(g.size[1] * f)), Image.LANCZOS)
+            hist = g.histogram()
+            mean = sum(i * n for i, n in enumerate(hist)) / max(1, sum(hist))
+            g = g.point(lambda p, m=mean: 255 if p > m * 0.85 else 0)
+            api.SetImage(g)
+            t = re.sub(r"\s+", " ", (api.GetUTF8Text() or "").strip())
+            if t:
+                out.append(t)
+    finally:
+        api.SetVariable("tessedit_char_whitelist", "")
+    return "\n".join(out)
 
 
 def _add_rib(r):
     """Page bancaire : seconde lecture OCR indépendante (image binarisée, modèle anglais, découpage en bloc)
-    qui sert de contre-lecture pour le RIB."""
+    qui sert de contre-lecture pour le RIB ; troisième lecture ciblée des lignes du RIB (3.28)."""
     import tesserocr
     from .rib import has_hint
     r["ribv"] = RIB_VERSION
@@ -281,6 +318,10 @@ def _add_rib(r):
         r["alt_text"] = api.GetUTF8Text() or ""
     except Exception:
         r["alt_text"] = ""
+    try:
+        r["rib_text"] = _rib_lines(img, r.get("lines"))
+    except Exception:
+        r["rib_text"] = ""
 
 
 def _add_sig(r):

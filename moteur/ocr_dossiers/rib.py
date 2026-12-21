@@ -7,7 +7,10 @@ IBAN marocain = "MA" + 2 chiffres de contrôle + RIB (contrôle ISO 13616 : mod 
 100 % : clé exacte ET même RIB lu au moins deux fois de façon indépendante (RIB + IBAN, deux passes OCR,
         deux pièces) ou lu dans un PDF numérique (sans OCR), ET nom du titulaire retrouvé.
  70 % : clé exacte mais une seule lecture, un chiffre illisible complété grâce à la clé, deux RIB
-        différents, ou nom du titulaire non retrouvé -> à vérifier.
+        différents, ou nom du titulaire non retrouvé -> à vérifier ; clé fausse dont un seul chiffre, une fois
+        corrigé, donne la valeur d'une autre lecture ou du RIB du SI (3.28, D-137) -> à vérifier.
+3.28 (D-137, accord du 21/12/2026) : le RIB de l'extrait SI, identique à la lecture (clé exacte, titulaire retrouvé),
+compte comme seconde lecture indépendante ; une troisième lecture ciblée des lignes du RIB (« ocr3 ») aussi.
   0 % : aucun RIB valide (illisible, clé fausse) ou pièce absente.
 """
 import re
@@ -123,20 +126,36 @@ def candidates(text):
     return out
 
 
+def one_digit_fixes(r):
+    """RIB de 24 chiffres à clé fausse : valeurs à clé exacte obtenues en changeant un seul chiffre."""
+    if len(r) != 24 or not r.isdigit():
+        return set()
+    out = set()
+    for i in range(24):
+        for d in "0123456789":
+            if d != r[i]:
+                c = r[:i] + d + r[i + 1:]
+                if rib_valid(c):
+                    out.add(c)
+    return out
+
+
 def has_hint(text):
     return bool(E.rx(RIB_HINT).search(re.sub(r"\s+", " ", E.norm(text or ""))))
 
 
-def check(pages, nom, prenom, tokens, tok_match):
-    """Décide le RIB d'un enseignant. pages : pages classées (typ, text, alt_text, method, file, page).
-    Renvoie (valeur, score, notes)."""
+def check(pages, nom, prenom, tokens, tok_match, si_rib=None):
+    """Décide le RIB d'un enseignant. pages : pages classées (typ, text, alt_text, rib_text, method, file, page).
+    si_rib : RIB de l'extrait SI (facultatif, 3.28). Renvoie (valeur, score, notes)."""
+    si = re.sub(r"\D", "", str(si_rib or ""))
+    si = si if rib_valid(si) else None
     notes = []
     readings = []                                     # (rib, corrige, id_lecture, page)
     rib_doc = any(p["typ"] == "RIB" for p in pages)
     for p in pages:
         if p["typ"] != "RIB" and not has_hint(p["text"]):
             continue
-        for pas, txt in (("ocr1", p.get("text")), ("ocr2", p.get("alt_text"))):
+        for pas, txt in (("ocr1", p.get("text")), ("ocr2", p.get("alt_text")), ("ocr3", p.get("rib_text"))):
             for c in candidates(txt):
                 rid = (p["file"], p["page"], pas if p.get("method") == "ocr" else "texte", c["kind"])
                 readings.append((c["rib"], c["corrige"], rid, p))
@@ -144,6 +163,11 @@ def check(pages, nom, prenom, tokens, tok_match):
     direct = [r for r in valid if r[1] is False]
     if not valid:
         bad = [r for r in readings if r[1] is None]
+        fixed = _confirmed_fix(bad, si)
+        if fixed:
+            notes.insert(0, "RIB : clé fausse à la lecture ; un seul chiffre corrigé grâce à la clé RIB, valeur confirmée "
+                            f"par {fixed[1]} : à vérifier sur la pièce")
+            return fixed[0], 70, notes
         if bad:
             notes.insert(0, f"RIB : clé RIB fausse sur la lecture « {fmt(bad[0][0])} » ({bad[0][3]['file'].split('/')[-1]}"
                             f" p.{bad[0][3]['page']}) : à saisir à la main")
@@ -197,7 +221,30 @@ def check(pages, nom, prenom, tokens, tok_match):
     if not holder_ok:
         score = min(score, 70)
         notes.append("RIB : nom de l'enseignant non retrouvé sur la pièce bancaire : vérifier le titulaire")
+    elif score == 70 and s["direct"] and not others and si == best:
+        score = 100                            # 3.28 (D-137) : le RIB du SI sert de seconde lecture indépendante
+        notes = [n for n in notes if not n.startswith("RIB : clé exacte mais lu une seule fois")]
+        notes.append("RIB : identique au RIB de l'extrait SI (seconde lecture)")
     return best, score, notes
+
+
+def _confirmed_fix(bad, si):
+    """Clé fausse (3.28, D-137) : la valeur obtenue en changeant un seul chiffre d'une lecture est retenue si elle est
+    confirmée par une autre lecture fausse différente (elle aussi à un chiffre près) ou par le RIB du SI, et si elle est
+    la seule dans ce cas. Renvoie (valeur, source) ou None."""
+    support = {}                              # valeur corrigée -> lectures fausses DIFFÉRENTES qui y mènent
+    for r in bad:
+        for c in one_digit_fixes(r[0]):
+            support.setdefault(c, set()).add(r[0])
+    ok = {}
+    for c, raws in support.items():
+        if si == c:
+            ok[c] = "le RIB de l'extrait SI"
+        elif len(raws) >= 2:
+            ok[c] = "une autre lecture de la pièce"
+    if len(ok) != 1:
+        return None
+    return next(iter(ok.items()))
 
 
 def bank(rib_value, rib_score, pages):

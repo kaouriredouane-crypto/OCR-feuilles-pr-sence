@@ -1324,3 +1324,26 @@ qu'après validation de l'utilisateur.
   copie de sécurité et date de sa destruction), regénérable depuis l'historique (paramètre `effacements`).
 - **Schéma** : aucun changement (pas de migration) ; tout tient dans `settings` (`conservation`,
   `conservation_exclusions`, `effacements`).
+
+### D-137 — Fiabilité de la lecture du RIB et des heures (3.28.0, feuille de route n° 2, chantier 6 sur 6, réponses de l'utilisateur du 21/12/2026)
+Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe A, A7 et A9) :
+- **RIB du SI** (choix : compte comme 2ᵉ lecture) : `rib.check(..., si_rib=)` reçoit le RIB du dernier extrait SI
+  (`ocr_queue._si_rib`, ignoré s'il est vide, en notation scientifique ou de clé fausse). Une lecture unique, clé
+  exacte, titulaire retrouvé et **identique** au RIB du SI passe de 70 % à 100 % (note « identique au RIB de l'extrait
+  SI (seconde lecture) »). Différente : rien ne change. Le titulaire reste obligatoire.
+- **Clé fausse** (choix : proposer, à vérifier) : `one_digit_fixes` liste les valeurs à clé exacte obtenues en changeant
+  un seul chiffre ; une valeur est retenue si elle est le RIB du SI ou si au moins deux lectures brutes **différentes**
+  y mènent, et seulement si elle est la seule dans ce cas. Score 70 % au plus, note « à vérifier sur la pièce ».
+- **3ᵉ lecture** (choix : oui, compte) : `reader._rib_lines` relit chaque ligne de ≥ 10 chiffres, recadrée sur les
+  mots porteurs de chiffres (sinon « RIB : » devenait un chiffre), agrandie, seuillée, Tesseract `eng` en ligne unique
+  avec liste blanche « 0123456789 » (6 zones au plus). Résultat `rib_text`, source « ocr3 » dans `rib.check`.
+- **Heures** (choix : chercher puis déduire) : `extract.autorisation_fields` garde tous les nombres lus par champ ;
+  combinaison cohérente cherchée d'abord, sinon total = h/sem × semaines en DOUTE (orange).
+- **Cache** : `RIB_VERSION = 2` ; au prochain traitement, les fichiers qui contiennent une page bancaire sont relus
+  une fois (fichier entier, comme pour les versions précédentes).
+- **Référence du moteur** regénérée ; seul changement (dossier_texte) : total des heures vide → 48 (4 × 12, orange),
+  score 56 → 59, la note « heures à saisir manuellement » devient « total des heures non lu : calculé 4 × 12 = 48, à
+  vérifier » + « À vérifier : Total heures ».
+- Tests : `tests/test_lecture_rib_heures.py` (dont une vraie lecture OCR d'une image floue fictive : 70 % avant, 100 %
+  avec la 3ᵉ lecture), `tests/app/test_lecture_rib_si.py`. Schéma inchangé.
+

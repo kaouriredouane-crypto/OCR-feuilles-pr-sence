@@ -1,5 +1,14 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.28.0 — lecture plus fiable du RIB et des heures
+- **RIB** : une 3ᵉ lecture ciblée de la ligne du RIB (chiffres seuls, image agrandie) ; le **RIB de l'extrait SI**
+  compte comme seconde lecture : s'il est identique (clé exacte, titulaire retrouvé), le RIB passe à **100 %**.
+- **Clé RIB fausse** : si un seul chiffre corrigé grâce à la clé donne une valeur confirmée (SI ou autre lecture), elle
+  est proposée à **70 %, à vérifier** sur la pièce, au lieu d'un RIB vide.
+- **Heures** : si les trois nombres ne collent pas, une autre combinaison cohérente est cherchée parmi les nombres lus ;
+  à défaut, le total est **calculé** (heures/semaine × semaines) et affiché **en orange**, à vérifier.
+- Au prochain traitement OCR, les fichiers qui contiennent un RIB sont relus une fois (un peu plus long).
+
 ## 3.27.0 — durées de conservation et effacement contrôlé (loi 09-08)
 - **Paramètres › Conservation** : deux durées réglables (10 ans par défaut) — dossiers et pièces après la dernière année
   d'activité (à défaut, le dernier extrait SI), archives d'année après la clôture. À faire valider par le service
