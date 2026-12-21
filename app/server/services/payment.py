@@ -136,9 +136,15 @@ def build(db, filters=None):
     f = {k: v for k, v in (filters or {}).items() if k in ("departement", "pole", "periode") and v}
     f.update(status="actif", segment="vacataires", with_si=True)
     rows = R.grid_rows(db, f)
+    from . import coherence  # 3.24 (D-133) : contrôles entre TOUS les vacataires actifs
+    every = (R.grid_rows(db, {"status": "actif", "segment": "vacataires", "with_si": True})
+             if any(f.get(k) for k in ("departement", "pole", "periode")) else rows)
+    for r in every:
+        r["_cin_si"] = _si_value(db, r, "cin")
+    blocked = coherence.blocking(db, every)
     lines, excluded = [], []
     for r in sorted(rows, key=lambda x: (str(x["departement"] or ""), str(x["nom"]), str(x["prenom"]))):
-        why = reasons(r, s)
+        why = reasons(r, s) + [f"anomalie à traiter : {x.lower()}" for x in blocked.get(r["id"], [])]
         if why:
             excluded.append({"id": r["id"], "nom": r["nom"], "prenom": r["prenom"], "departement": r["departement"],
                              "raisons": why})

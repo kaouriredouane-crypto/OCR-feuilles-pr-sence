@@ -972,6 +972,38 @@ def main(url, work, zip_for_server=None, legacy=False):
         print("clôture :", an0["annee"], "→", an0["nouvelle"], "; annulée :", undo)
         assert undo["status"] == 200 and undo["annee"] == an0["annee"], undo
 
+        # 3.24 (D-133) : contrôles de cohérence — même RIB (corrections fictives) dans deux dossiers → « À traiter »
+        same = page.evaluate("""async () => {
+            const tok = (await (await fetch('/api/session')).json()).csrf;
+            const hd = {'Content-Type': 'application/json', 'X-CSRF-Token': tok, 'X-Requested-With': 'cd'};
+            // dossiers lus (résultat OCR) et dans le périmètre des anomalies (vacataires actifs)
+            const an = await (await fetch('/api/anomalies?state=toutes')).json(); const out = [];
+            for (const id of [...new Set(an.map((a) => a.teacher_id))]) {
+                if (out.length >= 2) break;
+                const f = await (await fetch(`/api/teachers/${id}/fiche`)).json();
+                if (!f.computed_at) continue;
+                const r = {id};
+                const rep = await fetch(`/api/teachers/${r.id}/overrides`, {method: 'POST', headers: hd,
+                    body: JSON.stringify({field: 'rib', value: '007450000012345678909918', comment: 'e2e cohérence'})});
+                out.push([r.id, rep.status]);
+            }
+            return {ids: out, tok}; }""")
+        print("même RIB (fictif) :", same["ids"])
+        assert all(s == 200 for _i, s in same["ids"]), same
+        aq = page.evaluate("async () => (await (await fetch('/api/anomalies?type=rib_partage&state=ouverte')).json())")
+        print("file « même RIB » :", [(x["teacher_id"], x["state"]) for x in aq])
+        assert len(aq) == 2, (aq, page.evaluate("async () => (await (await fetch('/api/anomalies/summary')).json()).rib_partage"))
+        page.goto(url + "/#/a-traiter")
+        expect(page.locator("h2", has_text="Files d'anomalies")).to_be_visible(timeout=60_000)
+        k = page.locator(".kpi.clic", has_text="Même RIB qu'un autre enseignant")
+        k.click()                                           # l'écran suit le filtre (période…) : au moins un des deux
+        expect(page.locator("h2", has_text="Même RIB qu'un autre enseignant (")).to_be_visible(timeout=30_000)
+        expect(page.locator("table.simple tbody tr", has_text="figure aussi dans le dossier").first).to_be_visible()
+        shot(page, "52_meme_rib_deux_dossiers")
+        page.evaluate("async (m) => { for (const [i] of m.ids) await fetch(`/api/teachers/${i}/overrides/rib`,"
+                      " {method: 'DELETE', headers: {'X-CSRF-Token': m.tok, 'X-Requested-With': 'cd'}}); }", same)
+        page.goto(url + "/#/parametres?onglet=referentiels")
+
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
         # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut
         page.goto(url + "/#/parametres?onglet=emplacement")

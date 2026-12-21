@@ -238,11 +238,14 @@ const EDITORS = {
   },
   thresholds(box, d, redraw) {
     const s = h("input", { type: "number", id: "th-score", min: 1, max: 100, value: d.content.score_threshold, style: "width:6rem" });
+    const pl = h("input", { type: "number", id: "th-plafond", min: 1, max: 2000, value: d.content.plafond_heures || 200, style: "width:6rem" });
     fill(box, h("div.card", h("h2", "Seuils"),
       h("label.field", { for: "th-score" }, "Score de fiabilité minimal (%)",
         h("small", "En dessous, la ligne est surlignée en jaune dans la grille et dans l'Excel, et le dossier est proposé au retraitement."), s),
       h("p.small.muted", "Les statuts s'affichent en pastilles (vert, orange, rouge, gris, bleu) ; l'export Excel garde ses couleurs d'origine."),
-      saveBar("thresholds", () => ({ score_threshold: Number(s.value) }), redraw)), historyCard("thresholds", d, redraw));
+      h("label.field", { for: "th-plafond" }, "Plafond annuel d'heures d'un vacataire",
+        h("small", "Au-dessus, le dossier est signalé dans « À traiter » (heures incohérentes) et reste hors de l'état de paiement tant que l'anomalie est ouverte."), pl),
+      saveBar("thresholds", () => ({ score_threshold: Number(s.value), plafond_heures: Number(pl.value) }), redraw)), historyCard("thresholds", d, redraw));
   },
 };
 

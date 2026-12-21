@@ -1,5 +1,13 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.24.0 — contrôles de cohérence
+- **À traiter** compare désormais les dossiers entre eux : même RIB ou même n° de CIN chez deux enseignants, même
+  fichier rattaché à deux dossiers, heures incohérentes (heures/semaine × semaines ≠ total, ou total au-dessus du
+  plafond annuel). Le message nomme l'autre dossier ; CIN et RIB y sont masqués.
+- Ces anomalies sont **bloquantes** : tant qu'elles sont ouvertes, le dossier n'est pas repris sur l'état de paiement.
+  Corrigez la valeur (l'anomalie se ferme des deux côtés), ou marquez-la traitée ou ignorée avec un motif.
+- **Paramètres › Référentiels › Seuils** : plafond annuel d'heures par enseignant (200 h par défaut).
+
 ## 3.23.0 — clôture d'année
 - **Périodes › Clôture de l'année** : quand l'année est terminée, clôturez-la (en tapant l'année pour confirmer).
   Vos données sont sauvegardées, l'année est figée dans une archive en lecture seule (consultable, exportable en

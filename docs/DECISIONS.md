@@ -1227,3 +1227,20 @@ qu'après validation de l'utilisateur.
   « avant-cloture-<année> » ; archive + passage à l'année suivante dans **une opération du journal** (« Clôture
   d'année »). Annulable au journal **tant qu'aucun travail n'a été fait dans la nouvelle année** (import, lecture,
   correction, validation, relance…) ; sinon le message indique la sauvegarde d'avant clôture à restaurer.
+
+### D-133 — Contrôles de cohérence entre dossiers (3.24.0, feuille de route n° 2, chantier 2 sur 6, réponses de l'utilisateur du 21/12/2026)
+- **Quatre contrôles** (choix : les quatre), calculés avec les anomalies (`services/coherence.py`), sur les valeurs
+  affichées (correction sinon OCR) de **tous** les dossiers actifs, même lors d'un calcul limité à un dossier :
+  même RIB (24 chiffres) chez deux enseignants ; même n° de CIN (lu ou du SI) ; même fichier (empreinte du contenu)
+  rattaché à deux dossiers ; heures incohérentes (h/semaine × semaines ≠ total à plus d'1 h près, ou total > plafond).
+- **Empreinte** de l'anomalie = enseignant + type + groupe (hachage de la valeur et des autres dossiers) : si le groupe
+  change, une nouvelle anomalie s'ouvre ; une anomalie ignorée reste ignorée tant que le groupe est le même. Quand la
+  valeur est corrigée, l'anomalie se ferme automatiquement des deux côtés. Messages : autres dossiers nommés, CIN et
+  RIB masqués (4 derniers caractères).
+- **Paiement** (choix : « non, tant qu'ouverte ») : un dossier ayant une de ces anomalies ni traitée ni ignorée n'est
+  pas repris sur l'état de paiement (raison « anomalie à traiter : … »). La règle « prêt pour paiement » (A17) et les
+  règles du moteur sont inchangées.
+- **Plafond** (choix : réglable, 200 h par défaut) : `plafond_heures` dans le référentiel des seuils (entier 1 à
+  2 000), historisé comme les autres seuils.
+- Les fixtures de test reçoivent chacune un RIB et un n° de CIN fictifs distincts (sinon elles partageraient le même
+  RIB fictif et seraient bloquées) ; aucune assertion affaiblie.

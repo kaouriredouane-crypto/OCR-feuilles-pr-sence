@@ -15,9 +15,9 @@ def an(unlocked, tmp_path):
         S.commit(db, S.create_draft(db, "si.xlsx", fh.read()))
     ids = {r["prenom"]: r["id"] for r in db.q("SELECT id, prenom FROM teacher")}
     db.set_setting("annee_courante", "2026-2027")
-    for p in ids:
+    for i, p in enumerate(ids):                     # RIB et CIN propres à chaque dossier (contrôles D-133)
         _result(db, ids[p], [], total_h="40", h_sem="4", semaines="10", annee="2026-2027",
-                secteur="Public")
+                secteur="Public", rib=f"0074500000123456789012{i:02d}", cin=f"ZZ60000{i + 1}")
         with db.tx() as c:
             c.execute("INSERT INTO authorization_doc(teacher_id, annee, annee_source, created_at) "
                       "VALUES (?, '2026-2027', 'lue', datetime('now'))", (ids[p],))
@@ -74,7 +74,7 @@ def test_heures_a_confirmer_puis_paiement(an):
     YC.close(st, "2026-2027")
     # autorisation 2027-2028 lue avec d'autres heures
     _result(db, ids["Amina"], [], total_h="52", h_sem="4", semaines="13", annee="2027-2028",
-            secteur="Public")
+            secteur="Public", rib="007450000012345678901200", cin="ZZ600001")
     with db.tx() as c:
         c.execute("INSERT INTO authorization_doc(teacher_id, annee, annee_source, created_at) "
                   "VALUES (?, '2027-2028', 'lue', datetime('now'))", (ids["Amina"],))
@@ -92,7 +92,7 @@ def test_heures_a_confirmer_puis_paiement(an):
     assert [x["prenom"] for x in PAY.build(db)["lines"]] == ["Amina"] and PAY.build(db)["lines"][0]["montant"] == 10400
     # un autre changement que les heures reste « Validé puis modifié »
     _result(db, ids["Amina"], [], total_h="52", h_sem="4", semaines="13", annee="2027-2028",
-            secteur="Public", rib_score=80)
+            secteur="Public", rib_score=80, rib="007450000012345678901200", cin="ZZ600001")
     assert "Validé puis modifié" in _badges(db, ids["Amina"])
 
 

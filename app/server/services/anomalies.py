@@ -37,6 +37,9 @@ TYPES = {
     "rattachement": ("Rattachement automatique à vérifier", "à vérifier"),
     "piece_absente": ("Pièce absente du dossier partagé", "à vérifier"),
 }
+from .coherence import TYPES as _COH  # noqa: E402  (3.24, D-133 : contrôles entre dossiers)
+
+TYPES.update(_COH)
 STATES = ("ouverte", "traitée", "ignorée", "résolue automatiquement")
 
 
@@ -244,12 +247,30 @@ def compute(db, teacher_ids=None):
                 f"« {_os.path.basename(r['rel_path'])} » n'est plus dans le dossier de pièces importé le "
                 f"{_date_fr(r['absent_since'])} (supprimée ou déplacée par un collègue ?). Pour la garder : « Ignorer… » ; "
                 "pour la retirer du dossier : fiche, visionneuse, « Supprimer ».", TYPES["piece_absente"][1])
+    # 3.24 (D-133) : contrôles entre dossiers — toujours sur tous les vacataires actifs (un changement chez l'un
+    # ouvre ou referme l'anomalie de l'autre)
+    from . import coherence
+    names = {t["id"]: t for t in db.q("SELECT id, nom, prenom, departement FROM teacher")}
+    items = []
+    for tid in scope:
+        if tid not in results:
+            continue
+        vals, _c = displayed(results[tid], ovs.get(tid, []))
+        t = names[tid]
+        items.append({"id": tid, "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"],
+                      "rib": fmt(vals.get("rib")), "cin": fmt(vals.get("cin")), "cin_si": si.get(tid, {}).get("cin"),
+                      "total_h": fmt(vals.get("total_h")), "h_sem": fmt(vals.get("h_sem")),
+                      "semaines": fmt(vals.get("semaines"))})
+    for fp, (_tid, typ, field, msg) in coherence.find(db, items).items():
+        found[fp] = (typ, field, msg, TYPES[typ][1])
     ts = now_iso()
     q_ids = list(todo) if teacher_ids is not None else None
+    marks = ",".join("?" * len(coherence.TYPES))
     existing = {a["fingerprint"]: a for a in (
         db.q("SELECT * FROM anomaly") if q_ids is None else
         [a for i in range(0, len(q_ids), 500) for a in db.q(
-            f"SELECT * FROM anomaly WHERE teacher_id IN ({','.join('?' * len(q_ids[i:i + 500]))})", q_ids[i:i + 500])])}
+            f"SELECT * FROM anomaly WHERE teacher_id IN ({','.join('?' * len(q_ids[i:i + 500]))})", q_ids[i:i + 500])]
+        + db.q(f"SELECT * FROM anomaly WHERE type IN ({marks})", tuple(coherence.TYPES)))}
     with db.tx() as c:
         for fp, (typ, field, msg, sev) in found.items():
             tid = int(fp.split("|", 1)[0])
@@ -264,7 +285,8 @@ def compute(db, teacher_ids=None):
                     c.execute("UPDATE anomaly SET message=?, severity=?, severity_rank=?, state=?, updated_at=?, "
                               "resolved_at=NULL WHERE id=?", (msg, sev, SEV[sev], state, ts, a["id"]))
         for fp, a in existing.items():
-            in_scope = a["teacher_id"] in todo or teacher_ids is None
+            in_scope = (a["teacher_id"] in todo or teacher_ids is None
+                        or (a["type"] in coherence.TYPES and a["teacher_id"] in scope))
             if fp not in found and in_scope and a["state"] == "ouverte":
                 c.execute("UPDATE anomaly SET state='résolue automatiquement', resolved_at=?, updated_at=? WHERE id=?",
                           (ts, ts, a["id"]))

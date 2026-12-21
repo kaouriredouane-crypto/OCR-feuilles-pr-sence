@@ -208,8 +208,8 @@ def test_fiche_historique_filtre_par_enseignant(app):
     client, hd, db, si = app
     si([si_row("FICTIF", "Un", "ZZ800050"), si_row("FICTIF", "Deux", "ZZ800051")])
     a, b = [r["id"] for r in db.q("SELECT id FROM teacher ORDER BY id")]
-    for t in (a, b):
-        _result(db, t)
+    for t, rib, cin in ((a, "007450000012345678901285", "ZZ800050"), (b, "007450000012345678909918", "ZZ800051")):
+        _result(db, t, rib=rib, cin=cin)                               # RIB/CIN fictifs distincts (D-133)
     client.post(f"/api/teachers/{a}/validation", json={"comment": ""}, headers=hd)
     client.post(f"/api/teachers/{b}/overrides", json={"field": "secteur", "value": "Privé"}, headers=hd)
     ra = _ops(client, teacher_id=a)
