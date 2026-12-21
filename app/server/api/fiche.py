@@ -213,6 +213,7 @@ def _filtered_ids(db, q):
 @router.get("/anomalies/summary")
 def anomaly_summary(request: Request):
     db = get_state().db
+    AN.sync_relances(db)                       # 3.25 (D-134) : relances sans réponse (date du jour)
     return AN.summary(db, _filtered_ids(db, request.query_params))
 
 

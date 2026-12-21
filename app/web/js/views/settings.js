@@ -515,6 +515,7 @@ async function renderRelances(body) {
   const ent = h("textarea", { id: "rl-ent", rows: 3 }, s.entete);
   const ville = h("input", { id: "rl-ville", value: s.ville });
   const delai = h("input", { id: "rl-delai", type: "number", min: 1, max: 90, value: s.delai, style: "width:6rem" });
+  const esc = h("input", { id: "rl-esc", type: "number", min: 0, max: 10, value: s.escalade ?? 2, style: "width:6rem" });
   const boxes = Object.entries(all).map(([k, l]) => h("label.rl-lang", h("input", { type: "checkbox", value: k, checked: s.langs.includes(k) }), " ", l));
   fill(body, h("form.card", {
     onsubmit: async (e) => {
@@ -523,7 +524,7 @@ async function renderRelances(body) {
       if (!langs.length) return toast("Choisissez au moins une langue.", "error");
       try {
         await api("/relances/settings", { method: "PUT",
-          body: { signataire: sig.value, entete: ent.value, ville: ville.value, delai: Number(delai.value), langs } });
+          body: { signataire: sig.value, entete: ent.value, ville: ville.value, delai: Number(delai.value), escalade: Number(esc.value), langs } });
         toast("Réglages des relances enregistrés.", "ok");
       } catch (err) { showError(err); }
     },
@@ -533,6 +534,7 @@ async function renderRelances(body) {
   h("label.field", { for: "rl-ville" }, "Ville", h("small", "Pour « Fait à …, le … » ; vide : seulement la date."), ville),
   h("label.field", { for: "rl-sig" }, "Signataire", sig),
   h("label.field", { for: "rl-delai" }, "Délai de réponse (jours)", h("small", "L'échéance de chaque relance ; passé ce délai, elle est « en retard »."), delai),
+  h("label.field", { for: "rl-esc" }, "« Sans réponse » après … relances", h("small", "Après ce nombre de relances sans réponse complète, échéance dépassée, le dossier passe « Sans réponse » et une anomalie est ouverte dans À traiter. 0 : jamais."), esc),
   h("div.field", h("span", "Langue(s) proposée(s) par défaut"), h("div.rl-langs", boxes)),
   h("button.primary", { type: "submit" }, "Enregistrer")));
 }

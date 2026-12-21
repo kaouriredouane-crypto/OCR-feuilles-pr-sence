@@ -130,11 +130,17 @@ def main(url, work, zip_for_server=None, legacy=False):
         ctx = browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR",
                                   accept_downloads=True, reduced_motion="reduce")
         page = ctx.new_page()
-        page.on("console", lambda m: problems.append(f"console {m.type}: {m.text}") if m.type == "error" else None)
+        # pendant le déplacement des données, l'application répond « patientez » (503) : voulu. Les réponses et le
+        # message de la console arrivent parfois juste après la fin du déplacement : 5 s de marge, pour le 503 seul.
+        moving = [False, 0.0]
+
+        def in_move():
+            return moving[0] or time.time() - moving[1] < 5
+        page.on("console", lambda m: problems.append(f"console {m.type}: {m.text}")
+                if m.type == "error" and not (in_move() and "status of 503" in m.text) else None)
         page.on("pageerror", lambda e: problems.append(f"erreur JS : {e}"))
-        moving = [False]           # pendant le déplacement des données, l'application répond « patientez » (503) : voulu
         page.on("response", lambda r: problems.append(f"HTTP {r.status} {r.url}")
-                if r.status >= 500 and not (moving[0] and r.status == 503) else None)
+                if r.status >= 500 and not (in_move() and r.status == 503) else None)
         # une image remplacée avant la fin de son chargement est abandonnée par le navigateur (ERR_ABORTED) : normal
         page.on("requestfailed", lambda r: problems.append(f"requête échouée {r.url} ({r.failure})")
                 if "/api/events" not in r.url and "ERR_ABORTED" not in (r.failure or "") else None)
@@ -615,6 +621,49 @@ def main(url, work, zip_for_server=None, legacy=False):
         rl2 = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
         assert rl2 == rl, (rl, rl2)
 
+        # 3.25 (D-134) : boucle relance → réception — relance tracée (courriel), puis une des pièces demandées arrive
+        # (correction fictive « CV : Oui ») : réponse partielle, relance n° 2 proposée avec les seules pièces manquantes
+        page.goto(url + "/#/relances?vue=tous")                 # dossiers visibles avec le filtre global en cours
+        expect(page.locator("table.rl-table tbody tr").first).to_be_visible(timeout=30_000)
+        shown = [int(x) for x in page.locator("table.rl-table tbody tr").evaluate_all(
+            "rs => rs.map((r) => r.dataset.id)")]
+        loop = page.evaluate("""async (shown) => {
+            const tok = (await (await fetch('/api/session')).json()).csrf;
+            const hd = {'Content-Type': 'application/json', 'X-CSRF-Token': tok, 'X-Requested-With': 'cd'};
+            const items = (await (await fetch('/api/relances')).json()).items;
+            const x = items.find((i) => shown.includes(i.teacher_id) && i.items.length >= 2
+                && (i.items.includes('cv') || i.items.includes('diplome')));
+            if (!x) return {x: null, items: items.map((i) => i.items)};
+            const fld = x.items.includes('cv') ? 'cv' : 'diplome_ok';
+            const m = await fetch(`/api/relances/mail/${x.teacher_id}`, {method: 'POST', headers: hd,
+                body: JSON.stringify({langs: ['fr']})});
+            const c = await fetch(`/api/teachers/${x.teacher_id}/overrides`, {method: 'POST', headers: hd,
+                body: JSON.stringify({field: fld, value: 'Oui', comment: 'e2e : pièce reçue (fictif)'})});
+            return {x, fld, tok, mail: m.status, corr: c.status}; }""", shown)
+        print("boucle de relance :", {k: loop.get(k) for k in ("fld", "mail", "corr")}, loop.get("items"))
+        assert loop["x"] and loop["mail"] == 200 and loop["corr"] == 200, loop
+        lt = loop["x"]["teacher_id"]
+        st = page.evaluate(f"async () => (await (await fetch('/api/relances')).json()).items.find((i) => i.teacher_id === {lt})")
+        print("suivi après réception :", {k: st.get(k) for k in ("stage", "rang", "items")})
+        page.goto(url + "/#/relances?vue=suivante")
+        r2 = page.locator(f"table.rl-table tr[data-id='{lt}']")
+        expect(r2.locator(".rl-state")).to_have_text("Réponse partielle", timeout=30_000)
+        expect(r2.locator("button", has_text="Lettre (relance n° 2)")).to_be_visible()
+        expect(page.locator(".kpi.clic.actif", has_text="À relancer de nouveau")).to_be_visible()
+        shot(page, "53_relance_reponse_partielle")
+        home = page.evaluate("async () => (await (await fetch('/api/home')).json()).todo")
+        assert any(t["key"] == "relance_suivante" and t["n"] >= 1 for t in home), home
+        undo_rl = page.evaluate("""async (m) => {
+            const hd = {'Content-Type': 'application/json', 'X-CSRF-Token': m.tok, 'X-Requested-With': 'cd'};
+            const op = (await (await fetch('/api/operations?kind=relance')).json()).rows[0];
+            const u = await fetch(`/api/operations/${op.id}/undo`, {method: 'POST', headers: hd,
+                body: JSON.stringify({ids: [op.id]})});
+            await fetch(`/api/teachers/${m.x.teacher_id}/overrides/${m.fld}`, {method: 'DELETE', headers: hd});
+            return u.status; }""", loop)
+        assert undo_rl == 200, undo_rl
+        rl3 = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
+        assert rl3 == rl, (rl, rl3)
+
         # 3.3 : rattachement manuel d'un fichier non attribué (le choix d'une suggestion ne doit plus vider la liste)
         page.click("a[data-tab=imports]")
         un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))
@@ -1019,7 +1068,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.click("#loc-move")
         page.locator(".modal button", has_text="Déplacer").click()
         expect(page.locator(".toast.ok", has_text="Les données sont maintenant")).to_be_visible(timeout=300_000)
-        moving[0] = False
+        moving[0], moving[1] = False, time.time()
         expect(page.locator("code.bk-path")).to_have_text(dest)
         expect(page.locator("#loc-back")).to_be_visible()
 
@@ -1045,7 +1094,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.click("#loc-back")
         page.locator(".modal button", has_text="Déplacer").click()
         expect(page.locator(".toast.ok", has_text="Les données sont maintenant")).to_be_visible(timeout=300_000)
-        moving[0] = False
+        moving[0], moving[1] = False, time.time()
         expect(page.locator("code.bk-path")).to_have_text(loc["default"])
         page.click("a[data-tab=enseignants]")
         expect(page.locator(".tabulator-row").first).to_be_visible()

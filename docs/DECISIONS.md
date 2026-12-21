@@ -1244,3 +1244,24 @@ qu'après validation de l'utilisateur.
   2 000), historisé comme les autres seuils.
 - Les fixtures de test reçoivent chacune un RIB et un n° de CIN fictifs distincts (sinon elles partageraient le même
   RIB fictif et seraient bloquées) ; aucune assertion affaiblie.
+
+### D-134 — Boucle relance → réception → re-vérification (3.25.0, feuille de route n° 2, chantier 3 sur 6, réponses de l'utilisateur du 21/12/2026)
+- **Cycle de relances** d'un dossier : relances postérieures à la clôture qui a ouvert l'année et à la dernière
+  validation ; une validation clôt le cycle (la relance suivante repart du n° 1). Rang = position dans le cycle. Calculé
+  à la volée depuis les tables existantes (`relance`, `validation`, `document`, `document_link`) : **aucune
+  modification du schéma**.
+- **Réception** (choix : lire en priorité) : pièce importée ou rattachée (à la main, par la réserve) après la dernière
+  relance. Les dossiers dont le cycle est en cours passent **en tête** de tout traitement OCR ; une fois lus, les
+  anomalies sont recalculées comme d'habitude (aucune règle du moteur modifiée).
+- **Suivi** (nouveaux états) : « Pièces reçues – lecture en attente » (pièce arrivée après le dernier traitement) ;
+  « Réponse reçue – à revoir » (plus aucune des pièces demandées ne manque) ; « Réponse partielle » (une partie est
+  arrivée, ou une pièce reçue ne suffit pas) ; « En retard » ; « En attente » ; « Sans réponse ».
+- **Réponse complète** (choix : file « Réponses reçues ») : file à revoir dans Relances et sur l'Accueil ; **rien
+  n'est validé automatiquement**.
+- **Relance n° 2** (choix : proposée) : file « À relancer de nouveau » pour une réponse partielle (sans attendre
+  l'échéance) ou une échéance dépassée. Lettres et courriels : objet « (relance n° N) » et introduction rappelant la
+  date de la première relance ; pièces = celles encore à fournir (textes fixes FR / AR / EN).
+- **Sans réponse** (choix : après 2 relances) : rang ≥ seuil, échéance dépassée, réponse incomplète → file « Sans
+  réponse » et anomalie « Relances sans réponse » (à vérifier, non bloquante pour le paiement). Seuil `escalade` dans
+  Paramètres › Relances (0 à 10, 0 : jamais). Comme l'état dépend de la date du jour, cette anomalie est mise à jour à
+  l'ouverture de l'Accueil, d'À traiter et des Relances (`anomalies.sync_relances`), pas par le calcul par dossier.

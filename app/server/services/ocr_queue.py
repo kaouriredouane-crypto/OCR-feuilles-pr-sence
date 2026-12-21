@@ -143,6 +143,10 @@ def create_job(state, scope="proposition", teacher_ids=None):
         ids = p["nouveaux"] + p["modifiés"] + p["incomplets"]
     if not ids:
         raise ValueError("Aucun dossier à traiter pour ce choix.")
+    # 3.25 (D-134) : les dossiers relancés (cycle en cours) sont lus en premier
+    from .relances import priority_ids
+    first = priority_ids(db)
+    ids = [i for i in ids if i in first] + [i for i in ids if i not in first]
     files_total = 0
     with db.tx() as c:
         c.execute("INSERT INTO ocr_job(created_at, scope, state, total) VALUES (?,?, 'en cours', ?)",

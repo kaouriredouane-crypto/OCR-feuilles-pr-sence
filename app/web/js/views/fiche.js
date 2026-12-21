@@ -530,7 +530,7 @@ function relancesCard() {
         h("span.small.muted", R.email ? `Courriel du SI : ${R.email}` : "Aucun courriel dans le fichier SI."))]
       : h("p", pill("ok", "Plus aucune pièce à demander.")),
     R.history.length ? h("table.simple.small", h("thead", h("tr", ["Date", "Canal", "Langues", "Demandé", "Suivi"].map((x) => h("th", x)))),
-      h("tbody", R.history.map((r) => h("tr", h("td", r.le), h("td", CH[r.channel] || r.channel), h("td", r.langs.join(", ").toUpperCase()),
+      h("tbody", R.history.map((r) => h("tr", h("td", r.le, r.n > 1 ? h("div.small.muted", `relance n° ${r.n}`) : null), h("td", CH[r.channel] || r.channel), h("td", r.langs.join(", ").toUpperCase()),
         h("td", { title: r.items.map((c) => R.labels[c] || c).join("\n") }, `${r.items.length} pièce(s)`,
           r.state !== "complète" && r.left.length < r.items.length ? h("div.small.muted", `encore ${r.left.length} à fournir`) : null),
         h("td", h("span.rl-state." + ST[r.state], r.state), r.state !== "complète" ? h("span.muted", ` · échéance ${r.due}`) : null)))))
