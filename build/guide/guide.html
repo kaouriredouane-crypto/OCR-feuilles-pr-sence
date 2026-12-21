@@ -247,13 +247,28 @@ anglais : au choix à chaque relance), puis <b>Lettres PDF</b> ou <b>Lettres Wor
 langue, prête à imprimer ou à modifier. Le bouton <b>Courriel</b> prépare le message (adresse du fichier SI, objet,
 texte) à relire puis ouvre votre messagerie ; si le texte n'y apparaît pas en entier, copiez-le.</p>
 <p>Chaque relance est gardée en mémoire avec son échéance (8 jours par défaut) : « en attente », puis « en retard » si
-les pièces ne sont pas arrivées, « complète » quand tout ce qui était demandé est là. Les compteurs « Jamais relancés »
-et « Relances en retard » servent de filtres. L'historique figure sur la fiche (carte Relances) et la colonne
+les pièces ne sont pas arrivées, « complète » quand tout ce qui était demandé est là. Les compteurs servent de filtres. L'historique figure sur la fiche (carte Relances) et la colonne
 « Relance » de la liste des enseignants. Une relance ne modifie aucune valeur du dossier ; elle s'annule depuis le
 journal des opérations. L'en-tête, la ville, le signataire, le délai et les langues proposées par défaut se règlent
 dans <b>Paramètres › Relances</b>. À ne pas confondre avec « Relancer l'OCR », qui relit les pièces.</p>
 <img src="CAPTURE:33c_relances"/>
 <img src="CAPTURE:33d_fiche_relance"/>
+<h3>Après la relance : réception et nouvelle vérification</h3>
+<p>Quand de nouvelles pièces arrivent pour un enseignant relancé (dossier surveillé, import ou rattachement à la main),
+elles sont <b>lues en premier</b>, avant les autres dossiers, puis le dossier est vérifié de nouveau
+(anomalies, pièces à fournir). Le suivi de la relance indique alors :</p>
+<ul><li><b>Pièces reçues – lecture en attente</b> : le traitement OCR n'est pas encore passé.</li>
+<li><b>Réponse reçue – à revoir</b> : tout ce qui était demandé est arrivé. Le dossier figure dans la file
+« Réponses reçues – à revoir » (et sur l'Accueil) : ouvrez la fiche, vérifiez, validez. Rien n'est validé
+automatiquement ; une fois validé, le dossier quitte la file.</li>
+<li><b>Réponse partielle</b> (une partie seulement est arrivée) ou <b>En retard</b> (rien après l'échéance) : le dossier
+passe dans « À relancer de nouveau ». La lettre et le courriel deviennent « relance n° 2 » : ils rappellent la date de
+la première relance et ne demandent que les pièces encore manquantes.</li>
+<li><b>Sans réponse</b> : après 2 relances sans réponse complète, échéance dépassée, le dossier est signalé (file
+« Sans réponse » et anomalie « Relances sans réponse » dans À traiter) : à régler autrement (appel, chef de
+département…). Le nombre de relances se règle dans Paramètres › Relances (0 : jamais).</li></ul>
+<p>Une validation clôt le cycle : une relance ultérieure repart du n° 1.</p>
+<img src="CAPTURE:53_relance_reponse_partielle"/>
 
 <h2 class="newpage">10. Périodes et autorisations</h2>
 <p>Importez les listes d'activité (vacataires actifs par semestre ou par année) en mode « compléter » ou « remplacer ».

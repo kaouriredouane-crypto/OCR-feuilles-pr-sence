@@ -16,7 +16,7 @@ from .overrides import CONTRAT_CHOICES
 LANGS = ("fr", "ar", "en")
 LANG_LABELS = {"fr": "Français", "ar": "العربية", "en": "English"}
 DEFAULTS = {"signataire": "Le Service des ressources humaines", "entete": "", "ville": "", "delai": 8,
-            "langs": ["fr"]}
+            "langs": ["fr"], "escalade": 2}
 EMPTY = ("", "Non", None)
 
 # libellés des pièces demandées ({annee} = année universitaire en cours)
@@ -62,21 +62,32 @@ TEXT = {
            "outro": "Sans ces pièces, votre dossier ne pourra pas être finalisé. Nous vous remercions de votre "
                     "diligence.",
            "close": "Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées.",
-           "place": "{ville}, le {today}", "to": "À l'attention de"},
+           "place": "{ville}, le {today}", "to": "À l'attention de",
+           "subject_n": "Dossier de vacation – pièces à fournir (relance n° {n})",
+           "intro_n": "Nous vous avons écrit le {premiere} au sujet de votre dossier de professeur vacataire pour "
+                      "l'année universitaire {annee}. À ce jour, les pièces suivantes manquent encore ; nous vous "
+                      "prions de bien vouloir nous les transmettre au plus tard le {date} :"},
     "ar": {"subject": "ملف الأستاذ العرضي – الوثائق المطلوبة", "objet": "الموضوع",
            "greet": "السيدة، السيد،",
            "intro": "في إطار مراقبة ملفكم بصفتكم أستاذا عرضيا برسم السنة الجامعية {annee}، نرجو منكم موافاتنا، في أجل "
                     "أقصاه {date}، بالوثائق التالية:",
            "outro": "وبدون هذه الوثائق، لا يمكن استكمال ملفكم. ونشكركم على تعاونكم.",
            "close": "وتقبلوا فائق عبارات التقدير والاحترام.",
-           "place": "{ville} في {today}", "to": "إلى عناية"},
+           "place": "{ville} في {today}", "to": "إلى عناية",
+           "subject_n": "ملف الأستاذ العرضي – الوثائق المطلوبة (تذكير رقم {n})",
+           "intro_n": "سبق أن راسلناكم بتاريخ {premiere} بخصوص ملفكم بصفتكم أستاذا عرضيا برسم السنة الجامعية "
+                      "{annee}. وإلى حدود اليوم، لا تزال الوثائق التالية ناقصة؛ نرجو منكم موافاتنا بها في أجل أقصاه "
+                      "{date}:"},
     "en": {"subject": "Visiting lecturer file – documents required", "objet": "Subject",
            "greet": "Dear Madam, Dear Sir,",
            "intro": "As part of the review of your visiting lecturer file for the {annee} academic year, please send "
                     "us the following documents no later than {date}:",
            "outro": "Without these documents, your file cannot be finalised. Thank you for your prompt attention.",
            "close": "Yours faithfully,",
-           "place": "{ville}, {today}", "to": "For the attention of"},
+           "place": "{ville}, {today}", "to": "For the attention of",
+           "subject_n": "Visiting lecturer file – documents required (reminder no. {n})",
+           "intro_n": "We wrote to you on {premiere} about your visiting lecturer file for the {annee} academic year. "
+                      "To date, the following documents are still missing; please send them no later than {date}:"},
 }
 
 
@@ -100,6 +111,14 @@ def save_settings(db, body):
         if not 1 <= d <= 90:
             raise ValueError("Délai de réponse : entre 1 et 90 jours.")
         s["delai"] = d
+    if "escalade" in body:                    # 3.25 (D-134) : « sans réponse » après n relances (0 = jamais)
+        try:
+            n = int(body["escalade"])
+        except (TypeError, ValueError):
+            raise ValueError("« Sans réponse » : un nombre de relances est attendu.") from None
+        if not 0 <= n <= 10:
+            raise ValueError("« Sans réponse » : entre 1 et 10 relances (0 : jamais).")
+        s["escalade"] = n
     if "langs" in body:
         s["langs"] = check_langs(body["langs"])
     db.set_setting("relances", s)
@@ -182,12 +201,145 @@ def state_of(rel, current, today=None):
 
 
 def history(db, tid, current):
+    ranks = _ranks(db, tid)
     out = []
     for r in db.q("SELECT * FROM relance WHERE teacher_id=? ORDER BY created_at DESC, id DESC", (tid,)):
         st, left = state_of(r, current)
         out.append({"id": r["id"], "at": r["created_at"], "le": _fr(r["created_at"]), "channel": r["channel"],
                     "langs": r["langs"].split(","), "items": loads(r["items_json"], []), "left": left,
-                    "due": _fr(r["due_date"]), "state": st})
+                    "due": _fr(r["due_date"]), "state": st, "n": ranks.get(r["id"], 1)})
+    return out
+
+
+# ----------------------------------------------------------------------- boucle relance → réception (3.25, D-134)
+STAGES = {
+    "a_lire": "Pièces reçues – lecture en attente",
+    "reponse": "Réponse reçue – à revoir",
+    "partielle": "Réponse partielle",
+    "retard": "En retard",
+    "attente": "En attente",
+    "sans_reponse": "Sans réponse",
+}
+
+
+def _t(ts):
+    """Horodatage comparable (« 2026-12-21 10:00:00 » et « 2026-12-21T10:00:00+00:00 »)."""
+    return (ts or "").replace(" ", "T")[:19]
+
+
+def _bounds(db):
+    """{enseignant: [débuts de cycle]} : clôture qui a ouvert l'année, puis chaque validation (dossier complet)."""
+    from .year_close import current_closure
+    clo = current_closure(db)
+    c0 = _t(clo["at"]) if clo else ""
+    out = {}
+    for r in db.q("SELECT teacher_id, validated_at FROM validation WHERE active=1"):
+        out.setdefault(r["teacher_id"], []).append(_t(r["validated_at"]))
+    return c0, out
+
+
+def _cycles(rels, c0, vals):
+    """Relances (ordre chronologique) → {id: rang dans son cycle} et relances du cycle en cours (aucune validation
+    depuis, et postérieures à la clôture)."""
+    ranks, cur, start = {}, [], None
+    marks = sorted(v for v in vals if v)
+    for r in rels:
+        at = _t(r["created_at"])
+        b = max([c0] + [v for v in marks if v < at])
+        if b != start:
+            start, cur = b, []
+        cur.append(r)
+        ranks[r["id"]] = len(cur)
+    last = _t(rels[-1]["created_at"]) if rels else ""
+    if not rels or any(v >= last for v in marks) or (c0 and last <= c0):
+        cur = []
+    return ranks, cur
+
+
+def _ranks(db, tid):
+    c0, vals = _bounds(db)
+    rels = db.q("SELECT * FROM relance WHERE teacher_id=? ORDER BY created_at, id", (tid,))
+    return _cycles(rels, c0, vals.get(tid, []))[0]
+
+
+def _arrivals(db):
+    """{enseignant: [arrivées de pièces]} : nouveau fichier importé, ou rattaché (à la main, par la réserve)."""
+    out = {}
+    for r in db.q("SELECT l.teacher_id, d.created_at AS dc, l.created_at AS lc FROM document_link l "
+                  "JOIN document d ON d.id=l.document_id WHERE l.active=1 AND d.replaced_by IS NULL "
+                  "AND l.kind IN ('auto','manuel','contenu')"):
+        out.setdefault(r["teacher_id"], []).append(max(_t(r["dc"]), _t(r["lc"])))
+    return out
+
+
+def follow(db, rows, today=None):
+    """Suivi du cycle de relances en cours, par dossier : {enseignant: {stage, rang, …}}.
+    rows = lignes de la grille (valeurs affichées, « Traité le »). Rien n'est modifié."""
+    s = settings(db)
+    esc = int(s.get("escalade", 2) or 0)
+    t = (today or dt.date.today()).isoformat()
+    by = {r["id"]: r for r in rows}
+    c0, vals = _bounds(db)
+    rels = {}
+    for r in db.q("SELECT * FROM relance ORDER BY created_at, id"):
+        if r["teacher_id"] in by:
+            rels.setdefault(r["teacher_id"], []).append(r)
+    arr = _arrivals(db)
+    out = {}
+    for tid, lst in rels.items():
+        _rk, cyc = _cycles(lst, c0, vals.get(tid, []))
+        if not cyc:
+            continue
+        rel, row = cyc[-1], by[tid]
+        asked = loads(rel["items_json"], [])
+        current = items_of_row(row)
+        left = [c for c in asked if c in current]
+        got = sorted(a for a in arr.get(tid, []) if a > _t(rel["created_at"]))
+        late = t > rel["due_date"]
+        if got and _t(row.get("traite_le")) < got[-1]:
+            stage = "a_lire"
+        elif not left:
+            stage = "reponse"
+        elif got or len(left) < len(asked):
+            stage = "partielle"
+        else:
+            stage = "retard" if late else "attente"
+        if stage in ("partielle", "retard") and esc and len(cyc) >= esc and late:
+            stage = "sans_reponse"
+        out[tid] = {"stage": stage, "label": STAGES[stage], "rang": len(cyc), "premiere": _fr(cyc[0]["created_at"]),
+                    "last": _fr(rel["created_at"]), "due": _fr(rel["due_date"]), "asked": asked, "left": left,
+                    "received": len(got)}
+    return out
+
+
+def priority_ids(db):
+    """Dossiers relancés dont le cycle est en cours : lus avant les autres (D-134)."""
+    c0, vals = _bounds(db)
+    rels = {}
+    for r in db.q("SELECT id, teacher_id, created_at FROM relance ORDER BY created_at, id"):
+        rels.setdefault(r["teacher_id"], []).append(r)
+    return {tid for tid, lst in rels.items() if _cycles(lst, c0, vals.get(tid, []))[1]}
+
+
+def rank_info(db, rows):
+    """{enseignant: (rang de la prochaine relance, date de la première du cycle)} pour les lettres."""
+    f = follow(db, rows)
+    return {tid: (x["rang"] + 1, x["premiere"]) for tid, x in f.items()}
+
+
+def sans_reponse_found(db, tids=None):
+    """Anomalies « relances sans réponse » (à vérifier) : {empreinte: (enseignant, champ, message)}."""
+    from .results import grid_rows
+    if not priority_ids(db):
+        return {}
+    rows = grid_rows(db, {"status": "actif", "segment": "tous", "with_si": False})
+    out = {}
+    for tid, x in follow(db, rows).items():
+        if x["stage"] == "sans_reponse" and (tids is None or tid in tids):
+            out[f"{tid}|relance_sans_reponse|{x['premiere']}"] = (
+                tid, "relance", f"{x['rang']} relance(s) depuis le {x['premiere']} (dernière le {x['last']}, échéance "
+                f"{x['due']} dépassée) : {len(x['left'])} pièce(s) toujours manquante(s). À traiter autrement "
+                "(appel, chef de département…) ; « Ignorer… » avec le motif si c'est réglé.")
     return out
 
 
@@ -233,6 +385,17 @@ def ltr(text):
     return f"\u202a{text}\u202c" if text else text
 
 
+def texts(lg, teacher, cx):
+    """Objet et introduction : 1re relance, ou relance n° 2, 3… (rappel de la date de la première, D-134)."""
+    T = TEXT[lg]
+    n = int(teacher.get("_rang") or 1)
+    if n < 2:
+        return T["subject"], T["intro"].format(**cx)
+    prem = teacher.get("_premiere") or ""
+    extra = {"n": n, "premiere": ltr(prem) if lg == "ar" else prem}
+    return T["subject_n"].format(**extra), T["intro_n"].format(**cx, **extra)
+
+
 def ctx_for(ctx, lang):
     if lang != "ar":
         return ctx
@@ -257,11 +420,11 @@ def mail_text(db, teacher, items, langs, today=None):
     for lg in langs:
         T = TEXT[lg]
         cx = ctx_for(ctx, lg)
-        lines = [T["greet"], "", T["intro"].format(**cx), ""]
+        lines = [T["greet"], "", texts(lg, teacher, cx)[1], ""]
         lines += [f"- {item_text(c, lg, cx)}" for c in items]
         lines += ["", T["outro"], "", T["close"], cx["signataire"]]
         parts.append("\n".join(lines))
-    subject = " / ".join(TEXT[lg]["subject"] for lg in langs)
+    subject = " / ".join(texts(lg, teacher, ctx_for(ctx, lg))[0] for lg in langs)
     return subject, "\n\n----------\n\n".join(parts)
 
 
@@ -278,13 +441,14 @@ def _letter_html(teacher, items, lg, ctx):
     head = "".join(f"<p>{e(w(x))}</p>" for x in (ctx["entete"] or "").splitlines() if x.strip())
     place = T["place"].format(**ctx) if ctx["ville"] else ctx["today"]
     li = "".join(f"<li>{e(item_text(c, lg, ctx))}</li>" for c in items)
+    subject, intro = texts(lg, teacher, ctx)
     return (f'<div{d} style="text-align:{align}">'
             f'<div style="font-weight:bold;color:#1f4e79">{head}</div>'
             f'<p class="place">{e(place)}</p>'
             f'<p style="margin-top:14pt">{e(T["to"])} : <b>{who}</b>{" – " + dept if dept else ""}</p>'
-            f'<p style="margin-top:14pt"><b>{e(T["objet"])} : {e(T["subject"])}</b></p>'
+            f'<p style="margin-top:14pt"><b>{e(T["objet"])} : {e(subject)}</b></p>'
             f'<p style="margin-top:12pt">{e(T["greet"])}</p>'
-            f'<p>{e(T["intro"].format(**ctx))}</p><ul>{li}</ul>'
+            f'<p>{e(intro)}</p><ul>{li}</ul>'
             f'<p>{e(T["outro"])}</p><p style="margin-top:8pt">{e(T["close"])}</p>'
             f'<p style="margin-top:28pt;font-weight:bold">{e(ctx["signataire"])}</p></div>')
 
@@ -371,9 +535,10 @@ def letters_docx(db, batch, langs, today=None):
             add(place, align=WD_ALIGN_PARAGRAPH.LEFT if rtl else WD_ALIGN_PARAGRAPH.RIGHT)
             who = w(f"{t.get('nom') or ''} {t.get('prenom') or ''}".strip())
             add(f"{T['to']} : {who}" + (f" – {w(t['departement'])}" if t.get("departement") else ""))
-            add(f"{T['objet']} : {T['subject']}", bold=True)
+            subject, intro = texts(lg, t, cx)
+            add(f"{T['objet']} : {subject}", bold=True)
             add(T["greet"])
-            add(T["intro"].format(**cx))
+            add(intro)
             for c in items:
                 add("• " + item_text(c, lg, cx))
             add(T["outro"])
@@ -400,11 +565,11 @@ def emails(db):
 
 
 def to_do(db, filters=None, today=None):
-    """Dossiers traités, non validés (ou validés l'an dernier : D-132), avec au moins une pièce à fournir ; dernière
-    relance et son état."""
+    """Dossiers traités, non validés (ou validés l'an dernier : D-132), avec au moins une pièce à fournir, ou dont la
+    relance a reçu une réponse à revoir ; suivi du cycle de relances en cours (D-134)."""
     from .results import grid_rows
     rows = grid_rows(db, dict(filters or {}, with_si=False))
-    last = last_by_teacher(db)
+    fol = follow(db, rows, today)
     mails = emails(db)
     from .year_close import current_closure
     clo = current_closure(db)
@@ -414,11 +579,16 @@ def to_do(db, filters=None, today=None):
         if r["valide_le"] and not (clo and r["valide_le"] <= clo["at"]):
             continue
         items = items_of_row(r)
-        if not items:
+        f = fol.get(r["id"])
+        if not items and not (f and f["stage"] in ("reponse", "a_lire")):
             continue
-        rel = last.get(r["id"])
-        st, left = state_of(rel, items, today) if rel else (None, [])
+        st = None
+        if f:
+            st = "complète" if f["stage"] == "reponse" else "en retard" if f["stage"] in ("retard", "sans_reponse") \
+                else "en attente"
         out.append({"teacher_id": r["id"], "nom": r["nom"], "prenom": r["prenom"], "departement": r["departement"],
-                    "items": items, "email": mails.get(r["id"]), "last": _fr(rel["created_at"]) if rel else None,
-                    "due": _fr(rel["due_date"]) if rel else None, "state": st})
+                    "items": items, "email": mails.get(r["id"]), "last": f["last"] if f else None,
+                    "due": f["due"] if f else None, "state": st, "stage": f["stage"] if f else None,
+                    "stage_label": f["label"] if f else None, "rang": f["rang"] if f else 0,
+                    "premiere": f["premiere"] if f else None, "received": f["received"] if f else 0})
     return out

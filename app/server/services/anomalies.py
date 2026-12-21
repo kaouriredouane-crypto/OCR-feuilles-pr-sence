@@ -40,6 +40,9 @@ TYPES = {
 from .coherence import TYPES as _COH  # noqa: E402  (3.24, D-133 : contrôles entre dossiers)
 
 TYPES.update(_COH)
+# 3.25 (D-134) : relances restées sans réponse complète (dépend de la date du jour : voir sync_relances)
+TYPES["relance_sans_reponse"] = ("Relances sans réponse", "à vérifier")
+TIME_TYPES = ("relance_sans_reponse",)
 STATES = ("ouverte", "traitée", "ignorée", "résolue automatiquement")
 
 
@@ -287,9 +290,42 @@ def compute(db, teacher_ids=None):
         for fp, a in existing.items():
             in_scope = (a["teacher_id"] in todo or teacher_ids is None
                         or (a["type"] in coherence.TYPES and a["teacher_id"] in scope))
-            if fp not in found and in_scope and a["state"] == "ouverte":
+            if fp not in found and in_scope and a["state"] == "ouverte" and a["type"] not in TIME_TYPES:
                 c.execute("UPDATE anomaly SET state='résolue automatiquement', resolved_at=?, updated_at=? WHERE id=?",
                           (ts, ts, a["id"]))
+    return len(found)
+
+
+def sync_relances(db):
+    """Anomalies « relances sans réponse » : ouvertes ou refermées selon le suivi des relances et la date du jour
+    (appelé à l'ouverture de l'Accueil, d'À traiter et des Relances ; hors du calcul par dossier, trop fréquent)."""
+    from . import relances as RL
+    if not db.val("SELECT 1 FROM relance LIMIT 1") and not db.val(
+            "SELECT 1 FROM anomaly WHERE type='relance_sans_reponse' LIMIT 1"):
+        return 0
+    found = RL.sans_reponse_found(db)
+    ts = now_iso()
+    existing = {a["fingerprint"]: a for a in db.q("SELECT * FROM anomaly WHERE type='relance_sans_reponse'")}
+    sev = TYPES["relance_sans_reponse"][1]
+    changes = []
+    for fp, (tid, field, msg) in found.items():
+        a = existing.get(fp)
+        if a is None:
+            changes.append(("INSERT INTO anomaly(teacher_id, type, severity, severity_rank, field, message, "
+                            "fingerprint, state, created_at, updated_at) VALUES (?, 'relance_sans_reponse', ?,?,?,?,?, "
+                            "'ouverte', ?, ?)", (tid, sev, SEV[sev], field, msg, fp, ts, ts)))
+        elif a["state"] == "résolue automatiquement" or a["message"] != msg:
+            state = "ouverte" if a["state"] == "résolue automatiquement" else a["state"]
+            changes.append(("UPDATE anomaly SET message=?, state=?, updated_at=?, resolved_at=NULL WHERE id=?",
+                            (msg, state, ts, a["id"])))
+    for fp, a in existing.items():
+        if fp not in found and a["state"] == "ouverte":
+            changes.append(("UPDATE anomaly SET state='résolue automatiquement', resolved_at=?, updated_at=? "
+                            "WHERE id=?", (ts, ts, a["id"])))
+    if changes:
+        with db.tx() as c:
+            for sql, args in changes:
+                c.execute(sql, args)
     return len(found)
 
 

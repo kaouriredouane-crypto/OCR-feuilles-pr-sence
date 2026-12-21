@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.25.0 — boucle relance → réception → nouvelle vérification
+- Les pièces des enseignants relancés sont **lues en premier** ; dès qu'elles sont lues, le dossier est vérifié de
+  nouveau et le suivi de la relance se met à jour tout seul.
+- **Relances** : nouvelles files « Réponses reçues – à revoir » (tout est arrivé : vérifiez puis validez, rien n'est
+  validé automatiquement), « À relancer de nouveau » (réponse partielle ou échéance dépassée) et « Sans réponse ».
+- La lettre et le courriel deviennent **« relance n° 2 »** (puis 3…) : rappel de la date de la première relance, seules
+  les pièces encore manquantes sont demandées (français, arabe, anglais).
+- **Sans réponse** après 2 relances (réglable dans Paramètres › Relances, 0 : jamais) : anomalie « Relances sans
+  réponse » dans À traiter. L'Accueil signale les réponses à revoir et les dossiers à relancer de nouveau.
+
 ## 3.24.0 — contrôles de cohérence
 - **À traiter** compare désormais les dossiers entre eux : même RIB ou même n° de CIN chez deux enseignants, même
   fichier rattaché à deux dossiers, heures incohérentes (heures/semaine × semaines ≠ total, ou total au-dessus du

@@ -33,11 +33,14 @@ class SettingsIn(BaseModel):
     ville: str | None = None
     delai: int | None = None
     langs: list[str] | None = None
+    escalade: int | None = None
 
 
 @router.get("/relances")
 def to_do(request: Request):
     db = get_state().db
+    from ..services import anomalies as AN
+    AN.sync_relances(db)                       # 3.25 : « sans réponse » dépend de la date du jour
     return {"items": RL.to_do(db, _filters(request)), "labels": RL.labels(db), "settings": RL.settings(db),
             "langs": RL.LANG_LABELS}
 
@@ -60,7 +63,14 @@ def _batch(db, tids):
     want = set(tids)
     from ..services.results import grid_rows
     rows = [r for r in grid_rows(db, {"status": "tous", "segment": "tous", "with_si": False}) if r["id"] in want]
-    return [(r, RL.items_of_row(r)) for r in rows if RL.items_of_row(r)]
+    rank = RL.rank_info(db, rows)              # 3.25 (D-134) : relance n° 2, 3… avec la date de la première
+    out = []
+    for r in rows:
+        items = RL.items_of_row(r)
+        if items:
+            n, first = rank.get(r["id"], (1, ""))
+            out.append((dict(r, _rang=n, _premiere=first), items))
+    return out
 
 
 @router.post("/relances/letters")

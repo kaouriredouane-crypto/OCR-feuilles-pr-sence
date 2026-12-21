@@ -615,6 +615,49 @@ def main(url, work, zip_for_server=None, legacy=False):
         rl2 = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
         assert rl2 == rl, (rl, rl2)
 
+        # 3.25 (D-134) : boucle relance → réception — relance tracée (courriel), puis une des pièces demandées arrive
+        # (correction fictive « CV : Oui ») : réponse partielle, relance n° 2 proposée avec les seules pièces manquantes
+        page.goto(url + "/#/relances?vue=tous")                 # dossiers visibles avec le filtre global en cours
+        expect(page.locator("table.rl-table tbody tr").first).to_be_visible(timeout=30_000)
+        shown = [int(x) for x in page.locator("table.rl-table tbody tr").evaluate_all(
+            "rs => rs.map((r) => r.dataset.id)")]
+        loop = page.evaluate("""async (shown) => {
+            const tok = (await (await fetch('/api/session')).json()).csrf;
+            const hd = {'Content-Type': 'application/json', 'X-CSRF-Token': tok, 'X-Requested-With': 'cd'};
+            const items = (await (await fetch('/api/relances')).json()).items;
+            const x = items.find((i) => shown.includes(i.teacher_id) && i.items.length >= 2
+                && (i.items.includes('cv') || i.items.includes('diplome')));
+            if (!x) return {x: null, items: items.map((i) => i.items)};
+            const fld = x.items.includes('cv') ? 'cv' : 'diplome_ok';
+            const m = await fetch(`/api/relances/mail/${x.teacher_id}`, {method: 'POST', headers: hd,
+                body: JSON.stringify({langs: ['fr']})});
+            const c = await fetch(`/api/teachers/${x.teacher_id}/overrides`, {method: 'POST', headers: hd,
+                body: JSON.stringify({field: fld, value: 'Oui', comment: 'e2e : pièce reçue (fictif)'})});
+            return {x, fld, tok, mail: m.status, corr: c.status}; }""", shown)
+        print("boucle de relance :", {k: loop.get(k) for k in ("fld", "mail", "corr")}, loop.get("items"))
+        assert loop["x"] and loop["mail"] == 200 and loop["corr"] == 200, loop
+        lt = loop["x"]["teacher_id"]
+        st = page.evaluate(f"async () => (await (await fetch('/api/relances')).json()).items.find((i) => i.teacher_id === {lt})")
+        print("suivi après réception :", {k: st.get(k) for k in ("stage", "rang", "items")})
+        page.goto(url + "/#/relances?vue=suivante")
+        r2 = page.locator(f"table.rl-table tr[data-id='{lt}']")
+        expect(r2.locator(".rl-state")).to_have_text("Réponse partielle", timeout=30_000)
+        expect(r2.locator("button", has_text="Lettre (relance n° 2)")).to_be_visible()
+        expect(page.locator(".kpi.clic.actif", has_text="À relancer de nouveau")).to_be_visible()
+        shot(page, "53_relance_reponse_partielle")
+        home = page.evaluate("async () => (await (await fetch('/api/home')).json()).todo")
+        assert any(t["key"] == "relance_suivante" and t["n"] >= 1 for t in home), home
+        undo_rl = page.evaluate("""async (m) => {
+            const hd = {'Content-Type': 'application/json', 'X-CSRF-Token': m.tok, 'X-Requested-With': 'cd'};
+            const op = (await (await fetch('/api/operations?kind=relance')).json()).rows[0];
+            const u = await fetch(`/api/operations/${op.id}/undo`, {method: 'POST', headers: hd,
+                body: JSON.stringify({ids: [op.id]})});
+            await fetch(`/api/teachers/${m.x.teacher_id}/overrides/${m.fld}`, {method: 'DELETE', headers: hd});
+            return u.status; }""", loop)
+        assert undo_rl == 200, undo_rl
+        rl3 = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
+        assert rl3 == rl, (rl, rl3)
+
         # 3.3 : rattachement manuel d'un fichier non attribué (le choix d'une suggestion ne doit plus vider la liste)
         page.click("a[data-tab=imports]")
         un = page.locator("div.card", has=page.locator("h2", has_text="Fichiers non attribués"))

@@ -79,6 +79,13 @@ def home():
     db = st.db
     d = D.compute(db, {"status": "actif", "segment": "vacataires"})
     hero = {x["kpi"]: x for x in d["hero"]}
+    from ..services import anomalies as AN
+    from ..services import relances as RL
+    AN.sync_relances(db)                       # 3.25 (D-134) : boucle relance → réception
+    rl = {}
+    for x in RL.to_do(db, {"status": "actif", "segment": "vacataires"}):
+        if x["stage"]:
+            rl[x["stage"]] = rl.get(x["stage"], 0) + 1
     cov = hero.get("non_traites", {})
     val = hero.get("valides", {})
     job = Q.job_status(st)
@@ -101,6 +108,13 @@ def home():
          "action": "Vérifier et décider"},
         {"key": "bloquants", "n": hero.get("bloquants", {}).get("value", 0), "label": "dossier(s) avec anomalie bloquante",
          "href": "#/a-traiter", "action": "Traiter les anomalies"},
+        {"key": "reponses_recues", "n": rl.get("reponse", 0), "label": "réponse(s) à une relance à revoir",
+         "href": "#/relances?vue=reponses", "action": "Revoir et valider"},
+        {"key": "relance_suivante", "n": rl.get("partielle", 0) + rl.get("retard", 0),
+         "label": "dossier(s) à relancer de nouveau (réponse partielle ou échéance dépassée)",
+         "href": "#/relances?vue=suivante", "action": "Préparer la relance"},
+        {"key": "sans_reponse", "n": rl.get("sans_reponse", 0), "label": "dossier(s) sans réponse après relances",
+         "href": "#/relances?vue=sans", "action": "Traiter autrement"},
         {"key": "a_valider", "n": max(0, (cov.get("num") or 0) - (val.get("num") or 0)),
          "label": "dossier(s) lu(s) à valider", "href": "#/enseignants", "action": "Vérifier et valider"},
         {"key": "conflits", "n": len(A.conflicts(db)), "label": "statut(s) par période à trancher", "href": "#/periodes",
