@@ -1284,3 +1284,43 @@ qu'après validation de l'utilisateur.
 - **Affichage** (choix : Accueil + pastille) : carte « Échéances » en haut de l'Accueil, pastille sur l'onglet Accueil
   (rafraîchie toutes les 10 minutes et après chaque action). Rien n'est envoyé (pas de courriel, pas de notification
   système).
+
+### D-136 — Durées de conservation et effacement contrôlé (3.27.0, feuille de route n° 2, chantier 5 sur 6, réponses de l'utilisateur du 21/12/2026)
+- **Cadre** : loi 09-08. Les durées sont des **propositions techniques** à faire valider par le service juridique de
+  l'université (ou la déclaration à la CNDP) ; elles sont réglables (1 à 50 ans).
+- **Pièces et données du dossier** (choix : réglable, 10 ans par défaut ; anonymiser) : échéance = fin de l'année
+  universitaire de référence (31 août) + N ans. Année de référence = dernière année d'une liste d'activité (lignes
+  actives ou statut « actif » imposé par période) ; pour un vacataire jamais présent dans une liste : **année du dernier
+  extrait SI qui le contenait** (choix de l'utilisateur), à défaut l'année de création du profil. Garde-fou ajouté : un
+  enseignant **encore présent dans l'extrait SI actuel** (statut « actif ») n'est jamais proposé.
+- **Anonymisation** (`services/retention.py`) : nom → code « ANON-<id> », prénom vidé ; CIN, passeport, matricule, RIB,
+  date de naissance, courriel, téléphone, adresse, n° CNSS / Somme, sexe, handicap, date de recrutement vidés ou
+  remplacés par « [effacé] » (extrait SI, listes d'activité, valeurs lues, corrections, instantanés de validation,
+  relances, exclusions SI, doublons, brouillons d'import, anomalies d'autres dossiers qui les citent, lignes des archives
+  d'année gardées, paramètres). **Gardés** : grade, département, pôle, statut, origine public, établissement,
+  diplômes, spécialité, matières, heures et statuts des contrôles. Les noms de fichiers deviennent
+  « ANON-…/piece-<n>.pdf ». Anomalies du dossier supprimées, liens vers les pièces désactivés.
+- **Pièces** : fichier chiffré et lecture OCR en cache supprimés quand plus aucun dossier gardé ne les utilise ; pages
+  (métadonnées OCR) supprimées ; `read_piece` refuse une pièce effacée avec un message clair.
+- **Archives d'année** (choix : réglable, 10 ans après la clôture) : ligne `year_archive` et fichier
+  `Archive_annee_<année>.cdsave` supprimés.
+- **Déclenchement** (choix : proposition + confirmation) : Paramètres › Conservation liste l'échu ; rappel
+  « Durée de conservation atteinte » sur l'Accueil (source « conservation » des rappels D-135) ; exclusion avec motif
+  obligatoire (paramètre `conservation_exclusions`, opération du journal annulable) ; confirmation en tapant
+  « EFFACER ». Refusé pendant un traitement OCR ou un import de pièces.
+- **Filet de sécurité** (choix : copie gardée 30 jours) : sauvegarde complète chiffrée (format .cdsave, restaurable
+  comme les autres) de la base + **des seules pièces effacées**, dans `<sauvegardes>/effacements/`, détruite
+  automatiquement au bout de 30 jours (à l'ouverture, par le fil des sauvegardes automatiques et à chaque affichage).
+- **Journal** (choix : anonymiser) : les lignes `op_change` qui portent ces dossiers (ou les citent) sont supprimées
+  et leurs opérations deviennent **non annulables** (motif affiché) ; libellés et détails des opérations et du journal
+  d'audit anonymisés (code). L'effacement lui-même est fait **hors** du mécanisme d'enregistrement (il y recopierait
+  les données effacées) et figure au journal comme action sans retour possible (« Effacement (conservation) »).
+- **Base** : `PRAGMA secure_delete`, puis `VACUUM` et point de contrôle du WAL : les anciennes valeurs ne restent pas
+  dans les pages libres du fichier chiffré.
+- **Sauvegardes automatiques** (choix : les laisser expirer) : non modifiées ; le procès-verbal indique la date à
+  laquelle la dernière aura disparu (6 mois au plus). Copies hors application (clé USB, exports) : à détruire par
+  leur détenteur (mentionné au procès-verbal).
+- **Procès-verbal** : PDF n° PV-<année>-<n>, **sans donnée personnelle** (codes, nombres, années d'archive, durées,
+  copie de sécurité et date de sa destruction), regénérable depuis l'historique (paramètre `effacements`).
+- **Schéma** : aucun changement (pas de migration) ; tout tient dans `settings` (`conservation`,
+  `conservation_exclusions`, `effacements`).

@@ -52,7 +52,7 @@ async function postpone(e) {
 export function homeCard(items, reload) {
   if (!items || !items.length) return null;
   const after = async (ok) => { if (ok) { await reload(); refreshEcheancesBadge(); } };
-  const KIND = { calendrier: "Calendrier", relance: "Relances", sauvegarde: "Sauvegarde" };
+  const KIND = { calendrier: "Calendrier", relance: "Relances", sauvegarde: "Sauvegarde", conservation: "Conservation" };
   return h("section.home-section.home-deadlines",
     h("div.row", h("h2.home-h2", { style: "flex:1;margin:0" }, "Échéances"),
       h("a.home-more", { href: "#/parametres?onglet=echeances" }, "Calendrier de campagne →")),

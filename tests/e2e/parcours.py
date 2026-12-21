@@ -1095,6 +1095,27 @@ def main(url, work, zip_for_server=None, legacy=False):
                 'X-CSRF-Token': tok, 'X-Requested-With': 'cd'}, body: JSON.stringify({title: 'Relevé des heures (fictif)',
                 date: d})})).status; }""", (d0 - _dt.timedelta(days=1)).isoformat())
         assert late == 200, late
+
+        # 3.27 (D-136) : durées de conservation — rien n'est encore arrivé à échéance (dossiers fictifs de l'année),
+        # réglages enregistrés au journal ; l'effacement lui-même est vérifié par tests/app/test_conservation.py
+        page.goto(url + "/#/parametres?onglet=conservation")
+        expect(page.locator("h2", has_text="À effacer (durée de conservation atteinte)")).to_be_visible()
+        expect(page.locator("text=Aucun dossier n'est arrivé au terme de sa durée de conservation.")).to_be_visible()
+        expect(page.locator("#cv-pieces")).to_have_value("10")
+        page.fill("#cv-archives", "12")
+        page.locator("form.card", has=page.locator("h2", has_text="Durées de conservation")).locator(
+            "button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.ok", has_text="Durées de conservation enregistrées")).to_be_visible()
+        expect(page.locator("#cv-archives")).to_have_value("12")
+        cv = page.evaluate("async () => (await (await fetch('/api/conservation')).json())")
+        assert cv["settings"] == {"pieces_years": 10, "archive_years": 12} and cv["total"] == 0, cv
+        ops = page.evaluate("async () => (await (await fetch('/api/operations')).json()).rows.slice(0, 2).map((o) => o.label)")
+        assert ops[0] == "Durées de conservation", ops
+        page.fill("#cv-archives", "10")
+        page.locator("form.card", has=page.locator("h2", has_text="Durées de conservation")).locator(
+            "button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.ok", has_text="Durées de conservation enregistrées").last).to_be_visible()
+        shot(page, "56_conservation")
         page.goto(url + "/#/parametres?onglet=referentiels")
 
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au

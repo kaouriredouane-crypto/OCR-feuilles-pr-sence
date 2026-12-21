@@ -38,6 +38,7 @@ KIND_LABELS = {
     "reserve_auto": "Réserve : rattachement automatique",
     "profil": "Profil enseignant", "statut_periode": "Statut par période", "deplacement_piece": "Pièce changée d'enseignant",
     "suppression": "Suppression", "relance": "Relance", "cloture": "Clôture d'année",
+    "effacement": "Effacement (conservation)",
 }
 
 

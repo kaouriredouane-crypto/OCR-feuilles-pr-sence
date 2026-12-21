@@ -1,4 +1,5 @@
 """État du serveur : trousseau, base déverrouillée, clés dérivées, sessions."""
+import logging
 import os
 import secrets
 import threading
@@ -43,6 +44,11 @@ class AppState:
                               "'Administrateur', ?)", (now_iso(),))
             from .services import referentials  # référentiels modifiés dans Paramètres → moteur
             referentials.apply(self.db)
+            from .services import retention  # 3.27 (D-136) : copies de sécurité d'avant effacement > 30 jours
+            try:
+                retention.purge_safety_copies(self.db)
+            except Exception:
+                logging.getLogger(__name__).exception("copies de sécurité d'effacement")
             for cb in self.on_unlock:
                 cb(self)
 

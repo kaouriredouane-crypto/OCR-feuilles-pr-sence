@@ -890,3 +890,8 @@ a.ech-title { font-weight: 700; color: var(--text); }
 [data-theme="sombre"] .ech-item.av .ech-date span { color: #f5c26b; }
 [data-theme="sombre"] .ech-item.ko { background: color-mix(in srgb, #c0392b 18%, var(--surface)); }
 [data-theme="sombre"] .ech-item.ko .ech-date span, [data-theme="sombre"] .ech-table tr.ech-late td:first-child { color: #ff9aa5; }
+/* 3.27 (D-136) : durées de conservation */
+.cv-table tr.cv-excl td { opacity: .85; }
+.cv-arch { margin: .25rem 0 .75rem 1.2rem; }
+.cv-erase { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--ko-text); border-radius: 10px; }
+.cv-erase input { font-family: monospace; letter-spacing: .08em; }

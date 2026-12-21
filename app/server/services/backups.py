@@ -156,6 +156,9 @@ class BackupRunner:
             try:
                 if self.state.db is not None and self.state.db.changes > 0:
                     make_auto(self.state)
+                if self.state.db is not None:                 # 3.27 (D-136) : copies d'avant effacement > 30 jours
+                    from .retention import purge_safety_copies
+                    purge_safety_copies(self.state.db)
             except Exception:
                 log.exception("sauvegarde automatique")
 
@@ -179,8 +182,9 @@ def export_size(state, with_pieces):
     return db_size + pieces
 
 
-def export_full(state, out_path, with_pieces=False, progress=None):
-    """progress(done, total, bytes_done) appelé pendant l'écriture (3.5.2 : export en arrière-plan)."""
+def export_full(state, out_path, with_pieces=False, progress=None, pieces=None):
+    """progress(done, total, bytes_done) appelé pendant l'écriture (3.5.2 : export en arrière-plan).
+    pieces : liste [(fichier, nom dans l'archive)] à la place de toutes les pièces (3.27 : copie avant effacement)."""
     tmpdb = out_path + ".db"
     _backup_to(state, tmpdb)
     db = state.db
@@ -192,7 +196,7 @@ def export_full(state, out_path, with_pieces=False, progress=None):
         z.write(state.keystore.path, "keystore.json")
         z.write(tmpdb, "data/app.db")
         if with_pieces:
-            files = _pieces_files()
+            files = _pieces_files() if pieces is None else pieces
             done_b = 0
             for i, (full, arc) in enumerate(files):
                 z.write(full, arc)
