@@ -618,7 +618,11 @@ def main(url, work, zip_for_server=None, legacy=False):
         last.locator("button[data-act=undo]").click()
         page.locator(".modal button", has_text="Annuler l'opération").click()
         expect(page.locator(".toast.ok", has_text="annulée").last).to_be_visible(timeout=15_000)
-        rl2 = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
+        for _ in range(30):              # un toast « annulée » plus ancien peut être encore affiché (lent sous Wine)
+            rl2 = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
+            if rl2 == rl:
+                break
+            page.wait_for_timeout(500)
         assert rl2 == rl, (rl, rl2)
 
         # 3.25 (D-134) : boucle relance → réception — relance tracée (courriel), puis une des pièces demandées arrive
