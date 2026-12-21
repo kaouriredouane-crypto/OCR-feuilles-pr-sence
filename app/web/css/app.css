@@ -868,3 +868,25 @@ button.primary-soft:hover { background: color-mix(in srgb, var(--primary) 13%, v
 .wl-chip { display: inline-block; margin: 0 .3rem .2rem 0; padding: 0 .45rem; border-radius: 999px;
   background: var(--surface-2); border: 1px solid var(--border); font-family: ui-monospace, monospace; }
 .modal:has(.archive-view) { width: min(1100px, 100%); }   /* 3.23 : archive d’une année clôturée */
+
+/* 3.26 (D-135) : échéances et rappels (Accueil, Paramètres › Échéances, pastille) */
+.home-deadlines .row { align-items: baseline; margin-bottom: .8rem; }
+.ech-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.ech-item { display: grid; grid-template-columns: 12rem 1fr auto; gap: 1rem; align-items: center; padding: .8rem 1rem;
+  border-radius: 14px; background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--av); }
+.ech-item.ko { border-left-color: #c0392b; background: color-mix(in srgb, var(--ko) 35%, var(--surface)); }
+.ech-date { display: grid; } .ech-date b { font-size: 1.05rem; }
+.ech-item.ko .ech-date span { color: var(--ko-text); font-weight: 600; }
+.ech-item.av .ech-date span { color: var(--av-text); font-weight: 600; }
+.ech-body { display: grid; gap: .1rem; min-width: 0; }
+.ech-kind { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+a.ech-title { font-weight: 700; color: var(--text); }
+.ech-actions { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 720px) { .ech-item { grid-template-columns: 1fr; } .ech-actions { justify-content: flex-start; } }
+.ech-form { display: grid; grid-template-columns: 2fr 1fr 1fr 2fr; gap: .8rem; align-items: end; }
+@media (max-width: 900px) { .ech-form { grid-template-columns: 1fr; } }
+.ech-table tr.ech-late td:first-child { color: var(--ko-text); font-weight: 700; }
+.nav-count.ech.late { background: #c0392b; color: #fff; }
+[data-theme="sombre"] .ech-item.av .ech-date span { color: #f5c26b; }
+[data-theme="sombre"] .ech-item.ko { background: color-mix(in srgb, #c0392b 18%, var(--surface)); }
+[data-theme="sombre"] .ech-item.ko .ech-date span, [data-theme="sombre"] .ech-table tr.ech-late td:first-child { color: #ff9aa5; }

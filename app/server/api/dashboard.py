@@ -80,10 +80,12 @@ def home():
     d = D.compute(db, {"status": "actif", "segment": "vacataires"})
     hero = {x["kpi"]: x for x in d["hero"]}
     from ..services import anomalies as AN
+    from ..services import deadlines as DL
     from ..services import relances as RL
     AN.sync_relances(db)                       # 3.25 (D-134) : boucle relance → réception
     rl = {}
-    for x in RL.to_do(db, {"status": "actif", "segment": "vacataires"}):
+    rl_items = RL.to_do(db, {"status": "actif", "segment": "vacataires"})
+    for x in rl_items:
         if x["stage"]:
             rl[x["stage"]] = rl.get(x["stage"], 0) + 1
     cov = hero.get("non_traites", {})
@@ -128,4 +130,5 @@ def home():
             "job": ({k: job.get(k) for k in ("state", "total", "done", "files_total", "files_done", "eta_seconds")}
                     if job and job.get("state") in ("en cours", "en pause", "en attente") else None),
             "last_si": last_si["committed_at"] if last_si else None, "last_backup": db.get_setting("last_backup"),
-            "recent": ops, "fraicheur": d["fraicheur"]}
+            "recent": ops, "fraicheur": d["fraicheur"],
+            "echeances": DL.reminders(db, rl_items, has_data=bool(d["total"]))}        # 3.26 (D-135)

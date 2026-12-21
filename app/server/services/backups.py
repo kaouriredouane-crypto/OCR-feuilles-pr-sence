@@ -234,6 +234,8 @@ def start_export(state, with_pieces):
                         progress=lambda i, n, b: job.update(done=i, total=n, bytes=b))
             os.replace(part, job["path"])
             job["size"] = os.path.getsize(job["path"])
+            from .deadlines import note_export  # 3.26 (D-135) : rappel de sauvegarde externe
+            note_export(state.db)
             job["state"] = "terminé"
         except Exception as e:  # message lisible ; fichier partiel supprimé
             log.exception("sauvegarde complète")
