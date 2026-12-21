@@ -28,6 +28,8 @@ def piece_aad(sha):
 
 
 def read_piece(state, doc):
+    if not doc["piece_path"]:                     # 3.27 (D-136) : pièce effacée au terme de sa durée de conservation
+        raise ValueError("Cette pièce a été effacée au terme de sa durée de conservation (procès-verbal d'effacement).")
     return crypto.read_encrypted(os.path.join(paths.data_dir(), doc["piece_path"]), state.keys["pieces"],
                                  piece_aad(doc["sha256"]))
 

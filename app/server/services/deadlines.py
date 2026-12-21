@@ -193,9 +193,25 @@ def reminders(db, relance_items=None, today=None, has_data=True):
                         "days": b["days"], "title": "Sauvegarde externe à refaire",
                         "detail": f"Dernière le {_fr(b['last'][:10])} ; à refaire tous les {s['backup_days']} jours.",
                         "href": "#/parametres?onglet=sauvegardes"})
+    if has_data:                                   # 3.27 (D-136) : durées de conservation atteintes
+        try:
+            from .retention import due
+            dd = due(db, today)
+        except Exception:
+            dd = {"total": 0}
+        if dd["total"]:
+            parts = []
+            if dd["a_effacer"]:
+                parts.append(f"{dd['a_effacer']} dossier(s) à anonymiser")
+            if dd["archives"]:
+                parts.append(f"{len(dd['archives'])} archive(s) d'année à supprimer")
+            out.append({"kind": "conservation", "level": "av", "date": today.isoformat(), "days": 0,
+                        "title": "Durée de conservation atteinte",
+                        "detail": " ; ".join(parts) + " — à examiner puis confirmer (rien n'est effacé sans vous).",
+                        "href": "#/parametres?onglet=conservation"})
     for x in out:
-        x["when"] = "à faire" if x["kind"] == "sauvegarde" and x["days"] == 0 and x["title"].startswith("Aucune") \
-            else when(x["days"])
+        x["when"] = "à faire" if (x["kind"] == "sauvegarde" and x["days"] == 0 and x["title"].startswith("Aucune")) \
+            or x["kind"] == "conservation" else when(x["days"])
         x["date_fr"] = _fr(x["date"])
     out.sort(key=lambda x: (x["level"] != "ko", x["date"], x["title"]))
     return out

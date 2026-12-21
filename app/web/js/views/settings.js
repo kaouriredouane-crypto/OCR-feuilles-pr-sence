@@ -3,10 +3,11 @@ import { renderLearning } from "./learning.js";
 import { renderPaymentSettings } from "./payment.js";
 import { renderUpdate } from "./update.js";
 import { renderEcheancesSettings } from "./echeances.js";
+import { renderConservation } from "./conservation.js";
 import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, SKINS, modal, icon, S as SESSION } from "../core.js";
 
 const TABS = [["general", "Général"], ["referentiels", "Référentiels"], ["propositions", "Propositions"], ["apparence", "Apparence"], ["sauvegardes", "Sauvegardes"],
-  ["relances", "Relances"], ["echeances", "Échéances"], ["paiement", "Paiement"], ["emplacement", "Emplacement des données"], ["mise-a-jour", "Mise à jour"], ["diagnostic", "Diagnostic"]];
+  ["relances", "Relances"], ["echeances", "Échéances"], ["conservation", "Conservation"], ["paiement", "Paiement"], ["emplacement", "Emplacement des données"], ["mise-a-jour", "Mise à jour"], ["diagnostic", "Diagnostic"]];
 const TKEY = "cd-parametres-onglet";
 
 export async function render(main) {
@@ -32,6 +33,7 @@ export async function render(main) {
       else if (id === "mise-a-jour") await renderUpdate(body);
       else if (id === "paiement") await renderPaymentSettings(body);
       else if (id === "echeances") await renderEcheancesSettings(body);
+      else if (id === "conservation") await renderConservation(body);
       else { fill(body, backupsCard); await renderBackups(); }
     } catch (e) { showError(e); }
   };

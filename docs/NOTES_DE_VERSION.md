@@ -1,5 +1,16 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.27.0 — durées de conservation et effacement contrôlé (loi 09-08)
+- **Paramètres › Conservation** : deux durées réglables (10 ans par défaut) — dossiers et pièces après la dernière année
+  d'activité (à défaut, le dernier extrait SI), archives d'année après la clôture. À faire valider par le service
+  juridique.
+- Ce qui arrive à échéance est **proposé** (rappel sur l'Accueil) ; vous pouvez **garder** un dossier avec un motif,
+  puis vous confirmez en tapant **EFFACER**.
+- Les dossiers effacés sont **anonymisés** (code ANON-…) : pièces et lecture OCR effacées, données nominatives
+  remplacées, journal des opérations et journal d'audit anonymisés ; grade, département, heures et statuts gardés.
+- **Copie de sécurité chiffrée gardée 30 jours** puis détruite automatiquement ; **procès-verbal PDF** sans donnée
+  personnelle.
+
 ## 3.26.0 — échéances et rappels sur l'Accueil
 - **Accueil › Échéances** : ce qui arrive dans les 7 prochains jours (réglable) et ce qui est dépassé, en rouge et en
   premier ; une pastille sur l'onglet Accueil (rouge si une échéance est dépassée).
