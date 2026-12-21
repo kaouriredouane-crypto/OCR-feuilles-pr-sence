@@ -51,6 +51,8 @@ def export(body: ExportIn):
     name = f"Sauvegarde_ControleDossiers_{dt.datetime.now().strftime('%Y-%m-%d_%Hh%M')}.cdsave"
     out = os.path.join(tmp_dir(), os.urandom(6).hex() + "-" + name)
     BK.export_full(st, out, body.with_pieces)
+    from ..services.deadlines import note_export  # 3.26 (D-135) : rappel de sauvegarde externe
+    note_export(st.db)
     from ..services import operations as OPS
     OPS.log(st.db, "sauvegarde", "Sauvegarde complète exportée", reason="le fichier a quitté l'application")
     audit(st.db, "sauvegarde complète exportée", None, None, {"avec pièces": "oui" if body.with_pieces else "non"})

@@ -1,5 +1,13 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.26.0 — échéances et rappels sur l'Accueil
+- **Accueil › Échéances** : ce qui arrive dans les 7 prochains jours (réglable) et ce qui est dépassé, en rouge et en
+  premier ; une pastille sur l'onglet Accueil (rouge si une échéance est dépassée).
+- **Paramètres › Échéances** : votre **calendrier de campagne** (dépôt des dossiers, commission, état de paiement…).
+  Une échéance dépassée reste en rouge jusqu'à « Fait » ou « Reporter » ; tout est noté au journal et s'annule.
+- Rappels aussi pour les **échéances des relances** et la **sauvegarde externe** (tous les 30 jours, réglable :
+  exportez une sauvegarde complète, copiez-la hors du PC, puis « Copiée hors du PC »).
+
 ## 3.25.0 — boucle relance → réception → nouvelle vérification
 - Les pièces des enseignants relancés sont **lues en premier** ; dès qu'elles sont lues, le dossier est vérifié de
   nouveau et le suivi de la relance se met à jour tout seul.

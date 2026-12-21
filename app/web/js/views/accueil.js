@@ -2,6 +2,7 @@
 // progression animés, « À faire maintenant » (liens directs), traitement en cours, raccourcis, activité récente.
 import { api, h, put, dateFR, dateTimeFR, duration, icon } from "../core.js";
 import { springCount, deltaChip, showDelta, emptyState } from "../motion.js";
+import { homeCard as deadlinesCard } from "./echeances.js";
 
 let timer;
 export function leave() { clearTimeout(timer); }
@@ -113,7 +114,8 @@ export async function render(main) {
       h("span.tl-when", dateTimeFR(o.at)), h("span.tl-kind", o.kind), h("span.tl-label", o.label)))),
     h("a.home-more", { href: "#/operations" }, "Tout le journal des opérations →")) : null;
 
-  put(main, h("div.home", heroEl, live, rings, todoEl, h("div.home-split", insightsEl, recent), shortcuts,
+  const deadlines = deadlinesCard(d.echeances, () => render(main));     // 3.26 (D-135) : échéances proches ou dépassées
+  put(main, h("div.home", heroEl, live, deadlines, rings, todoEl, h("div.home-split", insightsEl, recent), shortcuts,
     h("p.home-foot", h("span", "100 % local"), h("span", "chiffré"), h("span", "réversible"))));
 
   // suivi en direct du traitement OCR (texte seulement : la page ne bouge pas)

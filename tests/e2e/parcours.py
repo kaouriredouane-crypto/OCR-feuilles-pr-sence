@@ -1051,6 +1051,50 @@ def main(url, work, zip_for_server=None, legacy=False):
         shot(page, "52_meme_rib_deux_dossiers")
         page.evaluate("async (m) => { for (const [i] of m.ids) await fetch(`/api/teachers/${i}/overrides/rib`,"
                       " {method: 'DELETE', headers: {'X-CSRF-Token': m.tok, 'X-Requested-With': 'cd'}}); }", same)
+
+        # 3.26 (D-135) : échéances et rappels — calendrier de campagne (dates fictives), carte de l'Accueil, pastille,
+        # échéance dépassée en rouge puis reportée (journal), sauvegarde externe confirmée
+        import datetime as _dt
+        d0 = _dt.date.today()
+        page.goto(url + "/#/parametres?onglet=echeances")
+        expect(page.locator("h2", has_text="Calendrier de campagne")).to_be_visible()
+        for t, dd in (("Dépôt des dossiers (fictif)", d0 - _dt.timedelta(days=2)),
+                      ("Commission pédagogique (fictive)", d0 + _dt.timedelta(days=3)),
+                      ("État de paiement S2 (fictif)", d0 + _dt.timedelta(days=60))):
+            page.fill("#ech-title", t)
+            page.fill("#ech-date", dd.isoformat())
+            page.click("button:has-text(\"Ajouter l'échéance\")")
+            expect(page.locator(".ech-table tbody tr", has_text=t)).to_be_visible()
+        expect(page.locator(".ech-table tr.ech-late", has_text="Dépôt des dossiers")).to_be_visible()
+        shot(page, "55_calendrier_de_campagne")
+        page.click("a[data-tab=accueil]")
+        card = page.locator(".home-deadlines")
+        expect(card.locator(".ech-item.ko", has_text="Dépôt des dossiers (fictif)")).to_contain_text("dépassée depuis 2 jours")
+        expect(card.locator(".ech-item.av", has_text="Commission pédagogique (fictive)")).to_contain_text("dans 3 jours")
+        expect(card.locator(".ech-item", has_text="État de paiement S2")).to_have_count(0)        # trop loin
+        expect(page.locator(".nav a[data-tab=accueil] .nav-count.ech.late")).to_be_visible(timeout=30_000)
+        card.scroll_into_view_if_needed()
+        page.wait_for_timeout(400)
+        shot(page, "54_accueil_echeances")
+        card.locator(".ech-item", has_text="Dépôt des dossiers").locator("button", has_text="Reporter").click()
+        page.fill("#ech-new-date", (d0 + _dt.timedelta(days=1)).isoformat())
+        page.locator(".modal button", has_text="Reporter").click()
+        expect(page.locator(".toast.ok", has_text="Échéance reportée")).to_be_visible()
+        expect(card.locator(".ech-item.av", has_text="Dépôt des dossiers (fictif)")).to_contain_text("demain")
+        bk = card.locator(".ech-item[data-kind=sauvegarde]")
+        if bk.count():
+            bk.locator("button", has_text="Copiée hors du PC").click()
+            expect(page.locator(".toast.ok", has_text="sauvegarde copiée hors du PC")).to_be_visible()
+            expect(card.locator(".ech-item[data-kind=sauvegarde]")).to_have_count(0)
+        ops = page.evaluate("async () => (await (await fetch('/api/operations')).json()).rows.slice(0, 3).map((o) => o.label)")
+        print("échéances :", ops)
+        assert any("Échéance reportée : Dépôt des dossiers (fictif)" in o for o in ops), ops
+        # une échéance dépassée reste affichée : les contrôles d'accessibilité (fin du parcours) vérifient aussi le rouge
+        late = page.evaluate("""async (d) => { const tok = (await (await fetch('/api/session')).json()).csrf;
+            return (await fetch('/api/echeances', {method: 'POST', headers: {'Content-Type': 'application/json',
+                'X-CSRF-Token': tok, 'X-Requested-With': 'cd'}, body: JSON.stringify({title: 'Relevé des heures (fictif)',
+                date: d})})).status; }""", (d0 - _dt.timedelta(days=1)).isoformat())
+        assert late == 200, late
         page.goto(url + "/#/parametres?onglet=referentiels")
 
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au

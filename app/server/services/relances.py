@@ -307,7 +307,8 @@ def follow(db, rows, today=None):
         if stage in ("partielle", "retard") and esc and len(cyc) >= esc and late:
             stage = "sans_reponse"
         out[tid] = {"stage": stage, "label": STAGES[stage], "rang": len(cyc), "premiere": _fr(cyc[0]["created_at"]),
-                    "last": _fr(rel["created_at"]), "due": _fr(rel["due_date"]), "asked": asked, "left": left,
+                    "last": _fr(rel["created_at"]), "due": _fr(rel["due_date"]),
+                    "due_iso": rel["due_date"], "asked": asked, "left": left,
                     "received": len(got)}
     return out
 
@@ -588,7 +589,8 @@ def to_do(db, filters=None, today=None):
                 else "en attente"
         out.append({"teacher_id": r["id"], "nom": r["nom"], "prenom": r["prenom"], "departement": r["departement"],
                     "items": items, "email": mails.get(r["id"]), "last": f["last"] if f else None,
-                    "due": f["due"] if f else None, "state": st, "stage": f["stage"] if f else None,
+                    "due": f["due"] if f else None, "due_iso": f["due_iso"] if f else None,
+                    "state": st, "stage": f["stage"] if f else None,
                     "stage_label": f["label"] if f else None, "rang": f["rang"] if f else 0,
                     "premiere": f["premiere"] if f else None, "received": f["received"] if f else 0})
     return out

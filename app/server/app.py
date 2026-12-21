@@ -123,6 +123,7 @@ def create_app():
         bundles,
         dashboard,
         datadir,
+        deadlines,
         diagnostic,
         exports,
         fiche,
@@ -147,7 +148,7 @@ def create_app():
               periods.router, viewer.router, fiche.router, backups.router, dashboard.router, shares.router,
               referentials.router, operations.router, diagnostic.router, datadir.router, review.router,
               relances.router, watch.router, learning.router,
-              update.router, payment.router, year_close.router):
+              update.router, payment.router, year_close.router, deadlines.router):
         app.include_router(r, prefix="/api")
 
     # Les fichiers de l'interface sont servis sous /v/<version>/ : après une mise à jour, le navigateur ne peut

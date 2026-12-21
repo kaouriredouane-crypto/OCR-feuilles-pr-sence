@@ -1265,3 +1265,22 @@ qu'après validation de l'utilisateur.
   réponse » et anomalie « Relances sans réponse » (à vérifier, non bloquante pour le paiement). Seuil `escalade` dans
   Paramètres › Relances (0 à 10, 0 : jamais). Comme l'état dépend de la date du jour, cette anomalie est mise à jour à
   l'ouverture de l'Accueil, d'À traiter et des Relances (`anomalies.sync_relances`), pas par le calcul par dossier.
+
+### D-135 — Échéances et rappels sur l'Accueil (3.26.0, feuille de route n° 2, chantier 4 sur 6, réponses de l'utilisateur du 21/12/2026)
+- **Sources** (choix : sauvegarde externe, calendrier de campagne, échéances des relances ; pas les CIN qui expirent) :
+  `services/deadlines.py`. Aucune nouvelle table : calendrier (`echeances`), réglages (`rappels`), dernières
+  sauvegardes (`last_full_export`, `external_copy`) dans `settings`, suivie par le journal des opérations.
+- **Prévenance** (choix : 7 jours, réglable) : réglage général (0 à 90 j) et, pour le calendrier, délai propre à une
+  échéance (0 à 365 j).
+- **Échéance dépassée** (choix : reste en rouge) : affichée en rouge et en tête jusqu'à « Fait » ou « Reporter » ;
+  ajout, report (libellé « ancienne date → nouvelle date »), fait / à refaire, suppression = opérations du journal
+  (annulables) et entrées d'audit.
+- **Relances** : cycles en cours (D-134) « en attente » ou « en retard », regroupés par date limite ; une relance en
+  retard reste rouge jusqu'à la réponse ou la relance suivante.
+- **Sauvegarde externe** : l'application ne peut pas savoir qu'un fichier a quitté le PC. Le compteur (30 jours par
+  défaut, réglable 1 à 365) repart de la dernière **sauvegarde complète exportée par l'utilisateur** (les archives de
+  clôture d'année ne comptent pas) ou de la dernière confirmation « Copiée hors du PC ». Sans aucune : rappel rouge
+  « à faire » (seulement s'il y a des enseignants).
+- **Affichage** (choix : Accueil + pastille) : carte « Échéances » en haut de l'Accueil, pastille sur l'onglet Accueil
+  (rafraîchie toutes les 10 minutes et après chaque action). Rien n'est envoyé (pas de courriel, pas de notification
+  système).
