@@ -1138,7 +1138,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator(".modal button", has_text="Déplacer").click()
         expect(page.locator(".toast.ok", has_text="Les données sont maintenant")).to_be_visible(timeout=300_000)
         moving[0], moving[1] = False, time.time()
-        expect(page.locator("code.bk-path")).to_have_text(dest)
+        expect(page.locator("code.bk-path")).to_have_text(dest, timeout=120_000)   # un ancien toast peut rester visible
         expect(page.locator("#loc-back")).to_be_visible()
 
         # phase 2 (D-113) : diagnostic de l'installation (vrai processus de lecture + Tesseract) et rapport d'incident
@@ -1164,7 +1164,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator(".modal button", has_text="Déplacer").click()
         expect(page.locator(".toast.ok", has_text="Les données sont maintenant")).to_be_visible(timeout=300_000)
         moving[0], moving[1] = False, time.time()
-        expect(page.locator("code.bk-path")).to_have_text(loc["default"])
+        expect(page.locator("code.bk-path")).to_have_text(loc["default"], timeout=120_000)
         page.click("a[data-tab=enseignants]")
         expect(page.locator(".tabulator-row").first).to_be_visible()
 

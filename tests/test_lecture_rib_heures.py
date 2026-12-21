@@ -132,10 +132,18 @@ def test_heures_sans_hsem_ni_semaines_rien_de_deduit():
 
 # ------------------------------------------------------------------ lecture réelle (image fictive)
 def _font():
+    """Police identique sur tous les systèmes (Vera, livrée avec reportlab), sinon une police du système."""
     import glob
     import os
-    for f in (glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True)
-              + [os.path.join(os.environ.get("WINDIR", "C:\\Windows"), "Fonts", "arial.ttf")]):
+    cands = []
+    try:
+        import reportlab
+        cands.append(os.path.join(os.path.dirname(reportlab.__file__), "fonts", "Vera.ttf"))
+    except ImportError:
+        pass
+    cands += (glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True)
+              + [os.path.join(os.environ.get("WINDIR", "C:\\Windows"), "Fonts", "arial.ttf")])
+    for f in cands:
         if os.path.isfile(f):
             return f
     return None
@@ -147,10 +155,9 @@ def test_troisieme_lecture_reelle_ligne_du_rib():
     import io
     import re
 
-    from PIL import Image, ImageDraw, ImageFilter, ImageFont
-
     from conftest import TESSDATA
     from ocr_dossiers import reader
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
     reader.set_tessdata(TESSDATA)
     f = _font()
     if not f:
@@ -167,6 +174,13 @@ def test_troisieme_lecture_reelle_ligne_du_rib():
     im.save(buf, "PNG")
     p = reader.read_img(buf.getvalue())[0]
     assert p["ribv"] == reader.RIB_VERSION
-    assert RIB1 in re.sub(r"\D", "", p.get("rib_text") or ""), p.get("rib_text")
+    if RIB1 not in re.sub(r"\D", "", p.get("rib_text") or ""):
+        # diagnostic : lignes lues et relecture sans le filet d'exception
+        lignes = [[w["t"] for w in ln.get("words", [])] for ln in p.get("lines") or []]
+        try:
+            brut = repr(reader._rib_lines(p.get("image"), p.get("lines")))
+        except Exception as e:
+            brut = f"exception {type(e).__name__}: {e}"
+        pytest.fail(f"3e lecture : {p.get('rib_text')!r} ; relecture : {brut} ; lignes : {lignes}")
     v, s, _n = _check([dict(p, typ="RIB", file="rib.png")])
     assert v == RIB1 and s == 100
