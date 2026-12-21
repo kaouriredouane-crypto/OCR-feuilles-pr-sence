@@ -149,6 +149,18 @@ def _font():
     return None
 
 
+def _tessdata_ascii(path):
+    """Comme l'application (paths.tessdata_dir, D-107) : sous Windows, Tesseract refuse un chemin avec accents ; on
+    prend le nom court du dossier. Le test crée un nouveau moteur (eng, ligne unique) : il lui faut un chemin valide."""
+    import sys
+    if sys.platform != "win32" or path.isascii():
+        return path
+    import ctypes
+    buf = ctypes.create_unicode_buffer(1024)
+    n = ctypes.windll.kernel32.GetShortPathNameW(path, buf, 1024)
+    return buf.value if n and buf.value.isascii() else path
+
+
 @pytest.mark.ocr
 def test_troisieme_lecture_reelle_ligne_du_rib():
     """Image floue d'un RIB fictif : la relecture ciblée des lignes chiffrées retrouve exactement les 24 chiffres."""
@@ -158,7 +170,7 @@ def test_troisieme_lecture_reelle_ligne_du_rib():
     from conftest import TESSDATA
     from ocr_dossiers import reader
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
-    reader.set_tessdata(TESSDATA)
+    reader.set_tessdata(_tessdata_ascii(TESSDATA))
     f = _font()
     if not f:
         pytest.skip("aucune police disponible pour dessiner l'image fictive")
