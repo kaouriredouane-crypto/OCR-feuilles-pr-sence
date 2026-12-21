@@ -1,6 +1,7 @@
 // Onglet Revue rapide (3.17, D-126) : un champ à la fois, pour tous les dossiers où sa valeur est « à vérifier ».
 // Entrée = enregistrer la valeur affichée (acceptée ou corrigée) ; ↓ / J = passer ; ↑ / K = revenir ; C = corriger ;
 // F = ouvrir la fiche ; 1 à 9 = choisir dans la liste. Chaque enregistrement est une correction annulable (journal).
+import { renderHoursCard } from "./cloture.js";
 import { api, h, fill, put, toast, showError, filterQuery, getFilters, pill } from "../core.js";
 import { emptyState } from "../motion.js";
 
@@ -21,10 +22,12 @@ export async function render(main) {
   const p = new URLSearchParams(location.hash.split("?")[1] || "");
   if (p.get("champ")) field = p.get("champ");
   sumCard = h("div.card"); workCard = h("div.card.revue");
+  const hoursCard = h("div.card#heures-card", { hidden: true });
   put(main, h("h1", "Revue rapide"),
     h("p.muted", "Les valeurs « à vérifier » d'un même champ, dossier après dossier, avec l'extrait de la pièce. Les dossiers les plus ",
       "proches d'être complets passent d'abord ; les dossiers déjà validés ne sont pas proposés. Le filtre global s'applique."),
-    sumCard, workCard);
+    hoursCard, sumCard, workCard);
+  renderHoursCard(hoursCard).catch(showError);
   leave();
   keyHandler = onKey;
   document.addEventListener("keydown", keyHandler);

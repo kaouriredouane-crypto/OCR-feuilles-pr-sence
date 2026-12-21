@@ -33,6 +33,8 @@ KPIS = {
     "complets": ("Dossiers complets", "Dossiers", lambda r, c: bool(r["traite_le"]) and not _missing(r)),
     "incomplets": ("Dossiers incomplets", "Dossiers", lambda r, c: bool(r["traite_le"]) and bool(_missing(r))),
     "valides": ("Dossiers validés", "Dossiers", lambda r, c: any(b.startswith("Validé") for b in r["badges"])),
+    "heures_a_confirmer": ("Heures à confirmer (nouvelle année)", "Dossiers",
+                           lambda r, c: "Validé – heures à confirmer" in r["badges"]),
     "valide_modifie": ("Validés puis modifiés", "Dossiers", lambda r, c: "Validé puis modifié" in r["badges"]),
     "corriges": ("Corrigés à la main", "Dossiers", lambda r, c: "Corrigé" in r["badges"]),
     "score_faible": ("Score de fiabilité sous le seuil", "Dossiers", lambda r, c: r.get("_row") == "jaune"),

@@ -75,6 +75,8 @@ def fiche(db, tid):
     v = db.one("SELECT * FROM validation WHERE teacher_id=? AND active=1", (tid,))
     changed = OV.changed_since_validation(db, tid)
     from ocr_dossiers import config as C
+
+    from ..services import year_close as YC
     out = {
         "teacher": t, "si": display_si(loads(rec["raw_json"], {}) if rec else {}, loads(m["mapping_json"], {}) if m else {}),
         "values": {k: R.fmt(vals.get(k)) for k in R.OCR_FIELDS if k != "obs"},
@@ -88,6 +90,8 @@ def fiche(db, tid):
                      if db.val("SELECT state FROM anomaly WHERE fingerprint=?", (f"{tid}|rattachement|{d}",)) != "ignorée"],
         "doc_labels": C.DOC_LABEL, "doc_types": RC.doc_types(), "field_types": RC.FIELD_TYPES,
         "validation": ({"at": v["validated_at"], "comment": v["comment"],
+                        "hours_only": YC.hours_only([k for k, _b, _n in (changed or [])], v["validated_at"],
+                                                    YC.current_closure(db)),
                         "changes": [{"field": R.OCR_LABELS.get(k, k), "before": b, "now": n} for k, b, n in (changed or [])]}
                        if v else None),
         "autorisations": {"annee_courante": cur, "verdict": av, "etat": ae, "historique": hist or [],

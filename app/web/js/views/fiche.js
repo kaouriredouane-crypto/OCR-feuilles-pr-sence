@@ -69,7 +69,7 @@ function renderLeft(left) {
         h("span.muted.small", i >= 0 ? `${i + 1} / ${o.length}` : ""),
         h("button", { onclick: () => go(1), title: "Dossier suivant (J)", "aria-label": "Dossier suivant", disabled: i < 0 || i >= o.length - 1 }, "▶")),
       h("p", [t.departement, t.pole, t.grade_si && `Grade SI : ${t.grade_si}`, t.statut_si].filter(Boolean).join(" · ")),
-      h("div", (F.validation ? [F.validation.changes.length ? "Validé puis modifié" : "Validé"] : []).concat(F.corrected.length ? ["Corrigé"] : []).map(badge)),
+      h("div", (F.validation ? [F.validation.hours_only ? "Validé – heures à confirmer" : F.validation.changes.length ? "Validé puis modifié" : "Validé"] : []).concat(F.corrected.length ? ["Corrigé"] : []).map(badge)),
       h("p.small.muted", F.computed_at ? `Pièces analysées le ${dateTimeFR(F.computed_at)} · score de fiabilité ${F.score ?? "—"} %` : "Pas encore traité par l'OCR."),
       validationBox(),
       qualityBanner(),
@@ -130,8 +130,9 @@ function validationBox() {
   if (F.validation) {
     return h("div.notice" + (F.validation.changes.length ? ".bleu" : ""),
       h("b", `Validé le ${dateFR(F.validation.at)}`), F.validation.comment ? ` – ${F.validation.comment}` : "",
+      F.validation.hours_only ? h("div.small", h("b", "Nouvelle année : "), "l'autorisation a apporté de nouvelles heures, à relire puis confirmer.") : null,
       F.validation.changes.length ? h("div.small", "Modifié depuis la validation : " + F.validation.changes.map((c) => `${c.field} (${c.before || "vide"} → ${c.now || "vide"})`).join(" ; ")) : null,
-      h("div.row", { style: "margin-top:.4rem" }, h("button", { onclick: validate }, F.validation.changes.length ? "Valider de nouveau" : "Mettre à jour la validation"),
+      h("div.row", { style: "margin-top:.4rem" }, h("button", { onclick: validate }, F.validation.hours_only ? "Confirmer les heures" : F.validation.changes.length ? "Valider de nouveau" : "Mettre à jour la validation"),
         h("button.danger", { onclick: async () => { if (await confirmBox("Retirer la validation", "Le dossier ne sera plus marqué validé.", "Retirer", true)) { F = await api(`/teachers/${tid}/validation`, { method: "DELETE" }); renderLeft(document.querySelector(".fiche-left")); } } }, "Retirer la validation")));
   }
   return h("div.row", { style: "margin-top:.4rem" }, h("button.primary", { onclick: validate, title: "Ctrl + Entrée" }, "✓ Valider le dossier"));

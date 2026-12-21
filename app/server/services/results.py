@@ -127,6 +127,8 @@ def grid_rows(db, filters=None):
     aut = authorizations.all_by_teacher(db)
     from . import relances as RL
     last_rel = RL.last_by_teacher(db)
+    from . import year_close as YC
+    closure = YC.current_closure(db)
     mapping = {}
     if f.get("with_si", True):
         m = db.one("SELECT mapping_json FROM field_mapping WHERE is_current=1 ORDER BY id DESC LIMIT 1")
@@ -158,8 +160,13 @@ def grid_rows(db, filters=None):
         val_changed = False
         if t["id"] in validated:
             snap = loads(validated[t["id"]]["snapshot_json"], {})
-            val_changed = any(str(snap.get(k, "")) != str(fmt(vals.get(k)) or "") for k in snap)
-            badges.append("Validé puis modifié" if val_changed else "Validé")
+            diff = [k for k in snap if str(snap.get(k, "")) != str(fmt(vals.get(k)) or "")]
+            val_changed = bool(diff)
+            if YC.hours_only(diff, validated[t["id"]]["validated_at"], closure):   # 3.23 : nouvelle autorisation
+                badges.append(YC.BADGE)
+                val_changed = False
+            else:
+                badges.append("Validé puis modifié" if val_changed else "Validé")
         if corrected:
             badges.append("Corrigé")
         if t["id"] in act_cur:

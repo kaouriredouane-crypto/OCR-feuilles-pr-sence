@@ -24,6 +24,10 @@ ITEMS = {
     "cin": {"fr": "Copie de la carte nationale d'identité (CIN), recto et verso",
             "ar": "نسخة من البطاقة الوطنية للتعريف (الوجهان)",
             "en": "Copy of your national identity card (CIN), both sides"},
+    "cin_expiree": {"fr": "Copie de votre nouvelle carte nationale d'identité (CIN), recto et verso : la carte reçue "
+                          "a expiré",
+                    "ar": "نسخة من بطاقتكم الوطنية للتعريف الجديدة (الوجهان) : البطاقة المتوصل بها منتهية الصلاحية",
+                    "en": "Copy of your new national identity card (CIN), both sides: the card received has expired"},
     "cv": {"fr": "Curriculum vitae (CV) à jour", "ar": "سيرة ذاتية محينة", "en": "Up-to-date curriculum vitae (CV)"},
     "diplome": {"fr": "Copie du diplôme", "ar": "نسخة من الشهادة", "en": "Copy of your degree certificate"},
     "contrat": {"fr": "Contrat de vacation signé par vous et légalisé",
@@ -124,6 +128,8 @@ def items_from(get, st, notes, aut_etat):
     out = []
     if "CIN" in miss and get("cin") in EMPTY:
         out.append("cin")
+    elif any(str(n).startswith("CIN expirée") for n in notes or []):     # 3.23 (D-132) : CIN gardée si non expirée
+        out.append("cin_expiree")
     if "CV" in miss and get("cv") in EMPTY:
         out.append("cv")
     if "Diplôme" in miss and get("diplome_ok") in EMPTY:
@@ -394,14 +400,18 @@ def emails(db):
 
 
 def to_do(db, filters=None, today=None):
-    """Dossiers traités, non validés, avec au moins une pièce à fournir ; dernière relance et son état."""
+    """Dossiers traités, non validés (ou validés l'an dernier : D-132), avec au moins une pièce à fournir ; dernière
+    relance et son état."""
     from .results import grid_rows
     rows = grid_rows(db, dict(filters or {}, with_si=False))
     last = last_by_teacher(db)
     mails = emails(db)
+    from .year_close import current_closure
+    clo = current_closure(db)
     out = []
     for r in rows:
-        if r["valide_le"]:
+        # validé : rien à demander… sauf s'il l'a été avant la clôture qui a ouvert l'année (autorisation à présenter)
+        if r["valide_le"] and not (clo and r["valide_le"] <= clo["at"]):
             continue
         items = items_of_row(r)
         if not items:

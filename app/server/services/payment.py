@@ -110,7 +110,10 @@ def reasons(row, s):
     """Raisons pour lesquelles un dossier n'est pas (encore) payable ; liste vide = payable."""
     out = []
     b = row.get("badges") or []
-    if "Validé puis modifié" in b:
+    from .year_close import BADGE
+    if BADGE in b:
+        out.append("heures de la nouvelle autorisation à confirmer")
+    elif "Validé puis modifié" in b:
         out.append("modifié après validation : à valider de nouveau")
     elif "Validé" not in b:
         out.append("dossier non validé")

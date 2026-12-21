@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.23.0 — clôture d'année
+- **Périodes › Clôture de l'année** : quand l'année est terminée, clôturez-la (en tapant l'année pour confirmer).
+  Vos données sont sauvegardées, l'année est figée dans une archive en lecture seule (consultable, exportable en
+  Excel) et un fichier d'archive chiffré est créé ; l'application passe à l'année suivante.
+- Tout ce qui a été fourni reste valable : **seule l'autorisation de la nouvelle année est à présenter**. Les relances
+  la demandent aussi aux dossiers validés l'an dernier ; une CIN expirée est redemandée.
+- Les validations sont gardées. Quand l'autorisation de la nouvelle année arrive avec de nouvelles heures, le dossier
+  passe « Validé – heures à confirmer » : confirmez les heures (onglet Revue ou fiche) avant de payer.
+- La clôture s'annule depuis le journal des opérations tant que rien n'a été fait dans la nouvelle année.
+
 ## 3.22.0 — export prêt pour paiement
 - **Paramètres › Paiement** : saisissez le taux horaire de chaque grade (et, si vous le souhaitez, le titre de l'état et
   les cadres de signature).
