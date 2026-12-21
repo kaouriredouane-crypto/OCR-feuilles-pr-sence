@@ -338,8 +338,9 @@ def contract_status(cpages, nom, notes):
     return "Oui – signature et légalisation à vérifier", "AV", sp
 
 
-def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gtable=None):
-    """files_pages : [(nom_fichier, pages|{'erreur'})]. Renvoie (valeurs, confiances, notes, détail)."""
+def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gtable=None, si_rib=None):
+    """files_pages : [(nom_fichier, pages|{'erreur'})]. si_rib : RIB de l'extrait SI (3.28, D-137 : seconde lecture).
+    Renvoie (valeurs, confiances, notes, détail)."""
     notes, detail = [], []
     pages = []
     for fname, pg in files_pages:
@@ -588,7 +589,7 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
 
     # ---- RIB (score spécifique)
     from . import rib as RIBM
-    vals["rib"], vals["rib_score"], rnotes = RIBM.check(pages, nom, prenom, tokens, _tok_match)
+    vals["rib"], vals["rib_score"], rnotes = RIBM.check(pages, nom, prenom, tokens, _tok_match, si_rib)
     notes.extend(rnotes)
     vals["banque"], vals["_banque_etat"], bnote = RIBM.bank(vals["rib"], vals["rib_score"], pages)
     if bnote:

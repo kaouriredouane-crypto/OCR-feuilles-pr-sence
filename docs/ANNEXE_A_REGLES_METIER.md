@@ -29,7 +29,8 @@ Chaque règle a été demandée ou validée par l'utilisateur. Les tests corresp
 - Avant l'OSD, une page légèrement de travers (inclinaison estimée entre 0,8° et 8°) est redressée (3.9,
   [tests/test_redressement.py]) ; l'angle est gardé par page (`skew`) pour la visionneuse.
 - Cache des lectures par empreinte du fichier (+ version de lecture) : un fichier déjà lu n'est jamais relu ;
-  seules les pages concernées par une nouvelle détection (signatures v3, RIB v1) sont relues.
+  seules les pages concernées par une nouvelle détection (signatures v3, RIB v2) sont relues ; en 3.28 (RIB v2)
+  les fichiers qui contiennent une page bancaire sont relus une fois (3ᵉ lecture de la ligne du RIB).
 - Arabe : l'OCR peut rendre les mots à l'envers ; normalisation des formes de alif/hamza/ta marbuta/ya.
 
 ## A3. Classement des pages (type de pièce)
@@ -115,10 +116,17 @@ pièces officielles, la plus récente ; chaque conflit est écrit dans les obser
 
 ## A7. Autorisation (N–R)
 - Année universitaire « 20xx-20xx » ; heures en clair (FR/AR) ; **cohérence obligatoire : total = heures/semaine ×
-  semaines**, sinon les trois valeurs sont rejetées et signalées.
+  semaines** [tests/test_lecture_rib_heures.py] (3.28, D-137, accord de l'utilisateur du 21/12/2026) :
+  - les trois valeurs lues et cohérentes → certaines ;
+  - sinon, une **autre combinaison cohérente** est cherchée parmi tous les nombres lus pour chaque champ
+    (1 ≤ h/sem ≤ 40, 1 ≤ semaines ≤ 52) : retenue « lue » (70 %) si elle est unique, orange s'il y en a plusieurs,
+    avec la note « combinaison cohérente retenue parmi les nombres lus » ;
+  - sinon, le **total est déduit** = heures/semaine × semaines, **en orange** avec une note « à vérifier » (si un total
+    incohérent avait été lu, heures/semaine et semaines passent aussi en orange) ;
+  - un total lu seul (sans heures/semaine ni semaines) n'est jamais complété.
 - Formulaire arabe manuscrit : lecture des zones à gauche des libellés imprimés (encre bleue isolée) ; valeurs
   acceptées seulement plausibles et cohérentes ; sinon cases vides **orange** + « Autorisation présente – heures à
-  saisir manuellement ». Rien n'est deviné.
+  saisir manuellement ». Heures/semaine et semaines ne sont jamais devinées (seul le total peut être calculé, ci-dessus).
 - Encadrants de stage (« encadrement des stagiaires ») : O, P, Q = « N/A – Encadrement ».
 - Date N = date valide la plus récente de l'autorisation ; dates futures ou < 2000 rejetées et signalées.
 
@@ -170,7 +178,16 @@ pièces officielles, la plus récente ; chaque conflit est écrit dans les obser
 - **Score RIB 100 %** = clé exacte **ET** au moins deux lectures indépendantes concordantes (RIB + IBAN, deux passes
   OCR — la 2ᵉ passe est faite sur image binarisée avec le modèle `eng` —, deux pages/pièces) ou PDF numérique,
   **ET** nom du titulaire retrouvé (nom collé à un mot voisin accepté ; prénom exact + nom à ≥ 75 % accepté).
+  Lectures indépendantes (3.28, D-137) : en plus des deux passes, une **3ᵉ lecture ciblée de la ligne du RIB**
+  (recadrée sur les seuls groupes de chiffres, agrandie, chiffres uniquement) compte comme lecture indépendante ; le
+  **RIB de l'extrait SI** (24 chiffres, clé exacte, pas en notation scientifique) compte comme 2ᵉ lecture : une lecture
+  unique **identique** au RIB du SI, clé exacte et titulaire retrouvé, passe à 100 % (« identique au RIB de l'extrait
+  SI ») ; s'ils diffèrent, rien ne change (70 %, écart SI signalé).
   **70 %** = à vérifier (une seule lecture, chiffre complété, deux RIB différents, titulaire non retrouvé).
+  **Clé fausse corrigée** (3.28) : si **un seul chiffre** changé rend la clé exacte **et** que cette valeur est
+  confirmée par le RIB du SI ou par une autre lecture (fausse elle aussi, mais différente) menant à la même valeur,
+  elle est proposée à **70 %** (« un seul chiffre corrigé grâce à la clé RIB… à vérifier sur la pièce ») ; jamais
+  100 % par ce chemin. Sans confirmation, ou si plusieurs valeurs sont possibles : 0 % comme avant.
   **0 %** = clé fausse (« … (clé invalide) »), illisible, ou pas de RIB (« Non », ajouté aux pièces manquantes).
 - **Banque** = code banque (liste Bank Al-Maghrib, 60 codes dont 27 Banque Populaire régionales) recoupé avec le
   nom écrit sur la pièce ; vert si certain, orange si RIB incertain sans nom lisible, code inconnu ou nom différent.

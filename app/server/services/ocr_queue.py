@@ -484,6 +484,14 @@ class OcrRunner:
 
 
 # ----------------------------------------------------------------------- analyse + enregistrement
+def _si_rib(db, teacher_id):
+    """RIB du dernier extrait SI (3.28, D-137 : seconde lecture du RIB) ; ignoré s'il a perdu ses chiffres (Excel)."""
+    from .formatting import rib_is_scientific
+    r = db.one("SELECT mapped_json FROM si_record WHERE teacher_id=? ORDER BY import_id DESC LIMIT 1", (teacher_id,))
+    v = (loads(r["mapped_json"], {}) or {}).get("rib") if r else None
+    return None if not v or rib_is_scientific(v) else str(v)
+
+
 def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, today=None):
     db = state.db
     t = db.one("SELECT * FROM teacher WHERE id=?", (teacher_id,))
@@ -492,7 +500,8 @@ def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, tod
     from .reclass import forced_classification  # types de page imposés à la main (D-087)
     with forced_classification(db, docs, pages_by_doc):
         vals, doubtful, notes, detail = engine.analyse_teacher(t["nom"] or "", t["prenom"] or "", files_pages, possible,
-                                                               today or dt.date.today(), t["grade_si"] or "", gtable)
+                                                               today or dt.date.today(), t["grade_si"] or "", gtable,
+                                                               si_rib=_si_rib(db, teacher_id))
     ts = now_iso()
     typ_of = {(f, p): lab for f, p, lab, *_ in detail}
     label_to_typ = {v: k for k, v in C.DOC_LABEL.items()}

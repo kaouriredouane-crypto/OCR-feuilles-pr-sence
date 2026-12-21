@@ -581,12 +581,15 @@ def autorisation_fields(page):
         "semaines": [r"(?:nombre de semaines|nb semaines)\D{0,10}(\d{1,2})", r"(\d{1,2})\s*semaines",
                      r"عدد الأسابيع\D{0,10}(\d{1,2})"],
     }
+    cands = {}                      # 3.28 (D-137) : tous les nombres lus pour chaque champ, dans l'ordre
     for k, ps in pats.items():
         for p in ps:
-            mm = rx(p).search(t)
-            if mm:
-                res[k] = (int(mm.group(1)), LU)
-                break
+            for mm in rx(p).finditer(t):
+                v = int(mm.group(1))
+                if v not in cands.setdefault(k, []):
+                    cands[k].append(v)
+        if cands.get(k):
+            res[k] = (cands[k][0], LU)
     # zones manuscrites (formulaire arabe) — n'utilise que des valeurs plausibles
     z = page.get("zones") or {}
 
@@ -612,15 +615,35 @@ def autorisation_fields(page):
                 if ds:
                     res["date"] = (max(ds), DOUTE)
     # cohérence : total = heures/semaine × semaines
-    if all(k in res for k in ("total_h", "h_sem", "semaines")):
-        if res["total_h"][0] == res["h_sem"][0] * res["semaines"][0]:
-            for k in ("total_h", "h_sem", "semaines"):
-                res[k] = (res[k][0], SURE)
+    hk = ("total_h", "h_sem", "semaines")
+    if all(k in res for k in hk) and res["total_h"][0] == res["h_sem"][0] * res["semaines"][0]:
+        for k in hk:
+            res[k] = (res[k][0], SURE)
+    elif "h_sem" in res and "semaines" in res:
+        # 3.28 (D-137, accord du 21/12/2026) : d'abord une autre combinaison cohérente parmi les nombres lus, puis, à
+        # défaut, le total calculé (h/sem × semaines), à vérifier (orange)
+        combos = [(tt, h, w) for tt in cands.get("total_h", []) for h in cands["h_sem"] for w in cands["semaines"]
+                  if 1 <= h <= 40 and 1 <= w <= 52 and tt == h * w]
+        lu = res["total_h"][0] if "total_h" in res else None
+        if combos:                  # les valeurs lues en premier ne concordaient pas : une autre combinaison concorde
+            c = DOUTE if len(set(combos)) > 1 else LU
+            res["total_h"], res["h_sem"], res["semaines"] = ((combos[0][0], c), (combos[0][1], c), (combos[0][2], c))
+            res["notes"].append(f"heures : combinaison cohérente retenue parmi les nombres lus "
+                                f"({combos[0][0]} = {combos[0][1]} × {combos[0][2]})")
         else:
-            res["notes"].append(f"heures incohérentes ({res['total_h'][0]} ≠ {res['h_sem'][0]} × "
-                                f"{res['semaines'][0]})")
-            for k in ("total_h", "h_sem", "semaines"):
-                res.pop(k)
+            h, w = res["h_sem"][0], res["semaines"][0]
+            if lu is not None:
+                res["notes"].append(f"heures incohérentes ({lu} ≠ {h} × {w}) : total retenu = {h} × {w} = {h * w}, "
+                                    "à vérifier")
+                res["h_sem"], res["semaines"] = (h, DOUTE), (w, DOUTE)    # on ne sait pas lequel est faux
+            else:
+                res["notes"].append(f"total des heures non lu : calculé {h} × {w} = {h * w}, à vérifier")
+            res["total_h"] = (h * w, DOUTE)
+    elif all(k in res for k in hk):
+        res["notes"].append(f"heures incohérentes ({res['total_h'][0]} ≠ {res['h_sem'][0]} × "
+                            f"{res['semaines'][0]})")
+        for k in hk:
+            res.pop(k)
     # date
     if "date" not in res:
         all_d = find_dates(text)

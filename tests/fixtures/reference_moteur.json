@@ -1192,7 +1192,8 @@
     ],
     "notes": [
      "Pièces manquantes : Contrat, Attestation Ordre/travail",
-     "Autorisation présente – heures à saisir manuellement"
+     "Autorisation : total des heures non lu : calculé 4 × 12 = 48, à vérifier",
+     "À vérifier : Total heures"
     ],
     "valeurs": {
      "_banque_etat": "OK",
@@ -1214,11 +1215,11 @@
      "piece_i": "Autorisation",
      "rib": "007450000012345678901285",
      "rib_score": 100,
-     "score": 56,
+     "score": 59,
      "secteur": "Public",
      "semaines": 12,
      "specialite": "Soins infirmiers",
-     "total_h": null
+     "total_h": 48
     }
    }
   }
