@@ -1,5 +1,12 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.28.1 — compte rendu d'import
+- **Imports › Compte rendu d'import** (et lien « voir le compte rendu » du dossier surveillé) : pour chaque import de
+  pièces, les enseignants concernés, les pièces reçues (nouvelle, nouvelle version, déplacée ou renommée, disparue) et
+  l'effet de la lecture comparé à l'état d'avant l'import (pièce reçue, RIB 70 % → 100 %, contrat devenu conforme…,
+  reculs en rouge).
+- Filtres : devenus complets, encore incomplets, en recul, lecture en attente ; export Excel (sans CIN ni RIB).
+
 ## 3.28.0 — lecture plus fiable du RIB et des heures
 - **RIB** : une 3ᵉ lecture ciblée de la ligne du RIB (chiffres seuls, image agrandie) ; le **RIB de l'extrait SI**
   compte comme seconde lecture : s'il est identique (clé exacte, titulaire retrouvé), le RIB passe à **100 %**.

@@ -928,6 +928,21 @@ def main(url, work, zip_for_server=None, legacy=False):
                 break
             page.wait_for_timeout(1000)
         assert j.get("scope") == "sélection" and j.get("state") == "terminé", j
+        # 3.28.1 (D-138) : compte rendu de l'import — enseignant concerné, pièce reçue, effet de la lecture
+        wc.locator("a", has_text="voir le compte rendu").click()
+        ir = page.locator("#import-report")
+        row = ir.locator("tr", has_text="FICTIF Youssef")
+        expect(row).to_be_visible(timeout=30_000)
+        expect(row).to_contain_text("nouvelle")
+        expect(row).to_contain_text("Contrat_FICTIF_Youssef_signe.pdf")
+        expect(row).not_to_contain_text("lecture de ces pièces n'est pas encore faite")
+        expect(ir.locator("button.chip", has_text="Tous (1)")).to_be_visible()
+        ir.evaluate("e => e.scrollIntoView({ block: 'start' })")
+        shot(page, "57_compte_rendu_import")
+        with page.expect_download() as dl:
+            ir.locator("a", has_text="Exporter (Excel)").click()
+        assert dl.value.suggested_filename.startswith("Compte_rendu_import_"), dl.value.suggested_filename
+        wc = page.locator("#watch-card")
         page.fill("#wt-folder", "")                                 # surveillance arrêtée pour la suite
         wc.locator("button", has_text="Enregistrer").click()
         expect(page.locator(".toast.ok", has_text="Surveillance enregistrée")).to_be_visible()

@@ -236,3 +236,38 @@ def reserve_scan():
         res = RSV.detect(st)
         op["label"] += f" ({res['auto']} rattaché(s), {res['proposals']} proposition(s))"
     return res
+
+
+# ---- compte rendu d'import (3.28.1, D-138)
+@router.get("/import-reports")
+def import_reports():
+    from ..services import import_report as IR
+    return IR.bundles(get_state().db)
+
+
+@router.get("/import-reports/{bid}")
+def import_report(bid: int):
+    from ..services import import_report as IR
+    return IR.report(get_state().db, bid)
+
+
+@router.get("/import-reports/{bid}/excel")
+def import_report_excel(bid: int):
+    import datetime as dt
+
+    from fastapi.responses import FileResponse
+    from starlette.background import BackgroundTask
+
+    from ..services import import_report as IR
+    from ..services import operations as OPS
+    db = get_state().db
+    rep = IR.report(db, bid)
+    name = f"Compte_rendu_import_{bid}_{dt.date.today().strftime('%Y-%m-%d')}.xlsx"
+    out = os.path.join(tmp_dir(), os.urandom(6).hex() + "-" + name)
+    IR.to_xlsx(rep, out)
+    OPS.log(db, "export", f"Compte rendu de l'import « {rep['bundle']['filename']} » exporté (Excel)",
+            reason="le fichier a quitté l'application")
+    audit(db, "compte rendu d'import exporté", "source_bundle", bid, {"enseignants": len(rep["teachers"])})
+    cleanup = BackgroundTask(lambda: os.remove(out) if os.path.exists(out) else None)
+    return FileResponse(out, filename=name, background=cleanup,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

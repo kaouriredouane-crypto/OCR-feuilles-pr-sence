@@ -114,7 +114,8 @@ async function refresh(force = false) {
             try { await api("/watch/ignore", { method: "POST", body: { name: z.name, size: z.size } }); await refresh(); } catch (err) { showError(err); }
           } }, "Écarter"))))))) : null,
     li && (li.message || li.job_id) ? h("div.notice" + (li.job_id ? "" : ".warn"), li.job_id
-      ? [`Dernier import : lecture de ${li.teachers} dossier(s) lancée — `, h("a", { href: "#/traitement" }, "voir Traitement OCR"), "."]
+      ? [`Dernier import : lecture de ${li.teachers} dossier(s) lancée — `, h("a", { href: "#/traitement" }, "voir Traitement OCR"),
+        " ; ", h("a", { href: `#/imports?compte-rendu=${li.bundle_id}` }, "voir le compte rendu"), "."]
       : li.message) : null);
 }
 
