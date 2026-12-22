@@ -3,6 +3,7 @@ import { api, h, toast, showError, confirmBox, modal, dateTimeFR, sizeFR, fill, 
 import { closePreview } from "../preview.js";
 import { cards, renderUnassigned, renderReserve, stopReserveTimer } from "./imports_files.js";
 import { renderWatch, leaveWatch } from "./watch.js";
+import { renderImportReport } from "./import_report.js";
 
 let ctx, pollTimer;
 
@@ -12,15 +13,17 @@ export async function render(main, context) {
   ctx = context;
   put(main, h("h1", "Imports"));
   const siCard = h("div.card"), zipCard = h("div.card");
-  const watchCard = h("div.card#watch-card");
-  put(main, h("div.grid2", siCard, zipCard), watchCard);
+  const watchCard = h("div.card#watch-card"), repCard = h("div.card#import-report");
+  put(main, h("div.grid2", siCard, zipCard), watchCard, repCard);
   const histCard = h("div.card"), dupCard = h("div.card"), unCard = h("div.card"), migCard = h("div.card"), qCard = h("div.card");
   const resCard = h("div.card");
-  Object.assign(cards, { hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard, res: resCard });
+  Object.assign(cards, { rep: repCard, hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard, res: resCard });
   put(main, histCard, qCard, dupCard, unCard, resCard, migCard);
   renderSiStart(siCard);
   renderZip(zipCard);
   renderWatch(watchCard);
+  const want = new URLSearchParams(location.hash.split("?")[1] || "").get("compte-rendu");
+  renderImportReport(repCard, want).then(() => { if (want) repCard.scrollIntoView({ block: "start" }); });
   renderHistory(histCard);
   renderQuality(qCard);
   renderDuplicates(dupCard);
@@ -263,6 +266,7 @@ async function poll(id, status, card) {
     toast(un ? `Pièces importées. ${un} fichier(s) non attribué(s) au total : voir la liste en bas de page.`
       : "Pièces importées et toutes rattachées.", "ok");
     renderUnassigned(cards.un);
+    renderImportReport(cards.rep, b.id);
     offerProcessing();
   }
 }

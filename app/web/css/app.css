@@ -895,3 +895,16 @@ a.ech-title { font-weight: 700; color: var(--text); }
 .cv-arch { margin: .25rem 0 .75rem 1.2rem; }
 .cv-erase { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--ko-text); border-radius: 10px; }
 .cv-erase input { font-family: monospace; letter-spacing: .08em; }
+
+/* compte rendu d'import (3.28.1) */
+.ir-filters { margin: .5rem 0; flex-wrap: wrap; gap: .35rem; }
+button.chip.active { background: var(--primary); color: var(--surface); }
+.ir-pieces, .ir-eff { margin: 0; padding-left: 1rem; }
+.ir-eff .ir-up { color: var(--ok-text); }
+.ir-eff .ir-down { color: var(--ko-text); font-weight: 600; }
+[data-theme="sombre"] .ir-eff .ir-up { color: #8fdca3; }
+[data-theme="sombre"] .ir-eff .ir-down { color: #ffa3ae; }
+.ir-table td { vertical-align: top; }
+.ir-others { margin-top: .6rem; }
+[data-theme="sombre"] button.chip.active { background: #9cc7f0; color: #0e100f; }
+#import-report { scroll-margin-top: 90px; }

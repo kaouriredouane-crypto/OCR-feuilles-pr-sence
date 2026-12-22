@@ -1347,3 +1347,17 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - Tests : `tests/test_lecture_rib_heures.py` (dont une vraie lecture OCR d'une image floue fictive : 70 % avant, 100 %
   avec la 3ᵉ lecture), `tests/app/test_lecture_rib_si.py`. Schéma inchangé.
 
+### D-138 — Compte rendu d'import (3.28.1, demande de l'utilisateur du 22/12/2026)
+- Besoin : après « Importer et lire », voir les profils touchés et les nouvelles pièces. Aucune règle métier modifiée.
+- **Rien de plus n'est enregistré** (pas de migration) : `services/import_report.py` retrouve tout dans la base —
+  pièces créées par l'import (`document.bundle_id`), nature d'après la pièce remplacée (`replaced_by` : même contenu →
+  « déplacée ou renommée », sinon « nouvelle version »), pièces disparues (`absent_since` posé pendant cet import,
+  c.-à-d. entre son début et le début de l'import suivant), enseignants par les rattachements actifs (auto, manuel).
+- **Avant / après** : résultat le plus récent calculé avant le début de l'import (les résultats précédents sont gardés,
+  `is_current=0`) et résultat actuel s'il a été calculé depuis ; sinon « lecture en attente ». Effets comparés : pièces
+  manquantes (note du moteur), score RIB, état du contrat et du grade, total des heures, année de l'autorisation.
+  Les reculs sont signalés et listés en premier. Un recalcul ou une relance après l'import compte comme « après ».
+- **Données sensibles** : le compte rendu ne montre que des pourcentages et des états, jamais un n° de CIN ou de RIB.
+  L'export Excel est noté au journal des opérations (« le fichier a quitté l'application ») et au journal d'audit.
+- API : `GET /api/import-reports`, `/api/import-reports/{id}`, `/api/import-reports/{id}/excel`.
+
