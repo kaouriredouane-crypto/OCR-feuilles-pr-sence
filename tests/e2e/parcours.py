@@ -914,7 +914,8 @@ def main(url, work, zip_for_server=None, legacy=False):
         wc.locator("button", has_text="Vérifier maintenant").click()
         expect(wc.locator(".wt-result")).to_contain_text("1 changement(s)")
         expect(page.locator(".nav a[data-tab=imports] .nav-count")).to_have_text("1")
-        wc.locator(".wt-list summary").first.click()
+        line = wc.locator(".wt-list tr", has_text="Contrat_FICTIF_Youssef_signe.pdf")      # 3.28.2 : les deux dates
+        expect(line).to_contain_text(re.compile(r"(\d\d/\d\d/\d{4} \d\d:\d\d.*){2}", re.S))
         wc.scroll_into_view_if_needed()
         shot(page, "46_dossier_surveille")
         page.click("#wt-import")
@@ -935,6 +936,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(row).to_be_visible(timeout=30_000)
         expect(row).to_contain_text("nouvelle")
         expect(row).to_contain_text("Contrat_FICTIF_Youssef_signe.pdf")
+        expect(row).to_contain_text(re.compile(r"fichier du \d\d/\d\d/\d{4} \d\d:\d\d · arrivé sur ce PC le \d\d/"))
         expect(row).not_to_contain_text("lecture de ces pièces n'est pas encore faite")
         expect(ir.locator("button.chip", has_text="Tous (1)")).to_be_visible()
         ir.evaluate("e => e.scrollIntoView({ block: 'start' })")

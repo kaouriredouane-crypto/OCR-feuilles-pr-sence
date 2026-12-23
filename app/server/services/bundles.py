@@ -6,6 +6,7 @@ ou similarité ≥ 88 % pour les mots de 5 lettres et plus), puis `match_files` 
 Liens : `auto` (moteur), `possible` (nom sans prénom), `manuel` (ajout par l'utilisateur),
 `retiré` (l'utilisateur a retiré un rattachement automatique ; il n'est jamais remis automatiquement).
 """
+import datetime as dt
 import hashlib
 import logging
 import os
@@ -46,11 +47,13 @@ def suggestion():
 
 
 # ----------------------------------------------------------------------- import
-def start_import(state, path, display_name=None, delete_after=False, prefix="", then=None, only=None):
+def start_import(state, path, display_name=None, delete_after=False, prefix="", then=None, only=None,
+                 dates=None):
     """prefix : préfixe ajouté aux chemins relatifs (dossier surveillé dont les imports précédents venaient d'un ZIP
     contenant le dossier parent, 3.19) ; then(bid) : appelé après un import réussi (lecture automatique) ;
     only : chemins (préfixés) à lire — les autres fichiers du dossier sont connus et inchangés : ils ne sont pas relus
-    (dossier Drive « à la demande » : pas de téléchargement), mais comptent comme présents."""
+    (dossier Drive « à la demande » : pas de téléchargement), mais comptent comme présents ;
+    dates : {chemin préfixé : (date du fichier, arrivée sur ce PC)} relevées par la surveillance (3.28.2, D-139)."""
     if not os.path.exists(path):
         raise ValueError("Fichier ou dossier introuvable : " + path)
     db = state.db
@@ -59,13 +62,13 @@ def start_import(state, path, display_name=None, delete_after=False, prefix="", 
         c.execute("INSERT INTO source_bundle(imported_at, filename, original_path, state) VALUES (?,?,?, 'en cours')",
                   (now_iso(), name, path))
         bid = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
-    t = threading.Thread(target=_run_import, args=(state, bid, path, delete_after, prefix, then, only), daemon=True,
+    t = threading.Thread(target=_run_import, args=(state, bid, path, delete_after, prefix, then, only, dates), daemon=True,
                          name=f"bundle-{bid}")
     t.start()
     return bid, t
 
 
-def _run_import(state, bid, path, delete_after, prefix="", then=None, only=None):
+def _run_import(state, bid, path, delete_after, prefix="", then=None, only=None, dates=None):
     db = state.db
     from . import operations as OPS  # journal des opérations : import annulable (fil d'arrière-plan)
     name = db.val("SELECT filename FROM source_bundle WHERE id=?", (bid,)) or "pièces"
@@ -73,7 +76,8 @@ def _run_import(state, bid, path, delete_after, prefix="", then=None, only=None)
         with OPS.operation(db, "import_pieces", f"Import des pièces « {name} »", {"bundle_id": bid}) as op:
             with db.tx() as c:
                 c.execute("UPDATE source_bundle SET state='en cours' WHERE id=?", (bid,))
-            import_into(state, bid, path, prefix, only)
+            # dossier envoyé par le navigateur : copie temporaire, ses dates sont celles de l'envoi → non gardées
+            import_into(state, bid, path, prefix, only, dates, keep_dates=not (delete_after and os.path.isdir(path)))
             rematch(db)
             from . import anomalies  # 3.5.1 : rattachements automatiques douteux signalés
             anomalies.compute(db)
@@ -111,7 +115,22 @@ def _run_import(state, bid, path, delete_after, prefix="", then=None, only=None)
                 pass
 
 
-def import_into(state, bid, path, prefix="", only=None):
+def _file_date(src, k):
+    """Date du fichier (dernière modification) en ISO UTC : sur le disque, ou celle inscrite dans le ZIP."""
+    try:
+        if src.is_zip:
+            y = src.zf.getinfo(k).date_time
+            if y[0] <= 1980:                       # date absente du ZIP
+                return None
+            ts = dt.datetime(*y).timestamp()       # heure locale dans un ZIP
+        else:
+            ts = os.stat(k).st_mtime
+        return dt.datetime.fromtimestamp(ts, dt.UTC).isoformat(timespec="seconds")
+    except (OSError, ValueError, KeyError, OverflowError):
+        return None
+
+
+def import_into(state, bid, path, prefix="", only=None, dates=None, keep_dates=True):
     db = state.db
     if path.lower().endswith(".zip"):
         from ..fileio import check_zip_file  # pièces surdimensionnées / archive piégée : refus
@@ -152,15 +171,16 @@ def import_into(state, bid, path, prefix="", only=None):
             gone.pop(prev["id"], None)
             n_moved += 1
         if not same:
+            fdate, arrived = (dates or {}).get(name) or (_file_date(src, k) if keep_dates else None, None)
             pp = piece_path(sha)
             full = os.path.join(paths.data_dir(), pp)
             if not os.path.exists(full):
                 crypto.write_encrypted(full, key, data, piece_aad(sha))
             with db.tx() as c:
                 c.execute("INSERT INTO document(bundle_id, rel_path, cache_key, sha256, size, ext, piece_path, "
-                          "created_at) VALUES (?,?,?,?,?,?,?,?)",
+                          "created_at, file_date, arrived_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
                           (bid, name, engine._cache_key(data), sha, len(data),
-                           os.path.splitext(name)[1].lower(), pp, now_iso()))
+                           os.path.splitext(name)[1].lower(), pp, now_iso(), fdate, arrived))
                 did = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
                 # nouvelle version d'un fichier déjà connu (même chemin) : remplace l'ancienne,
                 # en gardant les rattachements faits à la main

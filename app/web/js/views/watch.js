@@ -31,6 +31,21 @@ function setBadge(n) {
   b.setAttribute("aria-label", b.title);
 }
 
+/** Fichiers nouveaux ou modifiés, du plus récent au plus ancien, avec leurs deux dates (3.28.2, D-139). */
+function datedList(title, items, n, dates) {
+  if (!n) return null;
+  const arrived = (d) => (!d.arrived_at ? h("span.muted", { title: "Fichier déjà présent à la première vérification du dossier" }, "non connu")
+    : d.exact ? dateTimeFR(d.arrived_at) : ["repéré le ", dateTimeFR(d.arrived_at)]);
+  return h("details.wt-list", { open: true }, h("summary", `${title} (${n})`),
+    h("div.wt-scroll", { tabindex: "0", role: "region", "aria-label": title }, h("table.simple.small",
+      h("thead", h("tr", ["Fichier", "Date du fichier", "Arrivé sur ce PC"].map((t) => h("th", t)))),
+      h("tbody", items.map((x) => {
+        const d = dates[x] || {};
+        return h("tr", h("td", x), h("td.nowrap", dateTimeFR(d.file_date)), h("td.nowrap", arrived(d)));
+      })))),
+    n > items.length ? h("p.small.muted", `… et ${n - items.length} autre(s).`) : null);
+}
+
 function list(title, items, n) {
   if (!n) return null;
   return h("details.wt-list", h("summary", `${title} (${n})`),
@@ -100,7 +115,9 @@ async function refresh(force = false) {
     f ? (f.error ? h("div.notice.warn", f.error)
       : h("div.wt-result",
         n ? [h("p", h("b", `${n} changement(s)`), ` dans le dossier (${f.n_files} fichier(s) au total).`),
-          list("Nouveaux", f.new, f.n_new), list("Modifiés", f.modified, f.n_modified),
+          datedList("Nouveaux", f.new, f.n_new, f.dates), datedList("Modifiés", f.modified, f.n_modified, f.dates),
+          f.n_new + f.n_modified ? h("p.small.muted", h("b", "Date du fichier"), " : dernière modification, telle que le Drive la donne (souvent l'heure du dépôt, ",
+            "parfois plus ancienne). ", h("b", "Arrivé sur ce PC"), " : quand la synchronisation l'a amené ici ; « repéré le » = heure de la vérification qui l'a vu.") : null,
           list("Disparus (seront signalés, jamais retirés)", f.removed, f.n_removed),
           h("button.primary#wt-import", { onclick: (e) => { e.currentTarget.disabled = true; startImport("folder"); } },
             `Importer et lire (${f.n_new + f.n_modified} fichier(s))`)]

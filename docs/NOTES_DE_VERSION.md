@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.28.2 — date et heure des fichiers du dossier Drive
+- **Dossier Drive surveillé** : chaque fichier nouveau ou modifié est affiché avec sa **date du fichier** et son
+  **arrivée sur ce PC** (date et heure), du plus récent au plus ancien.
+- Ces dates sont gardées à l'import et visibles dans le **compte rendu d'import** (écran et Excel) et sur la **fiche**,
+  au-dessus de la pièce. Les pièces importées avant cette version n'ont pas ces dates.
+
 ## 3.28.1 — compte rendu d'import
 - **Imports › Compte rendu d'import** (et lien « voir le compte rendu » du dossier surveillé) : pour chaque import de
   pièces, les enseignants concernés, les pièces reçues (nouvelle, nouvelle version, déplacée ou renommée, disparue) et

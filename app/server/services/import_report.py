@@ -1,12 +1,14 @@
 """Compte rendu d'un import de pièces (3.28.1, D-138) : enseignants concernés, pièces reçues, effet de la lecture.
 
-Rien n'est enregistré en plus : tout est retrouvé dans la base.
+Tout est retrouvé dans la base (dates des fichiers : 3.28.2, D-139 ; absentes des imports antérieurs).
 - pièces de l'import : documents créés par l'import ; « nouvelle », « nouvelle version » (même chemin, contenu
   changé) ou « déplacée ou renommée » (même contenu qu'une pièce connue) ;
 - pièces disparues : pièces marquées « absentes » à la fin de cet import ;
 - avant / après : le résultat en vigueur avant l'import et le résultat actuel s'il a été calculé depuis (les
   résultats précédents sont conservés, is_current=0). Sans nouveau calcul : « lecture en attente ».
 Les numéros (CIN, RIB) ne figurent jamais dans le compte rendu : seulement des pourcentages et des états."""
+import datetime as dt
+
 from ocr_dossiers import config as C
 
 from ..db import loads
@@ -87,23 +89,27 @@ def report(db, bid):
     def add(tid, piece):
         per_teacher.setdefault(tid, []).append(piece)
 
-    for d in db.q("SELECT id, rel_path, sha256, replaced_by FROM document WHERE bundle_id=? ORDER BY rel_path", (bid,)):
+    for d in db.q("SELECT id, rel_path, sha256, replaced_by, file_date, arrived_at FROM document "
+                  "WHERE bundle_id=? ORDER BY rel_path", (bid,)):
         prev = db.q("SELECT sha256 FROM document WHERE replaced_by=?", (d["id"],))
         kind = KIND_NEW if not prev else (KIND_MOVED if any(p["sha256"] == d["sha256"] for p in prev) else KIND_VERSION)
         piece = {"document_id": d["id"], "file": d["rel_path"], "kind": kind, "types": _types(db, d["id"]),
-                 "replaced_since": d["replaced_by"] is not None}
+                 "replaced_since": d["replaced_by"] is not None,
+                 "file_date": d["file_date"], "arrived_at": d["arrived_at"]}
         links = db.q("SELECT DISTINCT teacher_id FROM document_link WHERE document_id=? AND active=1 "
                      "AND kind IN ('auto','manuel')", (d["id"],))
         for ln in links:
             add(ln["teacher_id"], piece)
         if not links and d["replaced_by"] is None:
             res = db.one("SELECT 1 AS x FROM document_reserve WHERE document_id=? AND active=1", (d["id"],))
-            (reserved if res else unassigned).append({"document_id": d["id"], "file": d["rel_path"]})
+            (reserved if res else unassigned).append(
+                {"document_id": d["id"], "file": d["rel_path"], "file_date": d["file_date"],
+                 "arrived_at": d["arrived_at"]})
     gone = db.q("SELECT id, rel_path FROM document WHERE absent_since IS NOT NULL AND absent_since>=? "
                 "AND absent_since<? AND bundle_id<>? ORDER BY rel_path", (start, end, bid))
     for d in gone:
         piece = {"document_id": d["id"], "file": d["rel_path"], "kind": KIND_GONE, "types": _types(db, d["id"]),
-                 "replaced_since": False}
+                 "replaced_since": False, "file_date": None, "arrived_at": None}
         for ln in db.q("SELECT DISTINCT teacher_id FROM document_link WHERE document_id=? AND active=1 "
                        "AND kind IN ('auto','manuel')", (d["id"],)):
             add(ln["teacher_id"], piece)
@@ -146,6 +152,20 @@ ETAT_LABELS = {"devenu_complet": "Devenu complet", "complet": "Complet", "incomp
                "en_attente": "Lecture en attente"}
 
 
+def _fr(iso):
+    """jj/mm/aaaa hh:mm à l'heure de ce PC."""
+    try:
+        return dt.datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y %H:%M") if iso else ""
+    except ValueError:
+        return ""
+
+
+def _dates(p):
+    parts = [f"fichier du {_fr(p['file_date'])}" if p["file_date"] else "",
+             f"arrivé sur ce PC le {_fr(p['arrived_at'])}" if p["arrived_at"] else ""]
+    return ", ".join(x for x in parts if x)
+
+
 def to_xlsx(rep, out_path):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font
@@ -163,7 +183,8 @@ def to_xlsx(rep, out_path):
     for c in ws[4]:
         c.font = Font(bold=True)
     for r in rep["teachers"]:
-        pieces = "\n".join(f"{', '.join(p['types']) or 'à lire'} – {p['kind']} ({p['file']})" for p in r["pieces"])
+        pieces = "\n".join(f"{', '.join(p['types']) or 'à lire'} – {p['kind']} ({p['file']})"
+                           + (f" – {_dates(p)}" if _dates(p) else "") for p in r["pieces"])
         ws.append([r["nom"], r["prenom"], r["departement"], pieces, "\n".join(e["texte"] for e in r["effets"]),
                    ETAT_LABELS.get(r["etat"], r["etat"]) + (" – en recul" if r["recul"] else ""),
                    ", ".join(r["manquantes"]), r["score_avant"], r["score_apres"],
@@ -175,13 +196,14 @@ def to_xlsx(rep, out_path):
         ws.column_dimensions[col].width = w
     if rep["unassigned"] or rep["reserved"]:
         ws2 = wb.create_sheet("Non attribués")
-        ws2.append(["Fichier", "Situation"])
+        ws2.append(["Fichier", "Situation", "Date du fichier", "Arrivé sur ce PC"])
         for c in ws2[1]:
             c.font = Font(bold=True)
         for d in rep["unassigned"]:
-            ws2.append([d["file"], "non attribué"])
+            ws2.append([d["file"], "non attribué", _fr(d["file_date"]), _fr(d["arrived_at"])])
         for d in rep["reserved"]:
-            ws2.append([d["file"], "en réserve"])
+            ws2.append([d["file"], "en réserve", _fr(d["file_date"]), _fr(d["arrived_at"])])
         ws2.column_dimensions["A"].width = 80
-        ws2.column_dimensions["B"].width = 16
+        for col in "BCD":
+            ws2.column_dimensions[col].width = 18
     wb.save(out_path)

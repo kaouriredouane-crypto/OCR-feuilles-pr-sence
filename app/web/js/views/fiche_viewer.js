@@ -1,7 +1,7 @@
 // Fiche enseignant : visionneuse des pièces (pages, zoom, zones surlignées, sources, reclassement d'une page).
 // Séparée de fiche.js en 3.8.1 (phase 3 : code assaini, comportement identique). Les actions qui touchent au
 // dossier (télécharger, déplacer, supprimer, lire, recalculer) sont fournies par fiche.js dans `deps`.
-import { api, h, fill, put, toast, showError } from "../core.js";
+import { api, h, fill, put, toast, showError, dateTimeFR } from "../core.js";
 import { zoomView } from "../zoomview.js";
 import { waitJob, STILL_READING } from "./fiche_jobs.js";
 
@@ -17,6 +17,7 @@ export function makeViewer(box, deps) {
   const info = h("div.small.muted.zv-info");
   const srcNav = h("span");
   const unreadNote = h("div");
+  const datesNote = h("div.small.muted.piece-dates");      // 3.28.2 (D-139) : dates du fichier reçu
   put(box, h("div.card.viewer",
     h("div.row", h("b", "Pièces"), docSel, srcNav,
       h("button.icon", { id: "piece-dl", title: "Télécharger cette pièce (fichier d'origine)", "aria-label": "Télécharger cette pièce",
@@ -25,7 +26,7 @@ export function makeViewer(box, deps) {
         onclick: () => cur && deps.movePiece(cur.did) }, "Changer d'enseignant…"),
       h("button.small.danger-soft", { id: "piece-delete", title: "Supprimer cette pièce (annulable depuis le journal des opérations)",
         onclick: () => cur && deps.deletePiece(cur.did) }, "Supprimer")),
-    pagesBar, reclassBar, unreadNote,
+    datesNote, pagesBar, reclassBar, unreadNote,
     h("div.row.toolbar", zv.tools, info),
     zv.scroller));
   docSel.addEventListener("change", () => { const d = docs.find((x) => x.id === Number(docSel.value)); if (d) open(d.id, (d.pages[0] || { page_no: 1 }).page_no); });
@@ -61,6 +62,8 @@ export function makeViewer(box, deps) {
     await ensurePages(d);
     if (!cur || cur.did !== did) return;
     renderPages(d, page);
+    fill(datesNote, d ? [d.file_date ? `Fichier du ${dateTimeFR(d.file_date)}` : "", d.arrived_at ? `arrivé sur ce PC le ${dateTimeFR(d.arrived_at)}` : ""]
+      .filter(Boolean).join(" · ") : null);
     fill(unreadNote, d && d.read === false ? h("div.notice.warn.small", "Cette pièce n'a pas encore été lue par l'OCR : elle s'affiche telle quelle (sans redressement) ",
       "et ses valeurs ne comptent pas encore. ", h("button.small", { onclick: deps.readNow }, "Lire maintenant")) : null);
     hl = null; fill(overlay);
@@ -130,7 +133,7 @@ export function makeViewer(box, deps) {
     open,
     setDocs(ds, lab) {
       docs = ds; labels = lab || {};
-      if (!ds.length) { zv.clear(); fill(overlay); fill(pagesBar); fill(reclassBar); fill(unreadNote); info.textContent = "Aucune pièce rattachée à ce dossier."; }
+      if (!ds.length) { zv.clear(); fill(overlay); fill(pagesBar); fill(reclassBar); fill(unreadNote); fill(datesNote); info.textContent = "Aucune pièce rattachée à ce dossier."; }
       fill(docSel, ds.length ? ds.map((d) => h("option", { value: d.id }, d.rel_path + (d.read === false ? " (pas encore lue)" : "") + (d.absent_since ? " (absente du dossier partagé)" : ""))) : h("option", "Aucune pièce rattachée"));
       if (cur) docSel.value = cur.did;
     },

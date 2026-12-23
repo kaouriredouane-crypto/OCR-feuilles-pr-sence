@@ -20,6 +20,7 @@ from . import update
 log = logging.getLogger(__name__)
 
 KEY = "surveillance"
+KEY_SEEN = "surveillance_vus"      # arrivée des fichiers en attente d'import (3.28.2, D-139)
 DEFAULTS = {"folder": "", "downloads": True, "interval": 15, "imported_at": "", "ignored_zips": [],
             "zips_since": ""}
 LIST_MAX = 300                     # au-delà, seuls les nombres sont donnés
@@ -106,15 +107,49 @@ def _iso(ts):
     return dt.datetime.fromtimestamp(ts, dt.UTC).isoformat(timespec="seconds")
 
 
+def _created(st):
+    """Date de création du fichier sur ce PC (Windows), ou None si le système ne la donne pas."""
+    b = getattr(st, "st_birthtime", None)
+    return _iso(b) if b and b > 0 else None
+
+
+def _arrivals(db, folder, files, pend, since, last_check, now):
+    """{chemin : (arrivée ISO ou None, exacte ?)} des fichiers nouveaux ou modifiés (D-139).
+
+    La date de création donnée par Windows n'est retenue que si elle est postérieure au dernier moment où le fichier
+    n'était pas là (vérification ou import précédents) : la synchronisation recopie parfois la date de création
+    d'origine. Sinon : heure de la vérification qui a repéré le fichier (exacte = False), et rien du tout à la toute
+    première vérification du dossier, où l'on ne peut pas savoir. Mémorisé tant que le fichier n'est pas importé ;
+    rien n'est écrit si rien n'a changé (sinon chaque vérification déclencherait une sauvegarde automatique)."""
+    old = db.get_setting(KEY_SEEN) or {}
+    first = old.get("folder") != folder
+    seen = {} if first else old.get("files", {})
+    lower = max(since or "", "" if first else old.get("checked_at") or "", last_check or "")
+    out = {}
+    for rel in pend:
+        size, mtime, created = files[rel]
+        k = seen.get(rel)
+        if k and k[0] == size and k[1] == mtime:
+            out[rel] = k
+        elif created and lower and lower <= created <= now:
+            out[rel] = [size, mtime, created, True]
+        else:
+            out[rel] = [size, mtime, None if first else now, False]
+    if first or out != seen:
+        db.set_setting(KEY_SEEN, {"folder": folder, "checked_at": now, "files": out})
+    return {rel: (k[2], k[3]) for rel, k in out.items()}
+
+
 def _listing(folder):
-    """{chemin relatif : (taille, date de modification ISO)} — mêmes fichiers que l'import (engine.Source)."""
+    """{chemin relatif : (taille, date de modification ISO, création sur ce PC ISO ou None)} — mêmes fichiers que
+    l'import (engine.Source)."""
     out = {}
     for name, full in engine.Source(folder).files:
         try:
             st = os.stat(full)
         except OSError:
             continue
-        out[name] = (st.st_size, _iso(st.st_mtime))
+        out[name] = (st.st_size, _iso(st.st_mtime), _created(st))
     return out
 
 
@@ -141,10 +176,12 @@ def detect_prefix(names, known):
     return best[0] if best[1] else ""
 
 
-def scan_folder(db, s, cap=LIST_MAX):
+def scan_folder(db, s, cap=LIST_MAX, last_check=None):
+    """last_check : heure de la vérification précédente de ce même dossier (affine l'heure d'arrivée)."""
+    now = now_iso()                              # avant la lecture du dossier
     folder = s["folder"]
     res = {"path": folder, "ok": False, "error": None, "prefix": "", "n_files": 0,
-           "new": [], "modified": [], "removed": [], "n_new": 0, "n_modified": 0, "n_removed": 0}
+           "new": [], "modified": [], "removed": [], "dates": {}, "n_new": 0, "n_modified": 0, "n_removed": 0}
     if not folder:
         return None
     if not os.path.isdir(folder):
@@ -159,7 +196,7 @@ def scan_folder(db, s, cap=LIST_MAX):
     prefix = detect_prefix(set(files), known)
     since = s["imported_at"] or ""
     new, mod = [], []
-    for rel, (size, mtime) in files.items():
+    for rel, (size, mtime, _c) in files.items():
         d = known.get(prefix + rel)
         if d is None:
             new.append(rel)
@@ -176,8 +213,14 @@ def scan_folder(db, s, cap=LIST_MAX):
         found = sum(1 for d in docs if d["rel_path"] in names)
         if found and found * 2 >= len(docs):
             gone += [d["rel_path"][len(prefix):] for d in docs if d["rel_path"] not in names and not d["absent_since"]]
+    arr = _arrivals(db, folder, files, new + mod, since, last_check, now)
+
+    def recent(rels):                            # du plus récent au plus ancien, puis par nom
+        return sorted(sorted(rels), key=lambda r: arr[r][0] or files[r][1], reverse=True)[:cap]
+    new_l, mod_l = recent(new), recent(mod)
+    res["dates"] = {r: {"file_date": files[r][1], "arrived_at": arr[r][0], "exact": arr[r][1]} for r in new_l + mod_l}
     res.update(ok=True, prefix=prefix, n_files=len(files), n_new=len(new), n_modified=len(mod), n_removed=len(gone),
-               new=sorted(new)[:cap], modified=sorted(mod)[:cap], removed=sorted(gone)[:cap])
+               new=new_l, modified=mod_l, removed=sorted(gone)[:cap])
     return res
 
 
@@ -212,9 +255,12 @@ def scan_zips(db, s):
     return sorted(out, key=lambda z: z["mtime"], reverse=True)
 
 
-def scan(db):
+def scan(db, previous=None):
+    """previous : résultat de la vérification précédente (None au démarrage)."""
     s = settings(db)
-    return {"checked_at": now_iso(), "folder": scan_folder(db, s), "zips": scan_zips(db, s),
+    pf = (previous or {}).get("folder") or {}
+    last = previous["checked_at"] if previous and pf.get("ok") and pf.get("path") == s["folder"] else None
+    return {"checked_at": now_iso(), "folder": scan_folder(db, s, last_check=last), "zips": scan_zips(db, s),
             "interval": s["interval"], "downloads": s["downloads"]}
 
 
@@ -256,13 +302,14 @@ def import_and_read(state, what, path=None):
             raise ValueError((res or {}).get("error") or "Dossier surveillé introuvable.")
         src, prefix, name = s["folder"], res["prefix"], os.path.basename(s["folder"].rstrip("/\\")) or "dossier"
         only = {prefix + r for r in res["new"] + res["modified"]}      # seuls les fichiers changés sont lus
+        dates = {prefix + r: (d["file_date"], d["arrived_at"]) for r, d in res["dates"].items()}
         if not (res["new"] or res["modified"] or res["removed"]):
             raise ValueError("Rien de nouveau dans le dossier surveillé depuis le dernier import.")
     else:
         allowed = {z["path"] for z in scan_zips(db, s)}
         if path not in allowed:
             raise ValueError("Ce ZIP n'est plus proposé (déjà importé, écarté ou supprimé).")
-        src, prefix, name, only = path, "", os.path.basename(path), None
+        src, prefix, name, only, dates = path, "", os.path.basename(path), None, None
 
     def then(bid):
         if what == "folder":
@@ -282,7 +329,7 @@ def import_and_read(state, what, path=None):
         if state.watch is not None:
             state.watch.last_import = note
             state.watch.check_soon()
-    bid, _t = B.start_import(state, src, display_name=name, prefix=prefix, then=then, only=only)
+    bid, _t = B.start_import(state, src, display_name=name, prefix=prefix, then=then, only=only, dates=dates)
     return bid
 
 
@@ -315,7 +362,7 @@ class WatchRunner:
             if db is None:
                 return None
             try:
-                self.result = scan(db)
+                self.result = scan(db, self.result)
                 self.error = None
             except Exception as e:                 # jamais d'arrêt de la surveillance
                 log.exception("surveillance du dossier")
