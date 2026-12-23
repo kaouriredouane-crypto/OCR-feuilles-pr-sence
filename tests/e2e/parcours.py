@@ -1032,6 +1032,16 @@ def main(url, work, zip_for_server=None, legacy=False):
         assert dl.value.suggested_filename == f"Archive_annee_{an0['annee']}.xlsx"
         page.locator("#clo-go").scroll_into_view_if_needed()
         shot(page, "51_cloture_annee")
+        # 3.29 (D-140) : dans la nouvelle année, les pièces de l'année clôturée sont « reprises »
+        tid = page.evaluate("async () => (await (await fetch('/api/import-reports')).json())[0].id")
+        tid = page.evaluate("async (b) => (await (await fetch('/api/import-reports/' + b)).json()).teachers[0].teacher_id", tid)
+        page.goto(url + f"/#/fiche?id={tid}")
+        cc = page.locator("#carryover-card")
+        expect(cc.locator("tr.reprise", has_text="Contrat").first).to_contain_text("reprise")
+        cc.evaluate("e => e.scrollIntoView({ block: 'center' })")
+        shot(page, "58_pieces_reprises")
+        page.goto(url + "/#/periodes")
+        expect(page.locator("#clo-go")).to_be_visible(timeout=60_000)
         undo = page.evaluate("""async () => {
             const tok = (await (await fetch('/api/session')).json()).csrf;
             const ops = await (await fetch('/api/operations?kind=cloture')).json();

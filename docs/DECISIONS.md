@@ -1374,3 +1374,18 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   réécrit seulement s'il change (une écriture par vérification déclencherait une sauvegarde automatique).
 - **Autres imports** : ZIP ou chemin de dossier → date du fichier seule ; dossier envoyé par le navigateur → aucune (les
   dates de la copie temporaire sont celles de l'envoi).
+
+### D-140 — Pièces reprises d'une année sur l'autre (3.29.0, feuille de route n° 3, chantier 1 sur 6, réponses de l'utilisateur du 23/12/2026)
+- **Constat** : l'essentiel existait depuis la clôture d'année (D-132) : seule l'autorisation est redemandée. La
+  proposition de la feuille de route (« contrat exigé chaque année ») contredisait cette décision : **le contrat reste
+  valable** (choix confirmé).
+- **CIN** (choix : ne rien changer) : l'expiration reste vérifiée à la lecture seulement. Limite connue : une carte
+  valable à la lecture puis expirée n'est pas signalée ; la fiche et le guide disent que l'état date de la lecture.
+- **Attestations** (choix : avertir après 2 ans) : anomalie « attestation_ancienne » (à vérifier, non bloquante), sans
+  effet sur les pièces manquantes, les relances, la complétude ni le paiement. Date = la plus récente date passée des
+  pages d'attestation (`extract.find_dates`, inchangé), gardée dans `result.extra_json` ; dossiers déjà traités :
+  complétés au démarrage depuis le cache, sans relecture OCR. Une attestation sans date lisible empêche le signalement
+  (elle peut être la plus récente).
+- **Fiche** (choix : sur la fiche seulement) : carte « Pièces reprises », calculée à l'affichage. Année de réception =
+  année universitaire de l'import (ou de l'arrivée sur le PC, D-139), ajustée par la date des clôtures ; une pièce
+  déplacée ou renommée garde la date de l'original. Schéma inchangé, moteur inchangé.

@@ -196,6 +196,14 @@ pièces officielles, la plus récente ; chaque conflit est écrit dans les obser
 Pièces attendues : CIN, CV, Diplôme, Contrat (signé et légalisé), Autorisation (sauf encadrants et dispenses A7 bis), Attestation
 Ordre/travail, RIB. « AUCUN FICHIER TROUVÉ » si aucun fichier. Observations séparées par « | ».
 
+- **Reprise d'une année sur l'autre** (application, D-132 et D-140, accords du 20/12/2026 et du 23/12/2026)
+  [tests/app/test_cloture.py, tests/app/test_pieces_reprises.py] : toutes les pièces fournies restent valables l'année
+  suivante, contrat compris ; seule l'autorisation est à fournir chaque année. L'expiration de la CIN est celle
+  constatée à la lecture. Attestation de travail ou de l'Ordre : si la plus récente du dossier a **plus de 2 ans**, elle
+  est signalée en orange « ancienne, à vérifier » ; elle n'est **pas redemandée** et le dossier reste complet. Date
+  retenue : la plus récente date passée écrite sur l'attestation ; si une attestation du dossier n'a pas de date
+  lisible, rien n'est signalé.
+
 ## A11. Protection des validations et mises à jour [test_excel]
 - Une ligne marquée dans NOTE / VALIDATION : la note n'est jamais modifiée ; si les données changent, elles sont
   mises à jour, la ligne passe en **bleu** et les observations commencent par « MIS À JOUR le jj/mm/aaaa : champ

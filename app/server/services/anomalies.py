@@ -36,6 +36,7 @@ TYPES = {
     "si_suspect": ("Fiche SI suspecte (vide, test, incomplète)", "à vérifier"),
     "rattachement": ("Rattachement automatique à vérifier", "à vérifier"),
     "piece_absente": ("Pièce absente du dossier partagé", "à vérifier"),
+    "attestation_ancienne": ("Attestation de plus de 2 ans", "à vérifier"),      # 3.29 (D-140)
 }
 from .coherence import TYPES as _COH  # noqa: E402  (3.24, D-133 : contrôles entre dossiers)
 
@@ -77,6 +78,12 @@ def mrz_info(docs, pages_by_doc, detail):
             if s and "sexe" not in out:
                 out["sexe"] = s
     return out
+
+
+def page_info(docs, pages_by_doc, detail):
+    """Ce qui est gardé des pages à côté du résultat : zone MRZ de la CIN, dates des attestations (3.29, D-140)."""
+    from .carryover import attestation_dates
+    return {**mrz_info(docs, pages_by_doc, detail), "attestations": attestation_dates(docs, pages_by_doc, detail)}
 
 
 def store_extra(db, result_id, extra):
@@ -191,6 +198,10 @@ def _found(db, tid, si, res, ovs, aut_hist, cur_year, is_new, quality_ok=False):
     miss = next((n for n in notes if n.startswith("Pièces manquantes")), None)
     if miss:
         add("pieces", None, miss)
+    from . import carryover
+    old = carryover.old_attestation(extra)
+    if old:
+        add("attestation_ancienne", None, carryover.anomaly_text(old))
     for field, sv, pv, sev in crosscheck(si, vals, extra):
         add("ecart_si", field, f"{field} : SI « {sv} » / pièces « {pv} »", sev)
     if si.get("rib") and rib_is_scientific(si["rib"]):

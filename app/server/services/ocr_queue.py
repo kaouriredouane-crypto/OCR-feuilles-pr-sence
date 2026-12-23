@@ -532,7 +532,7 @@ def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, tod
     authorizations.store(db, teacher_id, result_id, authorizations.extract_history(docs, pages_by_doc, detail))
     # date de naissance et sexe lus sur la carte (contrôle croisé SI ↔ pièces), puis anomalies du dossier
     from . import anomalies
-    anomalies.store_extra(db, result_id, anomalies.mrz_info(docs, pages_by_doc, detail))
+    anomalies.store_extra(db, result_id, anomalies.page_info(docs, pages_by_doc, detail))
     anomalies.compute(db, [teacher_id])
     return vals, doubtful, notes, detail
 

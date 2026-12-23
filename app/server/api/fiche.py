@@ -103,6 +103,9 @@ def fiche(db, tid):
         "history": OV.history(db, tid),
         "editable": OV.EDITABLE, "choices": {**OV.CHOICES, "grade_check": OV.grade_choices()},
     }
+    from ..services import carryover  # 3.29 (D-140) : pièces reprises d'une année sur l'autre
+    out["pieces_reprises"] = carryover.card(db, tdocs, vals, out["notes"], hist, ae,
+                                            loads(res.get("extra_json"), {}) if res else {})
     from ..services import relances as RL  # 3.18 : pièces à demander et relances déjà faites
     todo = RL.items_of_fiche(out)
     out["relances"] = {"a_fournir": todo, "labels": RL.labels(db),
