@@ -17,9 +17,16 @@ function keep(r, f) {
   return r.etat === f;
 }
 
+/** « fichier du … · arrivé le … » (3.28.2) ; vide pour les imports antérieurs. */
+function dates(p) {
+  return [p.file_date ? `fichier du ${dateTimeFR(p.file_date)}` : "", p.arrived_at ? `arrivé sur ce PC le ${dateTimeFR(p.arrived_at)}` : ""]
+    .filter(Boolean).join(" · ");
+}
+
 function pieceLine(p) {
   const what = p.types.length ? p.types.join(", ") : "à lire";
-  return h("li", h("b", what), ` – ${p.kind}`, h("span.small.muted", ` (${p.file})`));
+  return h("li", h("b", what), ` – ${p.kind}`, h("span.small.muted", ` (${p.file})`),
+    dates(p) ? h("div.small.muted.ir-dates", dates(p)) : null);
 }
 
 function effects(r) {
@@ -64,7 +71,7 @@ export async function renderImportReport(card, bid) {
           r.anomalies ? h("div.small", h("a", { href: `#/fiche?id=${r.teacher_id}` },
             `${r.anomalies} anomalie(s) ouverte(s)${r.bloquantes ? `, dont ${r.bloquantes} bloquante(s)` : ""}`)) : null));
     })))) : h("p.muted", "Aucun enseignant pour ce filtre.");
-  const others = [...rep.unassigned.map((d) => [d.file, "non attribué"]), ...rep.reserved.map((d) => [d.file, "en réserve"])];
+  const others = [...rep.unassigned.map((d) => [d.file, "non attribué", dates(d)]), ...rep.reserved.map((d) => [d.file, "en réserve", dates(d)])];
   fill(card, h("h2", "Compte rendu d'import"),
     h("p.small.muted", "Pour chaque import de pièces : les enseignants concernés, les pièces reçues et ce que la lecture a changé ",
       "dans leur dossier (comparé à leur état juste avant l'import). Aucun numéro de CIN ni de RIB n'y figure."),
@@ -77,5 +84,5 @@ export async function renderImportReport(card, bid) {
     chips, table,
     others.length ? h("details.ir-others", h("summary", `Fichiers sans enseignant (${others.length})`),
       h("p.small", "À rattacher dans « Fichiers non attribués » plus bas, ou déjà mis en réserve."),
-      h("ul.small", others.map(([f, s]) => h("li", f, h("span.muted", ` – ${s}`))))) : null);
+      h("ul.small", others.map(([f, s, d]) => h("li", f, h("span.muted", ` – ${s}${d ? ` – ${d}` : ""}`))))) : null);
 }

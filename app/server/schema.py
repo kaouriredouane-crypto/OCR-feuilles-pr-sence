@@ -230,5 +230,12 @@ CREATE TABLE year_archive (
 CREATE INDEX ix_year_archive ON year_archive(annee)
 """
 
+# Version 3.28.2 (D-139, accord du 23/12/2026) : dates des fichiers reçus — date du fichier (dernière modification) et
+# arrivée sur ce PC (dossier surveillé). NULL pour les pièces importées avant. Ajout seulement.
+M13 = """
+ALTER TABLE document ADD COLUMN file_date TEXT;
+ALTER TABLE document ADD COLUMN arrived_at TEXT
+"""
+
 MIGRATIONS = [(1, M1), (2, M2), (3, M3), (4, M4), (5, M5), (6, M6), (7, M7), (8, M8), (9, M9), (10, M10), (11, M11),
-              (12, M12)]
+              (12, M12), (13, M13)]

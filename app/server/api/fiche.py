@@ -66,7 +66,8 @@ def fiche(db, tid):
         err = None if read else db.val("SELECT error FROM reserve_read_error WHERE document_id=?", (d["id"],))
         docs.append({"id": d["id"], "rel_path": d["rel_path"], "ext": d["ext"], "pages": pages, "read": read,
                      "forced_doc": forced.get((d["id"], None)), "read_error": err,
-                     "absent_since": d.get("absent_since")})
+                     "absent_since": d.get("absent_since"), "file_date": d.get("file_date"),
+                     "arrived_at": d.get("arrived_at")})
     hist = authorizations.by_teacher(db, tid)
     cur = authorizations.current_year(db)
     from ..services import dispense as DSP

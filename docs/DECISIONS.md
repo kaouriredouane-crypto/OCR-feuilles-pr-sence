@@ -1361,3 +1361,16 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   L'export Excel est noté au journal des opérations (« le fichier a quitté l'application ») et au journal d'audit.
 - API : `GET /api/import-reports`, `/api/import-reports/{id}`, `/api/import-reports/{id}/excel`.
 
+
+### D-139 — Date et heure des fichiers du dossier Drive (3.28.2, demande et accord de l'utilisateur du 23/12/2026)
+- Demande : date et heure du dépôt des nouveaux fichiers détectés. Choix de l'utilisateur : afficher **les deux dates**
+  (« Date du fichier », « Arrivé sur ce PC ») et les **garder en base**. Aucune règle métier modifiée.
+- L'heure de dépôt elle-même n'est connue que du site du Drive (l'application n'y accède pas : aucun appel réseau).
+- **Schéma** : migration M13, ajout de `document.file_date` et `document.arrived_at` (NULL pour les pièces antérieures).
+- **Arrivée** : date de création Windows (`st_birthtime`) si elle est postérieure au dernier moment où le fichier
+  n'était pas là (vérification ou import précédents), car les sources se contredisent sur le fait que OneDrive
+  recopie ou non la date de création d'origine ; sinon heure de la vérification (« repéré le ») ; « non connu » pour un
+  fichier déjà présent à la première vérification. Mémorisée dans le réglage `surveillance_vus` jusqu'à l'import,
+  réécrit seulement s'il change (une écriture par vérification déclencherait une sauvegarde automatique).
+- **Autres imports** : ZIP ou chemin de dossier → date du fichier seule ; dossier envoyé par le navigateur → aucune (les
+  dates de la copie temporaire sont celles de l'envoi).
