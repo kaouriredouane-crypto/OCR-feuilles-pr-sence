@@ -620,12 +620,17 @@ def erase(state, typed, today=None):
             c.execute(f"DELETE FROM year_archive WHERE id IN ({','.join('?' * len(arch_ids))})", tuple(arch_ids))
     # 3) fichiers : pièces chiffrées et cache OCR qui ne servent plus à aucun dossier gardé
     n_pieces = n_cache = 0
+    oublies = set()
     for did, x in docs.items():
         if x["piece_path"] and not db.one("SELECT 1 FROM document WHERE piece_path=? AND id!=?", (x["piece_path"], did)):
             n_pieces += _remove(os.path.join(paths.data_dir(), x["piece_path"]))
         if x["cache_key"] and not db.one("SELECT 1 FROM document WHERE cache_key=? AND piece_path IS NOT NULL",
                                          (x["cache_key"],)):
             n_cache += _remove(cache_path(x["cache_key"]))
+            oublies.add(x["cache_key"])
+    if oublies:                                       # 3.30 : leurs mots disparaissent aussi de l'index de recherche
+        from . import textsearch
+        textsearch.forget(state, oublies)
     from . import year_close as YC
     n_arch_files = sum(_remove(os.path.join(YC.archive_dir(db), f"Archive_annee_{a['annee']}.cdsave"))
                        for a in archives)

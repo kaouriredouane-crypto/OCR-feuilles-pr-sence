@@ -83,7 +83,13 @@ def test_proposition_exclusion_et_effacement(base):
     piece = db.one("SELECT d.* FROM document d JOIN document_link l ON l.document_id=d.id WHERE l.teacher_id=?", (a,))
     piece_file = os.path.join(paths.data_dir(), piece["piece_path"])
     assert os.path.exists(piece_file)
+    from server.services import ocr_queue as Q
+    from server.services import textsearch as TS
+    Q.cache_put(st, piece["cache_key"], [{"page": 1, "text": "motfictifunique FICTIF Youssef"}])
+    TS.get(st).sync()
+    assert TS.search(st, "motfictifunique")["total"] == 1
     rec = RT.erase(st, "EFFACER", LATER)
+    assert not TS.get(st).rows("SELECT 1 FROM vocab WHERE term='motfictifunique'")      # 3.30 : effacé de l'index
     code = RT.code_of(a)
     assert rec["dossiers"] == 1 and rec["codes"] == [code] and rec["pieces"] == 1
     # plus aucune trace nominative de A, nulle part dans la base

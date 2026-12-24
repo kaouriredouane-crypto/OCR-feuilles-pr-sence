@@ -50,6 +50,7 @@ Aucune écriture dans le dossier de l'application (il peut être en lecture seul
 keystore.json        sels, paramètres Argon2id, clés de données enveloppées (aucun secret en clair)
 server.json          port effectif, pid, identifiant d'instance (lu par le lanceur)
 data\app.db          base SQLCipher (AES-256), mode WAL
+data\recherche.db    index de recherche (3.30) : même clé que la base, non sauvegardé, refait depuis le cache s'il manque
 cache-v2\ab\<sha1>.bin   cache des lectures OCR, un fichier chiffré AES-GCM par fichier source
 pieces\ab\<sha256>.bin   copies chiffrées des pièces rattachées (visionneuse) [À VALIDER Q3]
 sauvegardes\         sauvegardes automatiques (rétention § 7.3)

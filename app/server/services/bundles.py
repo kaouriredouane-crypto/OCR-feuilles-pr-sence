@@ -95,6 +95,8 @@ def _run_import(state, bid, path, delete_after, prefix="", then=None, only=None,
                 then(bid)
             except Exception:
                 log.exception("suite de l'import")
+        elif state.watch is not None:              # ZIP ou dossier importé à la main : liste du dossier surveillé à refaire
+            state.watch.check_soon()
     except Exception as e:                                    # message lisible pour l'utilisateur
         if isinstance(e, ValueError):                         # fichier refusé (ZIP endommagé…) : pas un bug (D-113)
             log.warning("import ZIP refusé : %s", type(e).__name__)

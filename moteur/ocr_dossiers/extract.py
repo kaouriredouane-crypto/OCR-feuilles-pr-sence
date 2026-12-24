@@ -83,6 +83,21 @@ def valid_recent(d, today=None):
 
 
 # ------------------------------------------------------------------ classement
+_DSH = re.compile(r"declaration (?:sur|de) l ?'? ?honneur|تصريح بالشرف|اقرار بالشرف")
+_AUTRE_TITRE = re.compile(r"\bautorisation\b|\battestation\b|\bcontrat\b|\bconvention\b|ترخيص|رخصه")
+
+
+def declaration_honneur(text, filename=""):
+    """Déclaration sur l'honneur (DSH) : « titre » si la page est titrée ainsi (en tête, avant tout autre titre de
+    pièce), « nom » si le fichier lui-même s'appelle « … DSH » (les dossiers parents ne comptent pas), sinon None."""
+    t = re.sub(r"\s+", " ", norm(text or ""))[:400]
+    m = _DSH.search(t)
+    if m and not _AUTRE_TITRE.search(t[:m.start()]):
+        return "titre"
+    base = set(ascii_tokens(re.split(r"[/\\]", filename or "")[-1]))
+    return "nom" if "dsh" in base and not base & {"autorisation", "autorisations"} else None
+
+
 def classify(text, filename="", keywords=None, hints=None):
     """keywords / hints : listes à essayer à la place de celles du référentiel (aperçu d'une proposition, 3.20) ;
     la règle de classement est la même."""
@@ -106,6 +121,10 @@ def classify(text, filename="", keywords=None, hints=None):
     if year_lines >= 4 and not official:
         scores["CV"] += 8
     best = max(scores, key=scores.get)
+    # déclaration sur l'honneur : jamais une autorisation, même rangée dans « Autorisations et DSH » (A3, D-143)
+    dsh = declaration_honneur(text, filename)
+    if dsh == "titre" or (dsh == "nom" and (best == "AUTORISATION" or scores[best] < 4)):
+        return "ENGAGEMENT", scores
     if scores[best] < 4:
         return "AUTRE", scores
     # une décision de l'Ordre cite souvent un diplôme : l'Ordre l'emporte

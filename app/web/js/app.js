@@ -9,6 +9,7 @@ import * as audit from "./views/audit.js";
 import * as periodes from "./views/periodes.js";
 import * as fiche from "./views/fiche.js";
 import * as atraiter from "./views/atraiter.js";
+import * as recherche from "./views/recherche.js";
 import * as revue from "./views/revue.js";
 import * as relances from "./views/relances.js";
 import { startBadge, stopBadge } from "./views/watch.js";
@@ -31,6 +32,7 @@ const TABS = [
   { id: "fiche", label: "Fiche enseignant", short: "Fiche", ico: "file", view: fiche, group: "Contrôler" },
   { id: "a-traiter", label: "À traiter", short: "À traiter", ico: "flag", view: atraiter, group: "Contrôler" },
   { id: "revue", label: "Revue rapide", short: "Revue", ico: "check", view: revue, group: "Contrôler" },
+  { id: "recherche", label: "Recherche dans les pièces", short: "Recherche", ico: "search", view: recherche, group: "Contrôler" },
   { id: "relances", label: "Relances", short: "Relances", ico: "mail", view: relances, group: "Contrôler" },
   { id: "exports", label: "Exports", short: "Exports", ico: "down", view: exportsView, group: "Diffuser" },
   { id: "partages", label: "Partages", short: "Partages", ico: "share", view: partages, group: "Diffuser" },
@@ -41,7 +43,7 @@ const TABS = [
 const BRAND = "Contrôle des dossiers vacataires";
 
 restoreLook();
-const palette = commandPalette(TABS);
+const palette = commandPalette(TABS, recherche.ask);
 const app = document.getElementById("app");
 S.onAuthLost = () => { if (S.csrf) { S.csrf = null; toast("Session expirée : reconnectez-vous.", "error"); boot(); } };
 
@@ -274,6 +276,7 @@ async function logout() {
   stopUpdateBadge();
   stopEcheancesBadge();
   try { await api("/auth/logout", { method: "POST" }); } catch { /* ignoré */ }
+  recherche.forget();
   S.csrf = null; boot();
 }
 

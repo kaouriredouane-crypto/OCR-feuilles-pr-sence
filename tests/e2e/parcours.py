@@ -947,7 +947,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         wc = page.locator("#watch-card")
         page.fill("#wt-folder", "")                                 # surveillance arrêtée pour la suite
         wc.locator("button", has_text="Enregistrer").click()
-        expect(page.locator(".toast.ok", has_text="Surveillance enregistrée")).to_be_visible()
+        expect(page.locator(".toast.ok", has_text="Surveillance enregistrée").last).to_be_visible()
 
         # 3.20 (D-129) : propositions tirées des corrections (rien n'est appliqué sans accord) + erreurs fréquentes
         # corrections fictives (valeur lue → corrigée) : la liste des erreurs fréquentes se remplit
@@ -1040,6 +1040,23 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(cc.locator("tr.reprise", has_text="Contrat").first).to_contain_text("reprise")
         cc.evaluate("e => e.scrollIntoView({ block: 'center' })")
         shot(page, "58_pieces_reprises")
+        # 3.30 (D-141) : recherche dans le texte des pièces, par l'écran puis par Ctrl K
+        page.goto(url + "/#/recherche")
+        expect(page.locator("#srch-state")).to_contain_text("consultables", timeout=120_000)
+        page.fill("#srch-q", "autorisation vacations")
+        page.keyboard.press("Enter")
+        hit = page.locator(".srch-hit").first
+        expect(hit.locator("mark").first).to_be_visible(timeout=30_000)
+        hit.locator(".srch-open").click()
+        expect(page.locator(".preview-panel .hl-texte").first).to_be_visible(timeout=60_000)
+        page.wait_for_timeout(800)
+        shot(page, "59_recherche_pieces")
+        page.locator(".preview-panel button[aria-label=\"Fermer l'aperçu\"]").click()
+        page.keyboard.press("Control+k")
+        page.fill("#cmdk-input", "autorisatiom")                   # faute volontaire : résultat « approchant »
+        page.locator("#cmdk-list li", has_text="dans le texte des pièces").click()
+        expect(page.locator(".srch-hit .badge", has_text="Approchant").first).to_be_visible(timeout=30_000)
+        print("recherche :", page.locator("#srch-out h2").inner_text(), "/", page.locator(".srch-hit").count(), "approchante(s)")
         page.goto(url + "/#/periodes")
         expect(page.locator("#clo-go")).to_be_visible(timeout=60_000)
         undo = page.evaluate("""async () => {
@@ -1216,7 +1233,7 @@ def main(url, work, zip_for_server=None, legacy=False):
 
 # ---------------------------------------------------------------- accessibilité (phase 5, D-116)
 SKINS = ["majorelle", "merzouga", "tadelakt"]
-VUES_A11Y = ["accueil", "tableau-de-bord", "imports", "traitement", "periodes", "enseignants", "a-traiter",
+VUES_A11Y = ["accueil", "tableau-de-bord", "imports", "traitement", "periodes", "enseignants", "a-traiter", "recherche",
              "exports", "partages", "parametres", "parametres?onglet=emplacement", "operations", "journal"]
 # règles graves seulement ; « aria-required-children » sur la grille vient de la bibliothèque Tabulator (balisage interne)
 A11Y_TOLERES = {("aria-required-children", "#grid")}

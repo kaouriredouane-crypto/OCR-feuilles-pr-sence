@@ -33,7 +33,9 @@ def _runner():
 
 
 def _status(r):
-    return {"settings": W.settings(get_state().db), "result": r.result, "pending": W.pending(r.result),
+    busy = r.updating()                  # import en cours : la liste d'avant l'import n'est plus proposée (D-142)
+    return {"settings": W.settings(get_state().db), "result": r.result, "updating": busy,
+            "pending": 0 if busy else W.pending(r.result),
             "last_import": r.last_import, "error": r.error}
 
 

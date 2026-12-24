@@ -4,6 +4,9 @@ import { api, h, fill, toast, showError, dateTimeFR, sizeFR, pill } from "../cor
 
 let card = null;
 let badgeTimer = null;
+let waitTimer = null;
+let shown = "";                                  // vérification affichée dans la carte
+const stateOf = (w) => `${w.result ? w.result.checked_at : ""}|${w.updating}`;
 
 const total = (f) => (f ? f.n_new + f.n_modified + f.n_removed : 0);
 
@@ -14,6 +17,8 @@ export function startBadge() {
     let w;
     try { w = await api("/watch", { timeout: 20000 }); } catch { return; }
     setBadge(w.pending);
+    // carte affichée : la liste suit les vérifications faites en arrière-plan (sauf pendant une saisie dans la carte)
+    if (card && card.isConnected && !card.contains(document.activeElement) && shown !== stateOf(w)) refresh();
   };
   tick();
   badgeTimer = setInterval(tick, 60000);
@@ -54,19 +59,9 @@ function list(title, items, n) {
 }
 
 async function startImport(what, path) {
-  let r;
-  try { r = await api("/watch/import", { method: "POST", body: { what, path } }); } catch (e) { return showError(e); }
+  try { await api("/watch/import", { method: "POST", body: { what, path } }); } catch (e) { return showError(e); }
   toast("Import lancé : la lecture des dossiers touchés suivra automatiquement.", "ok");
-  const bid = r.id;
-  for (let i = 0; i < 400; i++) {              // jusqu'à ~20 min pour un très gros ZIP
-    await new Promise((ok) => setTimeout(ok, 3000));
-    if (!card || !card.isConnected) return;
-    let b;
-    try { b = await api(`/bundles/${bid}`); } catch { break; }
-    if (b.state !== "en cours") break;
-  }
-  await new Promise((ok) => setTimeout(ok, 1500));    // lecture lancée juste après la fin de l'import
-  await refresh();
+  await refresh();                             // « Import en cours », puis la nouvelle liste dès qu'elle est refaite (D-142)
 }
 
 /** Carte « Dossier Drive surveillé » (onglet Imports). */
@@ -83,7 +78,11 @@ async function refresh(force = false) {
     sugg = await api("/watch/suggestions");
   } catch (e) { return showError(e); }
   setBadge(w.pending);
-  const s = w.settings, r = w.result || {}, f = r.folder;
+  if (!card) return;
+  shown = stateOf(w);
+  clearTimeout(waitTimer);
+  if (w.updating) waitTimer = setTimeout(refresh, 2000);
+  const s = w.settings, r = w.updating ? {} : w.result || {}, f = r.folder;
   const folder = h("input#wt-folder", { value: s.folder, placeholder: "ex. C:\\Users\\vous\\Google Drive\\Pièces vacataires",
     list: "wt-sugg", autocomplete: "off", spellcheck: "false" });
   const dl = h("input#wt-dl", { type: "checkbox", checked: s.downloads });
@@ -111,6 +110,7 @@ async function refresh(force = false) {
       h("div.row", h("button.primary", { type: "submit" }, "Enregistrer"),
         h("button", { type: "button", onclick: () => refresh(true) }, "Vérifier maintenant"),
         r.checked_at ? h("span.small.muted", `Dernière vérification : ${dateTimeFR(r.checked_at)}`) : null)),
+    w.updating ? h("div.notice#wt-busy", { role: "status" }, "Import en cours : la liste des changements sera mise à jour à la fin.") : null,
     w.error ? h("div.notice.warn", "Vérification impossible : ", w.error) : null,
     f ? (f.error ? h("div.notice.warn", f.error)
       : h("div.wt-result",
@@ -130,10 +130,10 @@ async function refresh(force = false) {
           h("button.small", { onclick: async () => {
             try { await api("/watch/ignore", { method: "POST", body: { name: z.name, size: z.size } }); await refresh(); } catch (err) { showError(err); }
           } }, "Écarter"))))))) : null,
-    li && (li.message || li.job_id) ? h("div.notice" + (li.job_id ? "" : ".warn"), li.job_id
+    li && !w.updating && (li.message || li.job_id) ? h("div.notice" + (li.job_id ? "" : ".warn"), li.job_id
       ? [`Dernier import : lecture de ${li.teachers} dossier(s) lancée — `, h("a", { href: "#/traitement" }, "voir Traitement OCR"),
         " ; ", h("a", { href: `#/imports?compte-rendu=${li.bundle_id}` }, "voir le compte rendu"), "."]
       : li.message) : null);
 }
 
-export function leaveWatch() { card = null; }
+export function leaveWatch() { card = null; clearTimeout(waitTimer); }

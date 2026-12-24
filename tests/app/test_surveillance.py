@@ -284,3 +284,41 @@ def test_dates_import_zip_et_dossier_du_navigateur(unlocked, tmp_path):
     (envoi / "copie.pdf").write_bytes(data + b"\n%%")
     B.start_import(st, str(envoi), delete_after=True)[1].join(120)
     assert st.db.one("SELECT file_date FROM document WHERE rel_path='copie.pdf'") == {"file_date": None}
+
+
+def test_liste_refaite_avant_d_etre_reaffichee(client, tmp_path, monkeypatch):
+    """3.30 (D-142) : pendant l'import et la nouvelle vérification, l'ancienne liste n'est plus proposée ; aucun doublon."""
+    import threading
+
+    from server.services import watch as W
+    from server.state import get_state
+
+    from .conftest import login_client
+    hd = login_client(client)
+    st = get_state()
+    _setup(st, tmp_path)
+    folder = _folder(tmp_path, ZIP_ENTRIES)
+    W.save_settings(st.db, {"folder": folder, "downloads": False})
+    client.get("/api/watch")
+    _copy(os.path.join(CONTRATS, "Contrat_ESSAI_Omar_ar.pdf"), os.path.join(folder, "Nouveaux", "Contrat_ESSAI_Omar_ar.pdf"))
+    assert client.post("/api/watch/check", headers=hd).json()["pending"] == 1
+    porte, real = threading.Event(), W.scan
+    monkeypatch.setattr(W, "scan", lambda *a: (porte.wait(60), real(*a))[1])      # dossier lent à revérifier
+    bid = client.post("/api/watch/import", json={"what": "folder"}, headers=hd).json()["id"]
+    for _ in range(300):
+        if st.db.val("SELECT state FROM source_bundle WHERE id=?", (bid,)) == "terminé":
+            break
+        time.sleep(0.1)
+    time.sleep(0.3)
+    w = client.get("/api/watch").json()                                          # import fini, vérification pas encore
+    assert w["updating"] and w["pending"] == 0
+    r = client.post("/api/watch/import", json={"what": "folder"}, headers=hd)
+    assert r.status_code == 400 and "déjà en cours" in r.json()["detail"]
+    porte.set()
+    _wait_import(st, bid)
+    w = client.get("/api/watch").json()
+    assert not w["updating"] and w["pending"] == 0 and w["result"]["folder"]["n_new"] == 0
+    assert w["last_import"]["bundle_id"] == bid
+    n = len(_actifs(st.db))
+    r = client.post("/api/watch/import", json={"what": "folder"}, headers=hd)      # second clic : refusé, rien en double
+    assert r.status_code == 400 and "Rien de nouveau" in r.json()["detail"] and len(_actifs(st.db)) == n

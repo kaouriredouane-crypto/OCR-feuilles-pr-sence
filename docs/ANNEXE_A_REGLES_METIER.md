@@ -37,6 +37,10 @@ Chaque règle a été demandée ou validée par l'utilisateur. Les tests corresp
 Score par mots-clés FR/AR + indices du nom de fichier : CIN, RIB, CV, DIPLOME, AUTORISATION, ATT_TRAVAIL,
 ATT_ORDRE, ATT_RETRAITE, ENGAGEMENT, CONTRAT, AUTRE. Règles particulières :
 - Une décision de l'Ordre qui cite un diplôme reste « Attestation de l'Ordre ».
+- **Déclaration sur l'honneur (DSH)** (règle du 24/12/2026, D-143) : une page titrée « Déclaration sur l'honneur » ou un fichier
+  nommé « … DSH » est un « Engagement sur l'honneur », **jamais une autorisation**, même si elle cite l'autorisation ou se
+  trouve dans un dossier « Autorisations… ». Un fichier nommé « … AUTORISATION DSH » est classé page par page, d'après le
+  titre. [tests/test_declaration_honneur.py]
 - Un CV liste beaucoup d'années en début de ligne → bonus CV (sauf document officiel).
 - Page sans type qui suit un CV (texte natif) → CV ; page sans type qui suit un contrat → contrat.
 - Le modèle réel UPM « **Convention d'encadrement à durée déterminée** » est un contrat

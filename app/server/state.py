@@ -25,6 +25,7 @@ class AppState:
         self.ocr = None               # OcrRunner, démarré au premier déverrouillage
         self.backups = None           # BackupRunner (sauvegardes automatiques)
         self.watch = None             # WatchRunner (surveillance du dossier Drive, 3.19)
+        self.search = None            # TextIndex (recherche dans le texte des pièces, 3.30)
         self.share = None             # ShareServer (serveur de partage LAN, seulement si « Partage actif »)
 
     # ------------------------------------------------------------ déverrouillage
@@ -96,6 +97,8 @@ class AppState:
         self.sessions.clear()
         if self.share:
             self.share.stop()
+        from .services import textsearch
+        textsearch.stop(self)
         self.keys = {}
         if self.db:
             from .services.authorizations import wait_background
@@ -121,6 +124,9 @@ def reset_state():
     referentials.reset_engine()
     if STATE and STATE.share:
         STATE.share.stop()
+    if STATE:
+        from .services import textsearch
+        textsearch.stop(STATE)
     if STATE and STATE.db:
         from .services.authorizations import wait_background
         wait_background()

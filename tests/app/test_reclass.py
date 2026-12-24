@@ -115,3 +115,43 @@ def test_types_proposes_par_champ(client):
     d = client.get("/api/doc-types").json()
     assert {"typ": "CV", "label": "CV"} in d["types"] and d["fields"]["cv"] == ["CV"]
     assert d["fields"]["attest_m"][0] == "ATT_TRAVAIL"
+
+
+def test_declarations_reclassees_une_fois_sans_relecture(unlocked, tmp_path):
+    """3.30 (D-143) : dossiers déjà lus corrigés depuis le cache ; type imposé à la main respecté."""
+    from server.services import ocr_queue as Q
+    from server.services import reclass as RC
+
+    from .test_bundles_ocr_export import _setup, _tid
+    st = unlocked
+    _setup(st, tmp_path)
+    db = st.db
+    tid = _tid(db, "FICTIF", "Youssef")
+    from server.services import bundles, referentials
+    docs = bundles.teacher_documents(db, tid)
+    d = docs[0]
+    with db.tx() as c:
+        c.execute("UPDATE document SET rel_path='Autorisations et DSH 26-27/FICTIF Youssef DSH.pdf' WHERE id=?", (d["id"],))
+    pages = [{"page": 1, "method": "texte", "conf": 95.0,
+              "text": "DECLARATION SUR L'HONNEUR\nautorisation 2026-2027, est autorisé"}]
+    for x in docs:
+        Q.cache_put(st, x["cache_key"], pages if x["id"] == d["id"] else [])
+    docs = bundles.teacher_documents(db, tid)
+    Q.analyse_and_store(st, tid, docs, {x["id"]: Q.cache_get(st, x["cache_key"]) for x in docs}, None,
+                        referentials.grade_table(db))
+
+    def typ():
+        return db.val("SELECT typ FROM page WHERE document_id=? AND page_no=1", (d["id"],))
+
+    def old():                                             # état laissé par une version précédente
+        with db.tx() as c:
+            c.execute("UPDATE page SET typ='AUTORISATION' WHERE document_id=?", (d["id"],))
+            c.execute("DELETE FROM settings WHERE key=?", (RC.DSH_DONE,))
+    assert typ() == "ENGAGEMENT"
+    old()
+    assert RC.fix_declarations(st) == 1 and typ() == "ENGAGEMENT"
+    assert RC.fix_declarations(st) == 0                       # une seule fois
+    assert not db.val("SELECT count(*) FROM authorization_doc WHERE teacher_id=?", (tid,))
+    old()
+    RC.set_page_type(db, d["id"], 1, "AUTORISATION")
+    assert RC.fix_declarations(st) == 0 and typ() == "AUTORISATION"
