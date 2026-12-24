@@ -134,14 +134,20 @@ export function emptyState(kind, title, text, ...actions) {
 
 // ------------------------------------------------------------------ S5 : recherche rapide (Ctrl K)
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-export function commandPalette(screens) {
+export function commandPalette(screens, onText) {
   let box = null, sel = 0, items = [], timer = null, seq = 0, opener = null;
   function close() {
     if (!box) return;
     box.remove(); box = null; clearTimeout(timer);
     if (opener && opener.focus) opener.focus();
   }
-  function go(it) { close(); if (it) location.hash = it.href; }
+  function go(it) {
+    close();
+    if (!it) return;
+    if (it.text) onText(it.text);
+    if (it.text && location.hash === it.href) window.dispatchEvent(new HashChangeEvent("hashchange"));   // déjà sur l'écran
+    else location.hash = it.href;
+  }
   function open() {
     if (box) return box.querySelector("input").focus();
     opener = document.activeElement;
@@ -162,7 +168,8 @@ export function commandPalette(screens) {
       const q = input.value.trim(), nq = norm(q), my = ++seq;
       const scr = screens.filter((s) => !nq || norm(s.label).includes(nq)).slice(0, nq ? 4 : 8)
         .map((s) => ({ kind: "Écran", label: s.label, href: "#/" + s.id }));
-      items = scr; sel = 0; draw();
+      const deep = q.length > 1 ? [{ kind: "Pièces", label: `« ${q} » dans le texte des pièces`, href: "#/recherche", text: q }] : [];
+      items = [...scr, ...deep]; sel = 0; draw();
       clearTimeout(timer);
       if (q.length < 2) return;
       timer = setTimeout(async () => {
@@ -171,7 +178,7 @@ export function commandPalette(screens) {
           if (my !== seq || !box) return;
           const people = r.slice(0, 8).map((t) => ({ kind: "Fiche", label: `${t.nom} ${t.prenom}`, href: `#/fiche?id=${t.id}`,
             sub: [t.departement, t.cin_tail ? "CIN ••••" + t.cin_tail : "", t.status === "sorti" ? "sorti du SI" : ""].filter(Boolean).join(" · ") }));
-          items = [...people, ...scr]; sel = 0; draw();
+          items = [...people, ...scr, ...deep]; sel = 0; draw();
         } catch { /* recherche indisponible : les écrans restent proposés */ }
       }, 150);
     };

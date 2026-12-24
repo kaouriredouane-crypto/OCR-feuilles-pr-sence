@@ -77,6 +77,11 @@ def _start_share(state):
     apply_setting(state)
 
 
+def _start_search(state):
+    from .services.textsearch import start  # index de recherche complété en arrière-plan (3.30, D-141)
+    start(state)
+
+
 def _missing_data_dir(target):
     """Message lisible dans le journal du dossier par défaut (le lanceur indique ce dossier)."""
     import datetime as dt
@@ -118,6 +123,7 @@ def serve(port=None, open_browser=False):
     st.on_unlock.append(_start_ocr)
     st.on_unlock.append(_start_share)
     st.on_unlock.append(_start_diagnostic)
+    st.on_unlock.append(_start_search)
     from .prefs import local_port  # port choisi dans Paramètres (pris au lancement suivant)
     st.port = free_port(port or int(os.environ.get("CD_PORT") or local_port() or DEFAULT_PORT))
     atomic_write(server_file(), json.dumps({"port": st.port, "pid": os.getpid(),

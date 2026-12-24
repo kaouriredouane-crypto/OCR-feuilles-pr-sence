@@ -164,6 +164,11 @@ def backfill(state):
             log.exception("historique des autorisations (enseignant %s)", r["teacher_id"])
     if n:
         log.info("historique des autorisations reconstitué pour %s dossier(s)", n)
+    try:                                   # 3.30 (D-143) : déclarations sur l'honneur prises pour des autorisations
+        from . import reclass
+        reclass.fix_declarations(state)
+    except Exception:
+        log.exception("déclarations sur l'honneur")
     try:                                   # 3.29 (D-140) : dates des attestations des dossiers déjà traités
         from . import carryover
         carryover.backfill(state)

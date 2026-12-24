@@ -159,3 +159,40 @@ def add_document(state, teacher_id, filename, data, typ):
     if typ != AUTO:
         set_page_type(db, did, None, typ)
     return did
+
+
+DSH_DONE = "regle_declaration_honneur"
+
+
+def fix_declarations(state):
+    """Une seule fois (D-143) : dossiers déjà lus où une déclaration sur l'honneur avait été classée « Autorisation » ou
+    « Autre » : recalculés depuis le cache, sans relecture OCR. Les types imposés à la main ne changent pas."""
+    from ocr_dossiers import extract as E
+
+    from ..logs import audit
+    from .bundles import EFFECTIVE_LINKS
+    from .ocr_queue import cache_get
+    db = state.db
+    if db.get_setting(DSH_DONE):
+        return 0
+    rows = db.q("SELECT d.id, d.rel_path, d.cache_key, p.page_no FROM page p JOIN document d ON d.id=p.document_id "
+                "WHERE d.replaced_by IS NULL AND p.typ IN ('AUTORISATION','AUTRE') ORDER BY d.id, p.page_no")
+    by_doc = {}
+    for r in rows:
+        by_doc.setdefault((r["id"], r["rel_path"], r["cache_key"]), set()).add(r["page_no"])
+    ov = {k for i in range(0, len(by_doc), 500) for k in overrides_for(db, [d[0] for d in list(by_doc)[i:i + 500]])}
+    hit = set()
+    for (did, rel, ck), nos in by_doc.items():
+        if any((did, n) in ov or (did, None) in ov for n in nos):
+            continue
+        if any(isinstance(p, dict) and p.get("page") in nos and E.classify(p.get("text") or "", rel)[0] == "ENGAGEMENT"
+               for p in cache_get(state, ck) or []):
+            hit.add(did)
+    tids = sorted({r["teacher_id"] for r in db.q(f"SELECT DISTINCT document_id, teacher_id FROM ({EFFECTIVE_LINKS})")
+                   if r["document_id"] in hit})
+    n = sum(1 for t in tids if db.one("SELECT 1 FROM result WHERE teacher_id=? AND is_current=1", (t,))
+            and reanalyse_now(state, t))
+    db.set_setting(DSH_DONE, {"dossiers": n})
+    if n:
+        audit(db, "déclarations sur l'honneur reclassées (ne comptent plus comme autorisations)", details={"dossiers": n})
+    return n

@@ -1,5 +1,19 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.30.0 — recherche dans le texte des pièces
+- **Nouvel onglet Recherche** : tapez un mot, un établissement, un n° de CIN ou un RIB ; l'application liste les pièces qui
+  le contiennent, avec un extrait. Un clic ouvre la bonne page, passage surligné. Aussi depuis **Ctrl K**.
+- Toutes les pièces lues sont couvertes : dossiers, fichiers non attribués et réserve.
+- S'il y a peu de résultats, les pages contenant un mot très proche (faute de lecture) sont ajoutées, marquées « Approchant ».
+- Dans les extraits, CIN, RIB et autres longs numéros sont masqués, sauf les 4 derniers caractères.
+- **Au premier démarrage**, la recherche se prépare en arrière-plan à partir des lectures déjà faites : rien n'est relu, et
+  l'application reste utilisable. L'index est chiffré et n'alourdit ni la base ni les sauvegardes.
+- **Correction – Dossier Drive surveillé** : après « Importer et lire », les fichiers déjà importés pouvaient rester affichés comme
+  nouveaux. L'écran affiche maintenant « Import en cours », puis la liste à jour. Aucun fichier n'a été importé en double.
+- **Correction – Déclarations sur l'honneur (DSH)** : elles ne comptent plus comme des autorisations. Les dossiers déjà lus sont
+  corrigés au premier démarrage, sans relecture ; certains redeviennent « autorisation à fournir » ou « dispense à
+  confirmer ».
+
 ## 3.29.0 — pièces reprises d'une année sur l'autre
 - **Fiche › Pièces reprises** : chaque pièce du dossier, l'année où elle a été reçue et son état (reste valable, à
   renouveler, à vérifier…). Un clic ouvre la pièce.

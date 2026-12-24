@@ -37,12 +37,36 @@ export function openPreview({ items, index = 0, actions, onShow, onClose, label 
     h("div.row.toolbar", zv.tools, info),
     zv.scroller, acts, h("div.row.pv-nav", prevB, nextB));
   const layout = () => zv.relayout();
+  let hl = null, hlSeq = 0;                             // passages cherchés, surlignés sur la page (3.30)
+  zv.onLayout(() => drawHl());
+  function drawHl() {
+    fill(zv.overlay);
+    if (!hl || !hl.width) return;
+    const f = img.clientWidth / hl.width;
+    for (const b of hl.boxes) zv.overlay.append(h("div.hl.hl-texte", { style: `left:${b.x * f}px;top:${b.y * f}px;width:${b.w * f}px;height:${b.h * f}px` }));
+  }
+  async function loadHl(it, p) {
+    const my = ++hlSeq;
+    hl = null; drawHl();
+    if (!it.hl) return;
+    try {
+      const r = await api(`/documents/${it.id}/pages/${p}/highlights?field=recherche&value=${encodeURIComponent(it.hl)}&w=1400`);
+      if (my !== hlSeq) return;
+      hl = r; drawHl();
+      const first = zv.overlay.firstChild;
+      if (first) first.scrollIntoView({ block: "center" });
+    } catch { /* page affichée sans surlignage */ }
+  }
   img.addEventListener("load", () => { info.textContent = ""; });
   img.addEventListener("error", () => { img.style.opacity = "1"; info.textContent = "page illisible"; });
-  async function showPage(it, p) {
-    page = p;
+  function drawPages(it, p) {
     fill(pagesBar, pages.length > 1 ? pages.map((x) => h("button.page-btn" + (x.page_no === p ? ".active" : ""),
       { onclick: () => showPage(it, x.page_no) }, `p.${x.page_no}`)) : null);
+  }
+  async function showPage(it, p) {
+    page = p;
+    hlSeq++; hl = null; drawHl();
+    drawPages(it, p);
     if ((it.ext || "").toLowerCase() === ".docx" && p === 1) {
       let t = "";
       try { t = (await api(`/documents/${it.id}/pages/1/text`)).text; } catch { /* vide */ }
@@ -50,6 +74,7 @@ export function openPreview({ items, index = 0, actions, onShow, onClose, label 
       return;
     }
     info.textContent = "chargement de la page…";
+    loadHl(it, p);
     zv.load(`/api/documents/${it.id}/pages/${p}/image?w=1400`);
   }
   async function show(i) {
@@ -64,13 +89,13 @@ export function openPreview({ items, index = 0, actions, onShow, onClose, label 
     nextB.disabled = idx >= items.length - 1;
     fill(acts, actions(it, () => done(it)));
     if (onShow) onShow(it);
-    pages = [{ page_no: 1 }];
-    showPage(it, 1);
+    pages = [{ page_no: it.page || 1 }];
+    showPage(it, it.page || 1);
     try {
       const r = await api(`/documents/${it.id}/pages`);
       if (items[idx] !== it) return;
       pages = r.pages.length ? r.pages : pages;
-      showPage(it, page);
+      if (it.hl) drawPages(it, page); else showPage(it, page);
     } catch { /* l'image de la page 1 reste affichée */ }
   }
   function step(d) { if (items.length) show(idx + d); }

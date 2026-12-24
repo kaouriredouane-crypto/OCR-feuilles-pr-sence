@@ -42,6 +42,8 @@ def cache_get(state, ck):
 def cache_put(state, ck, pages):
     crypto.write_encrypted(cache_path(ck), state.keys["cache"],
                            json.dumps(pages, ensure_ascii=False).encode("utf-8"), b"cache|" + ck.encode())
+    from .textsearch import touched  # la page lue devient cherchable (3.30)
+    touched(state, ck)
 
 
 def cached_pages(state, ck):

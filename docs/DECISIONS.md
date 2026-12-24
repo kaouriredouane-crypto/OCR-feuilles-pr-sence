@@ -1389,3 +1389,37 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Fiche** (choix : sur la fiche seulement) : carte « Pièces reprises », calculée à l'affichage. Année de réception =
   année universitaire de l'import (ou de l'arrivée sur le PC, D-139), ajustée par la date des clôtures ; une pièce
   déplacée ou renommée garde la date de l'original. Schéma inchangé, moteur inchangé.
+
+### D-141 — Recherche dans le texte des pièces (3.30.0, feuille de route n° 3, chantier 2 sur 6, réponses de l'utilisateur du 24/12/2026)
+- **Index** (choix : fichier séparé) : `data\recherche.db`, SQLCipher, même clé que la base. Non sauvegardé ; absent, abîmé,
+  d'une autre clé ou d'un ancien format, il est refait en arrière-plan depuis `cache-v2`, sans relecture OCR. Schéma de la
+  base inchangé. FTS5 « contentless » : mots normalisés et positions seulement, l'extrait est relu dans le cache
+  chiffré. Mesuré : environ 33 Mo pour 60 000 pages de 150 mots.
+- **CIN et RIB** (choix : cherchables, masqués) : suites de 5 chiffres ou plus gardées sans séparateurs, retrouvées en entier ou
+  en partie ; extraits masqués sauf 4 caractères (téléphones et numéros des lignes codées compris, dates lisibles).
+- **Périmètre** (choix : toutes les pièces lues) : dossiers, non attribuées, réserve. Exclues : versions remplacées, pièces
+  supprimées ou effacées.
+- **Tolérance** (choix : exacte puis approchante) : si moins de 10 pièces exactes, mots à 1 lettre près (4 à 7 lettres) ou 2 (8 et
+  plus). **Pas d'approximation sur les numéros** : un CIN voisin est celui d'une autre personne.
+- Normalisation = `extract.norm` du moteur (inchangé), plus l'article arabe facultatif.
+- **Effacement** (D-136) : les mots des pièces effacées sont retirés de l'index dans la même opération (optimisation puis
+  compactage du fichier). La demande tapée n'est ni dans l'adresse de la page ni dans un journal.
+
+### D-142 — Dossier surveillé : liste périmée après un import (3.30.0, anomalie signalée le 24/12/2026)
+- **Constat** : après « Importer et lire », l'écran se rafraîchissait 1,5 s après l'import, alors que la nouvelle
+  vérification du dossier (plus de 2 000 fichiers) n'était pas finie : l'ancienne liste revenait, bouton actif, et n'était plus
+  corrigée tant qu'on restait sur l'écran. Affichage seulement : un second import était refusé (« Rien de nouveau »), et un
+  fichier déjà connu (même chemin, même contenu) n'est jamais enregistré deux fois.
+- **Correction** : la vérification fait partie de l'import ; jusqu'à sa fin, l'écran affiche « Import en cours » sans liste ni
+  bouton, et un second import est refusé. La carte suit aussi les vérifications faites en arrière-plan.
+
+### D-143 — Déclaration sur l'honneur : jamais une autorisation (3.30.0, accord de l'utilisateur du 24/12/2026)
+- **Constat** (compte rendu d'import de l'utilisateur) : une « … DSH.pdf » rangée dans « Autorisations et DSH 26-27 » était classée
+  « Autorisation » : le moteur ne connaissait que « engagement sur l'honneur », et le nom du dossier parent donnait des
+  points à « Autorisation ». Un dossier pouvait donc paraître avoir l'autorisation de l'année.
+- **Règle** : page titrée « Déclaration sur l'honneur » ou fichier nommé « … DSH » → « Engagement sur l'honneur » (Annexe A3).
+  Conséquence de la règle A7 bis, inchangée : public ou militaire avec un engagement seul → dispense **à confirmer**.
+- **Règle écrite dans le code**, pas dans les mots-clés modifiables : elle s'applique aussi si le référentiel a été personnalisé.
+- **Dossiers déjà lus** : recalculés une fois au démarrage depuis le cache, sans relecture OCR ; types imposés à la main
+  respectés ; nombre de dossiers inscrit au journal d'audit.
+- **Écarté** : ne plus tenir compte des noms de dossiers pour toutes les pièces (effets non mesurés sur les autres types).

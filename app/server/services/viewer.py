@@ -174,6 +174,9 @@ def _digits(s):
 
 def _match_lines(lines, field, value):
     v = str(value or "")
+    if field == "recherche":                     # 3.30 : mots cherchés dans le texte des pièces
+        from .textsearch import match_lines
+        return match_lines(lines, v)
     out = []
     if field in ("rib", "rib_score", "banque"):
         rib = _digits(v) if field == "rib" else ""

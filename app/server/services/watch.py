@@ -294,6 +294,8 @@ def import_and_read(state, what, path=None):
     from . import bundles as B
     db = state.db
     s = settings(db)
+    if state.watch is not None and state.watch.updating():
+        raise ValueError("Un import est déjà en cours : attendez la mise à jour de la liste.")
     if what == "folder":
         if not s["folder"]:
             raise ValueError("Aucun dossier surveillé : indiquez-le d'abord.")
@@ -312,6 +314,14 @@ def import_and_read(state, what, path=None):
         src, prefix, name, only, dates = path, "", os.path.basename(path), None, None
 
     def then(bid):
+        try:
+            follow(bid)
+        finally:                                  # 3.30 (D-142) : liste refaite AVANT d'être réaffichée
+            if state.watch is not None:
+                state.watch.check_now()
+                state.watch.importing = None
+
+    def follow(bid):
         if what == "folder":
             s2 = settings(db)
             s2["imported_at"] = now_iso()
@@ -328,8 +338,9 @@ def import_and_read(state, what, path=None):
             note["message"] = "Aucun dossier à relire : les fichiers reçus n'ont changé aucune pièce rattachée."
         if state.watch is not None:
             state.watch.last_import = note
-            state.watch.check_soon()
-    bid, _t = B.start_import(state, src, display_name=name, prefix=prefix, then=then, only=only, dates=dates)
+    bid, t = B.start_import(state, src, display_name=name, prefix=prefix, then=then, only=only, dates=dates)
+    if state.watch is not None:
+        state.watch.importing = t
     return bid
 
 
@@ -340,6 +351,7 @@ class WatchRunner:
         self.result = None
         self.last_import = None
         self.error = None
+        self.importing = None          # fil de l'import lancé d'ici : la liste affichée ne vaut plus rien jusqu'à sa fin
         self._stop = threading.Event()
         self._soon = threading.Event()
         self._busy = threading.Lock()
@@ -352,6 +364,10 @@ class WatchRunner:
     def stop(self):
         self._stop.set()
         self._soon.set()
+
+    def updating(self):
+        t = self.importing
+        return t is not None and t.is_alive()
 
     def check_soon(self):
         self._soon.set()

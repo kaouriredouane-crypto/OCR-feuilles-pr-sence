@@ -267,6 +267,8 @@ def _quiesce(state):
         state.share.stop()
     from . import authorizations
     authorizations.wait_background()
+    from . import textsearch
+    textsearch.stop(state)
     with state.lock:
         if state.db is not None:
             state.db.close()
