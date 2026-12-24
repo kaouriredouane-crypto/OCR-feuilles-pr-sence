@@ -131,6 +131,7 @@ def create_app():
         jobs,
         learning,
         misc,
+        newprofiles,
         operations,
         payment,
         periods,
@@ -151,7 +152,7 @@ def create_app():
               referentials.router, operations.router, diagnostic.router, datadir.router, review.router,
               relances.router, watch.router, learning.router,
               update.router, payment.router, year_close.router, deadlines.router,
-              retention.router, search.router):
+              retention.router, search.router, newprofiles.router):
         app.include_router(r, prefix="/api")
 
     # Les fichiers de l'interface sont servis sous /v/<version>/ : après une mise à jour, le navigateur ne peut

@@ -1,6 +1,7 @@
 // Fiche enseignant : valeurs (corrections historisées), validation, anomalies, autorisations, historique,
 // et visionneuse des pièces avec zones surlignées. Raccourcis : J / K (suivant / précédent), Ctrl+Entrée (valider).
 import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, badge, pill, teacherPicker, sizeFR } from "../core.js";
+import { profileForm } from "./profile_form.js";
 import { makeViewer } from "./fiche_viewer.js";
 import { waitJob, STILL_READING } from "./fiche_jobs.js";
 import { setTransition, stamp, ocrLive, ribAssist } from "../motion.js";
@@ -69,6 +70,7 @@ function renderLeft(left) {
         h("span.muted.small", i >= 0 ? `${i + 1} / ${o.length}` : ""),
         h("button", { onclick: () => go(1), title: "Dossier suivant (J)", "aria-label": "Dossier suivant", disabled: i < 0 || i >= o.length - 1 }, "▶")),
       h("p", [t.departement, t.pole, t.grade_si && `Grade SI : ${t.grade_si}`, t.statut_si].filter(Boolean).join(" · ")),
+      t.origin === "manuel" ? h("p", h("button", { id: "edit-profile", onclick: editProfile, title: "Profil créé à la main : CIN, département, pôle, grade…" }, "Compléter le profil")) : null,
       h("div", (F.validation ? [F.validation.hours_only ? "Validé – heures à confirmer" : F.validation.changes.length ? "Validé puis modifié" : "Validé"] : []).concat(F.corrected.length ? ["Corrigé"] : []).map(badge)),
       h("p.small.muted", F.computed_at ? `Pièces analysées le ${dateTimeFR(F.computed_at)} · score de fiabilité ${F.score ?? "—"} %` : "Pas encore traité par l'OCR."),
       validationBox(),
@@ -451,6 +453,19 @@ async function confirmLink(did) {
   } catch (e) { showError(e); }
 }
 
+// profil créé à la main (3.31, D-144) : ses informations se complètent tant que l'extrait SI ne le contient pas
+async function editProfile() {
+  const t = F.teacher;
+  const id = tid;
+  const ok = await profileForm("Compléter le profil", { ...t, cin: t.cin_si }, async (body) => {
+    await api(`/teachers/${id}/profile`, { method: "PUT", body: { ...body, passeport: t.passeport || "" } });
+    toast("Profil enregistré.", "ok");
+    return null;
+  }, h("p.small", "La spécialité se corrige dans la liste des champs, comme pour les autres enseignants."), { edit: true });
+  // hors du formulaire : un rechargement interrompu (onglet changé entre-temps) ne le rouvre pas
+  if (ok && tid === id && location.hash.startsWith("#/fiche")) { try { await reloadFiche(); } catch (e) { showError(e); } }
+}
+
 async function renameTeacher() {
   const t = F.teacher;
   const nom = h("input", { id: "rn-nom", value: t.nom || "", maxlength: 120 });
@@ -522,8 +537,11 @@ async function periodStatus() {
 }
 
 async function reloadFiche() {
-  F = await api(`/teachers/${tid}/fiche`);
-  renderLeft(document.querySelector(".fiche-left"));
+  const f = await api(`/teachers/${tid}/fiche`);
+  const left = document.querySelector(".fiche-left");
+  if (!left) return;                          // onglet changé pendant le chargement
+  F = f;
+  renderLeft(left);
   viewer.setDocs(F.documents, F.doc_labels);
 }
 

@@ -944,6 +944,45 @@ def main(url, work, zip_for_server=None, legacy=False):
         with page.expect_download() as dl:
             ir.locator("a", has_text="Exporter (Excel)").click()
         assert dl.value.suggested_filename.startswith("Compte_rendu_import_"), dl.value.suggested_filename
+        # 3.31 (D-144) : fichier d'une personne sans profil → profil proposé, export Excel, création (nom et prénom)
+        with open(os.path.join(drive, "FICTIF Youssef", "Contrat_FICTIF_Youssef_both.pdf"), "rb") as a, \
+                open(os.path.join(drive, "NOUVELLE Samira DSH.pdf"), "wb") as b:
+            b.write(a.read() + b"\n% autre personne (fictif)\n")
+        wc = page.locator("#watch-card")
+        wc.locator("button", has_text="Vérifier maintenant").click()
+        expect(wc.locator(".wt-result")).to_contain_text("1 changement(s)")
+        page.click("#wt-import")
+        expect(wc.locator(".wt-result")).to_contain_text("À jour", timeout=120_000)
+        np = page.locator("#new-profiles")
+        row = np.locator("tbody tr", has_text="NOUVELLE Samira DSH.pdf")
+        expect(row).to_be_visible(timeout=30_000)
+        expect(ir.locator(".ir-new")).to_contain_text("1 enseignant(s) sans profil")
+        ir.locator(".ir-new a").click()
+        assert "AJOUTS" not in [x.input_value() for x in np.locator(".np-name input").all()]
+        shot(page, "60_profils_a_creer")
+        row.locator("input[type=checkbox]").check()
+        with page.expect_download() as dl:
+            page.click("#np-excel")
+        assert dl.value.suggested_filename.startswith("Profils_a_creer_"), dl.value.suggested_filename
+        row.locator("button", has_text="Créer…").click()
+        expect(page.locator("#nt-nom")).to_have_value("NOUVELLE")
+        expect(page.locator("#nt-prenom")).to_have_value("Samira")
+        assert page.locator("#nt-l-departement option").count() > 0
+        shot(page, "61_creer_profil")
+        page.locator(".modal button", has_text="Créer le profil").click()
+        page.locator(".modal h2", has_text="Lire les pièces maintenant").wait_for()
+        page.locator(".modal button", has_text="Annuler").click()
+        expect(np.locator("tbody tr", has_text="NOUVELLE Samira")).to_have_count(0)
+        made_id = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=Samira')).json())[0].id")
+        docs_ = page.evaluate(f"async () => (await (await fetch('/api/teachers/{made_id}')).json()).documents.map(d => d.rel_path)")
+        assert any("NOUVELLE Samira DSH.pdf" in d for d in docs_), docs_
+        page.goto(url + f"/#/fiche?id={made_id}")                   # profil complété ensuite sur la fiche
+        page.click("#edit-profile")
+        page.fill("#nt-departement", "Médecine")
+        page.select_option("#nt-grade_si", index=1)
+        page.locator(".modal button", has_text="Enregistrer").click()
+        expect(page.locator(".toast.ok", has_text="Profil enregistré")).to_be_visible()
+        page.click("a[data-tab=imports]")
         wc = page.locator("#watch-card")
         page.fill("#wt-folder", "")                                 # surveillance arrêtée pour la suite
         wc.locator("button", has_text="Enregistrer").click()
@@ -1033,9 +1072,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator("#clo-go").scroll_into_view_if_needed()
         shot(page, "51_cloture_annee")
         # 3.29 (D-140) : dans la nouvelle année, les pièces de l'année clôturée sont « reprises »
-        tid = page.evaluate("async () => (await (await fetch('/api/import-reports')).json())[0].id")
-        tid = page.evaluate("async (b) => (await (await fetch('/api/import-reports/' + b)).json()).teachers[0].teacher_id", tid)
-        page.goto(url + f"/#/fiche?id={tid}")
+        page.goto(url + f"/#/fiche?id={youssef}")               # même enseignant qu'à la 3.29 (premier import surveillé)
         cc = page.locator("#carryover-card")
         expect(cc.locator("tr.reprise", has_text="Contrat").first).to_contain_text("reprise")
         cc.evaluate("e => e.scrollIntoView({ block: 'center' })")

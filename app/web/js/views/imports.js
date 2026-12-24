@@ -4,8 +4,15 @@ import { closePreview } from "../preview.js";
 import { cards, renderUnassigned, renderReserve, stopReserveTimer } from "./imports_files.js";
 import { renderWatch, leaveWatch } from "./watch.js";
 import { renderImportReport } from "./import_report.js";
+import { renderNewProfiles } from "./new_profiles.js";
 
 let ctx, pollTimer;
+
+// import du dossier surveillé terminé pendant que l'onglet est ouvert : les listes suivent (3.31)
+document.addEventListener("pieces-importees", (e) => {
+  if (!cards.np || !cards.np.isConnected) return;
+  renderNewProfiles(cards.np); renderUnassigned(cards.un); renderImportReport(cards.rep, e.detail);
+});
 
 export function leave() { clearTimeout(pollTimer); stopReserveTimer(); closePreview(); leaveWatch(); }
 
@@ -14,15 +21,18 @@ export async function render(main, context) {
   put(main, h("h1", "Imports"));
   const siCard = h("div.card"), zipCard = h("div.card");
   const watchCard = h("div.card#watch-card"), repCard = h("div.card#import-report");
-  put(main, h("div.grid2", siCard, zipCard), watchCard, repCard);
+  const npCard = h("div.card#new-profiles", { hidden: true });
+  put(main, h("div.grid2", siCard, zipCard), watchCard, repCard, npCard);
   const histCard = h("div.card"), dupCard = h("div.card"), unCard = h("div.card"), migCard = h("div.card"), qCard = h("div.card");
   const resCard = h("div.card");
-  Object.assign(cards, { rep: repCard, hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard, res: resCard });
+  Object.assign(cards, { rep: repCard, hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard, res: resCard, np: npCard });
   put(main, histCard, qCard, dupCard, unCard, resCard, migCard);
   renderSiStart(siCard);
   renderZip(zipCard);
   renderWatch(watchCard);
-  const want = new URLSearchParams(location.hash.split("?")[1] || "").get("compte-rendu");
+  const params = new URLSearchParams(location.hash.split("?")[1] || "");
+  const want = params.get("compte-rendu");
+  renderNewProfiles(npCard).then(() => { if (params.get("profils") && !npCard.hidden) npCard.scrollIntoView({ block: "start" }); });
   renderImportReport(repCard, want).then(() => { if (want) repCard.scrollIntoView({ block: "start" }); });
   renderHistory(histCard);
   renderQuality(qCard);
@@ -125,6 +135,7 @@ function renderPreview(card, info, pv) {
             renderDuplicates(cards.dup);
             renderQuality(cards.q);
             renderUnassigned(cards.un);
+            renderNewProfiles(cards.np);
             renderZip(cards.zip);
             offerProcessing();
           } catch (e) { showError(e); }
@@ -266,6 +277,7 @@ async function poll(id, status, card) {
     toast(un ? `Pièces importées. ${un} fichier(s) non attribué(s) au total : voir la liste en bas de page.`
       : "Pièces importées et toutes rattachées.", "ok");
     renderUnassigned(cards.un);
+    renderNewProfiles(cards.np);
     renderImportReport(cards.rep, b.id);
     offerProcessing();
   }

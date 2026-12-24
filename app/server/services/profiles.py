@@ -15,7 +15,7 @@ from ..db import now_iso
 from . import bundles
 from .si_import import name_key, norm_id
 
-FIELDS = ("nom", "prenom", "cin", "matricule", "passeport", "departement", "pole", "grade_si", "statut_si")
+FIELDS = ("nom", "prenom", "cin", "matricule", "passeport", "departement", "pole", "grade_si", "statut_si", "specialite")
 
 
 def _clean(v, n=120):
@@ -25,18 +25,17 @@ def _clean(v, n=120):
     return v
 
 
-def create(db, data):
+def check(db, data, tid=0):
+    """Contrôle les valeurs saisies (rien n'est écrit). Seuls le nom et le prénom sont obligatoires (3.31, D-144)."""
     d = {k: _clean(data.get(k)) for k in FIELDS}
     if not d["nom"] or not d["prenom"]:
         raise ValueError("Le nom et le prénom sont obligatoires.")
     cin, mat, pas = norm_id(d["cin"]), norm_id(d["matricule"]), norm_id(d["passeport"])
-    if not (cin or mat or pas):
-        raise ValueError("Indiquez au moins un identifiant : n° de CIN, matricule ou passeport.")
     for col, v, lab in (("cin_si", cin, "ce n° de CIN"), ("matricule", mat, "ce matricule"),
                         ("passeport", pas, "ce passeport")):
         if v:
             t = db.one(f"SELECT nom, prenom FROM teacher WHERE {col}=? "
-                       f"AND status NOT IN ('fusionné','exclu','supprimé')", (v,))
+                       f"AND id<>? AND status NOT IN ('fusionné','exclu','supprimé')", (v, tid))
             if t:
                 raise ValueError(f"Un enseignant avec {lab} existe déjà : {t['nom']} {t['prenom']}.")
     if d["grade_si"]:
@@ -44,7 +43,14 @@ def create(db, data):
         labels = {r["fr"] for r in referentials.current(db, "grades")}
         if labels and d["grade_si"] not in labels:
             raise ValueError("Choisissez le grade dans la table des grades (libellé exact).")
-    kind = "matricule" if mat else "cin" if cin else "passeport"
+    return dict(d, cin=cin, matricule=mat, passeport=pas)
+
+
+def create(db, data, rematch=True):
+    d = check(db, data)
+    cin, mat, pas = d["cin"], d["matricule"], d["passeport"]
+    # sans identifiant : reconnu par ses nom et prénom au prochain extrait SI
+    kind = "matricule" if mat else "cin" if cin else "passeport" if pas else "nom"
     ts = now_iso()
     nom, prenom = d["nom"].upper(), d["prenom"]
     with db.tx() as c:
@@ -54,8 +60,32 @@ def create(db, data):
             "'manuel', ?, ?)",
             (kind, mat or None, cin or None, pas or None, nom, prenom, name_key(nom, prenom), d["departement"],
              d["pole"], d["statut_si"] or "Vacataire", d["grade_si"], ts, ts)).lastrowid
-    bundles.rematch(db)                    # fichiers déjà importés à son nom : rattachés
+    if d["specialite"]:                    # pas de colonne SI : gardée comme correction manuelle (l'OCR n'y touche pas)
+        from . import overrides
+        overrides.correct(db, tid, "specialite", d["specialite"], "saisie à la création du profil")
+    if rematch:
+        bundles.rematch(db)                # fichiers déjà importés à son nom : rattachés
     return tid
+
+
+def update(db, tid, data):
+    """Complète un profil créé à la main (3.31, D-144). Refusé dès que l'extrait SI contient la personne : ses données
+    viennent alors du SI et ne se modifient pas ici. La spécialité se corrige sur la fiche."""
+    t = db.one("SELECT * FROM teacher WHERE id=?", (tid,))
+    if not t:
+        raise ValueError("Enseignant introuvable.")
+    if t["origin"] != "manuel":
+        raise ValueError("Ce profil vient de l'extrait SI : ses données se modifient dans le SI.")
+    d = check(db, data, tid)
+    kind = "matricule" if d["matricule"] else "cin" if d["cin"] else "passeport" if d["passeport"] else "nom"
+    with db.tx() as c:
+        c.execute("UPDATE teacher SET identity_kind=?, nom=?, prenom=?, name_key=?, cin_si=?, matricule=?, passeport=?, "
+                  "departement=?, pole=?, grade_si=?, statut_si=?, updated_at=? WHERE id=?",
+                  (kind, d["nom"], d["prenom"], name_key(d["nom"], d["prenom"]), d["cin"] or None, d["matricule"] or None,
+                   d["passeport"] or None, d["departement"], d["pole"], d["grade_si"], d["statut_si"] or "Vacataire",
+                   now_iso(), tid))
+    if (d["nom"], d["prenom"]) != (t["nom"], t["prenom"]):
+        bundles.rematch(db)
 
 
 def rename(db, tid, nom, prenom):

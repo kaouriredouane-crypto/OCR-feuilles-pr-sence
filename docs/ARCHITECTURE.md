@@ -465,6 +465,7 @@ Ajouts depuis la 3.0.0, dans l'ordre des versions (détails et preuves dans `doc
 | Rattachement manuel, reclassement d'une page, pièce ajoutée sur un champ, pièce changée d'enseignant | `services/reclass.py`, `api/fiche.py` | D-087, D-096 |
 | Réserve des fichiers non attribués (lecture de fond, détection aux imports SI) et aperçu | `services/reserve.py`, `web/js/views/imports_files.js`, `web/js/preview.js` | D-090, D-091, D-104 |
 | Profils ajoutés à la main, fusion avec le SI ; statut actif / inactif par période | `services/profiles.py`, `services/merge.py`, `services/activity.py`, `services/periods.py` | D-095, D-097 |
+| Profils proposés à partir des fichiers importés, création par lot, export Excel | `services/newprofiles.py`, `api/newprofiles.py`, `views/new_profiles.js`, `views/profile_form.js` | D-144 |
 | Extraction des pièces ; suppression réversible d'une pièce ou d'un profil | `services/bundles.py`, `api/bundles.py` | D-100, D-105 |
 | Sauvegardes toutes les 3 minutes, export de la sauvegarde complète en arrière-plan | `services/backups.py` | D-092, D-102, D-103 |
 | Accueil, thèmes Majorelle / Merzouga / Tadelakt, animations | `web/js/views/accueil.js`, `web/css/themes.css`, `web/css/motion.css`, `web/js/motion.js` | D-098, D-099, D-106, D-109, D-110 |

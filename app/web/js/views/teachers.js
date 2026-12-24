@@ -1,4 +1,5 @@
 // Onglet Enseignants : grille (défilement virtuel), colonnes au choix, tri, filtres, recherche, couleurs de l'Excel.
+import { profileForm } from "./profile_form.js";
 import { api, h, toast, showError, modal, getFilters, filterQuery, download, badge, dateFR, put, pill, scoreBar } from "../core.js";
 import { markShared } from "../motion.js";
 
@@ -143,25 +144,11 @@ async function reprocessSelection() {
 
 // ---- profil ajouté à la main (3.5, D-095)
 async function addTeacher() {
-  const f = {};
-  const field = (k, label, attrs = {}) => { f[k] = h("input", { id: `nt-${k}`, maxlength: 120, ...attrs }); return h("label.field", { for: `nt-${k}` }, label, f[k]); };
-  let grades = [];
-  try { grades = (await api("/referentials/grades")).content || []; } catch { /* liste indisponible */ }
-  f.grade_si = h("select", { id: "nt-grade_si" }, h("option", { value: "" }, "—"), grades.map((g) => h("option", { value: g.fr }, g.fr)));
-  f.statut_si = h("select", { id: "nt-statut_si" }, ["Vacataire", "Permanent"].map((x) => h("option", { value: x }, x)));
-  const ok = await modal("Ajouter un enseignant", h("div.form-grid",
-    field("nom", "Nom *"), field("prenom", "Prénom *"), field("cin", "N° de CIN"), field("matricule", "Matricule"),
-    field("departement", "Département d'attache"), field("pole", "Pôle"),
-    h("label.field", { for: "nt-grade_si" }, "Grade (libellé de la table des grades)", f.grade_si),
-    h("label.field", { for: "nt-statut_si" }, "Statut", f.statut_si),
-    h("p.small.muted.span2", "Au moins un identifiant (CIN ou matricule). Le profil reste actif tant que l'extrait SI ne le contient pas ; ",
-      "dès qu'un extrait SI contient la même personne, il devient le profil du SI (pièces, corrections et validations conservées).")),
-  [{ label: "Annuler" }, { label: "Créer le profil", primary: true, value: true }]);
-  if (!ok) return;
-  const body = Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value]));
-  try {
-    const r = await api("/teachers", { method: "POST", body });
+  await profileForm("Ajouter un enseignant", {}, async (body, confirmed) => {
+    const r = await api("/teachers", { method: "POST", body: { ...body, confirm_homonym: confirmed } });
+    if (r.homonyms) return r.homonyms;
     toast("Profil créé.", "ok");
     location.hash = `#/fiche?id=${r.id}`;
-  } catch (e) { showError(e); }
+    return null;
+  });
 }

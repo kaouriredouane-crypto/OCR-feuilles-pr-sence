@@ -81,6 +81,12 @@ export async function renderImportReport(card, bid) {
       `${rep.n_gone ? ` · ${rep.n_gone} pièce(s) disparue(s) du dossier` : ""}` +
       `${others.length ? ` · ${others.length} fichier(s) sans enseignant` : ""}`,
       c.en_attente ? h("span", " · ", h("a", { href: "#/traitement" }, `lecture en attente pour ${c.en_attente}`)) : null),
+    rep.n_new_profiles ? h("div.notice.ir-new", { role: "status" }, h("b", `${rep.n_new_profiles} enseignant(s) sans profil`),
+      " dans cet import : l'application peut les créer à partir du nom des fichiers. ",
+      h("a", { href: "#/imports?profils=1", onclick: (e) => {
+        const c2 = document.getElementById("new-profiles");
+        if (c2 && !c2.hidden) { e.preventDefault(); c2.scrollIntoView({ block: "start" }); }
+      } }, "Voir les profils à créer")) : null,
     chips, table,
     others.length ? h("details.ir-others", h("summary", `Fichiers sans enseignant (${others.length})`),
       h("p.small", "À rattacher dans « Fichiers non attribués » plus bas, ou déjà mis en réserve."),
