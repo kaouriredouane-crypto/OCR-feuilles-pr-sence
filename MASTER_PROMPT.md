@@ -232,7 +232,7 @@ Pôle / Statut / Nouveaux depuis… » conservé d'un onglet à l'autre. Badges 
 1. **Identité d'un enseignant** : matricule SI si présent, sinon CIN, sinon nom + prénom normalisés (accents,
    casse, ordre, séparateurs) avec alerte de doublon possible.
 2. **Écarts entre imports** : nouveaux, modifiés (champ par champ, le grade est recontrôlé automatiquement),
-   sortis (archivés, jamais supprimés), inchangés ; badges et KPI associés ; filtre « Nouveaux depuis… ».
+   absents (restent actifs, règle du 24/12/2026, D-149), inchangés ; badges et KPI associés ; filtre « Nouveaux depuis… ».
 3. **Contrôle croisé SI ↔ pièces** : tout champ présent des deux côtés est comparé (normalisation adaptée : RIB
    sans espaces, CIN en majuscules, banque par groupe bancaire). Écart = anomalie.
 4. **Corrections manuelles** : jamais écrasées ; contradiction signalée (§ 6).

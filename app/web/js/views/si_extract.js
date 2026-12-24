@@ -53,16 +53,17 @@ export function questionsBox(questions) {
 // ------------------------------------------------------------------ compte rendu
 const KINDS = {
   nouveau: ["ok", "Nouveau"], relié: ["ok", "Profil relié au SI"], réintégré: ["ok", "Réintégré"],
-  modifié: ["av", "Modifié"], sorti: ["ko", "Sorti (archivé)"], fichiers: [null, "Fichiers rattachés"],
+  modifié: ["av", "Modifié"], absent: [null, "Absent de l'extrait (reste actif)"], sorti: ["av", "Sorti (ancienne règle)"], fichiers: [null, "Fichiers rattachés"],
 };
 const FILTERS = [["tous", "Tous"], ["nouveau", "Nouveaux"], ["relié", "Profils reliés"], ["réintégré", "Réintégrés"], ["avec", "Fichiers rattachés"],
-  ["modifié", "Modifiés"], ["sorti", "Sortis"]];
+  ["modifié", "Modifiés"], ["absent", "Absents"], ["sorti", "Sortis"]];
 const MAX_ROWS = 300;
 let current = { id: null, filter: "tous" };
 
 export async function renderSiReport(card, want) {
-  let list, rep;
+  let list, rep, out;
   try {
+    out = await api("/si-exited");
     list = await api("/si-reports");
     if (!list.length) { card.hidden = true; return; }
     if (want) current = { id: Number(want), filter: "tous" };
@@ -80,8 +81,17 @@ export async function renderSiReport(card, want) {
       h("select#sr-import", { onchange: (e) => renderSiReport(card, e.target.value) },
         list.map((x) => h("option", { value: x.id, selected: x.id === current.id }, `${dateTimeFR(x.committed_at)} – ${x.filename}`))),
       h("a.btn", { href: `/api/si-reports/${current.id}/excel`, download: "" }, "Exporter (Excel)")),
-    h("div.kpis", [[c.nouveau, "nouveaux"], [c.relié, "profils reliés"], [c.réintégré, "réintégrés"], [c.modifié, "modifiés"], [c.sorti, "sortis"],
+    h("div.kpis", [[c.nouveau, "nouveaux"], [c.relié, "profils reliés"], [c.réintégré, "réintégrés"], [c.modifié, "modifiés"], [c.absent + c.sorti, "absents de l'extrait"],
       [rep.n_files, "fichiers déjà reçus rattachés"]].map(([n, l]) => h("div.kpi", h("b", n), h("span", l)))),
+    out.length ? h("div.notice#sx-exited", h("b", `${out.length} enseignant(s) marqué(s) « sorti(s) » par d'anciens imports.`),
+      " L'application ne fait plus sortir personne ; ceux-ci peuvent redevenir actifs.",
+      h("details", h("summary", "Voir la liste"), h("ul.small.sx-out", out.map((t) => h("li", h("a", { href: `#/fiche?id=${t.id}` }, `${t.nom} ${t.prenom}`), h("span.muted", t.departement ? ` – ${t.departement}` : ""))))),
+      h("div.row", { style: "margin-top:.5rem" }, h("button.primary", { onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        try { const r = await api("/si-exited/reactivate", { method: "POST", body: { ids: out.map((t) => t.id) } }); toast(`${r.n} profil(s) remis actif(s).`, "ok"); }
+        catch (err) { showError(err); }
+        renderSiReport(card);
+      } }, "Les remettre tous actifs"))) : null,
     rep.detailed ? null : h("p.small.muted", "Import antérieur à la version 3.34 : les profils reliés et les fichiers rattachés n'avaient pas été notés."),
     h("ul.sx-next",
       rep.with_files ? h("li", `${rep.with_files} enseignant(s) ont reçu des fichiers déjà importés`,

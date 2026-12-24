@@ -142,8 +142,12 @@ def due(db, today=None):
     s = settings(db)
     done, excl, acts, imps = anonymized_ids(db), exclusions(db), _last_activity(db), _import_dates(db)
     items = []
+    last = db.val("SELECT max(id) FROM si_import WHERE state='validé'") or 0
+    # encore dans le dernier extrait SI, ou ajouté à la main : jamais proposé. Absent de l'extrait : resté « actif »
+    # depuis la 3.34.1 (D-149), sa durée de conservation court comme avant.
     for t in db.q("SELECT id, nom, prenom, departement, grade_si, status, last_seen_import_id, created_at FROM teacher "
-                  "WHERE merged_into IS NULL AND status != 'actif' ORDER BY nom, prenom"):
+                  "WHERE merged_into IS NULL AND (status != 'actif' OR (last_seen_import_id IS NOT NULL AND "
+                  "last_seen_import_id <> ? AND COALESCE(origin,'') <> 'manuel')) ORDER BY nom, prenom", (last,)):
         if t["id"] in done:
             continue
         y, src = reference(db, t, acts, imps)

@@ -51,7 +51,7 @@ def test_instantanes_evolution(unlocked, tmp_path):
                                                   si_row("FICTIF", "Delta", "ZZ200004")]), "rb") as fh:
         S.commit(db, S.create_draft(db, "si2.xlsx", fh.read()))
     ev = D.compute(db, {})["charts"]["evolution"]
-    assert [e["actifs"] for e in ev] == [3, 2] and ev[-1]["sortis"] == 2 and ev[-1]["nouveaux"] == 1
+    assert [e["actifs"] for e in ev] == [3, 4] and ev[-1]["sortis"] == 2 and ev[-1]["nouveaux"] == 1
 
 
 def test_api_criteres_kpi_et_pdf(client, tmp_path):

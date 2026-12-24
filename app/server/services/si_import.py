@@ -4,7 +4,8 @@ Règles (MASTER_PROMPT § 7.2 et § 8, décisions D-021, D-022, D-026) :
 - toutes les colonnes sont conservées (raw_json), y compris celles qui ne sont pas reconnues ;
 - identité : matricule › N CNIE › N passeport › nom + prénom normalisés (première clé disponible des deux côtés) ;
 - une CIN différente pour un même nom n'est jamais fusionnée : doublon probable à confirmer ;
-- les enseignants absents du nouvel extrait passent « sortis » (archivés, jamais supprimés).
+- les enseignants absents du nouvel extrait restent actifs : signalés, jamais « sortis » (D-149, règle de l'utilisateur
+  du 24/12/2026). « sorti » n'existe plus que pour les imports antérieurs à la 3.34.1.
 """
 import csv
 import datetime as dt
@@ -376,13 +377,20 @@ def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
     if prev:
         for r in db.q("SELECT teacher_id, raw_json, mapped_json FROM si_record WHERE import_id=?", (prev["id"],)):
             prev_rec[r["teacher_id"]] = (loads(r["raw_json"]), loads(r["mapped_json"]))
+    old_rec = {}                 # absent du dernier extrait : comparé à la dernière ligne connue (D-149)
+    for r in db.q("SELECT r.teacher_id, r.raw_json, r.mapped_json, m.mapping_json FROM si_record r "
+                  "JOIN (SELECT teacher_id, max(import_id) AS i FROM si_record GROUP BY teacher_id) x "
+                  "ON x.teacher_id=r.teacher_id AND x.i=r.import_id "
+                  "JOIN si_import s ON s.id=r.import_id LEFT JOIN field_mapping m ON m.id=s.mapping_id WHERE r.import_id<>?",
+                  (prev["id"] if prev else 0,)):
+        old_rec[r["teacher_id"]] = (loads(r["raw_json"]), loads(r["mapped_json"]), loads(r["mapping_json"], {}) or {})
     prev_mapping = {}
     if prev:
         pm = db.one("SELECT m.mapping_json FROM si_import i JOIN field_mapping m ON m.id=i.mapping_id "
                     "WHERE i.id=?", (prev["id"],))
         prev_mapping = loads(pm["mapping_json"]) if pm else {}
 
-    plan = {"rows": [], "exited": [], "duplicates": [], "skipped": []}
+    plan = {"rows": [], "absent": [], "duplicates": [], "skipped": []}
     seen_teacher = {}
     new_keys = {}            # identité des nouveaux de ce même fichier
     for vals, rn in zip(rows, row_numbers, strict=True):
@@ -452,19 +460,21 @@ def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
         elif t["status"] == "sorti":
             entry["kind"] = "réintégré"
         else:
-            old = prev_rec.get(t["id"])
+            old, old_map = prev_rec.get(t["id"]), prev_mapping
+            if old is None and t["id"] in old_rec:
+                *old, old_map = old_rec[t["id"]]
             if old is None:
                 entry["kind"], entry["changes"] = "modifié", []
             else:
-                a = _compare_items(old[1], old[0], prev_mapping)
+                a = _compare_items(old[1], old[0], old_map)
                 b = _compare_items(mapped, raw, mapping)
                 ch = [(_label(k), a.get(k, ""), b.get(k, "")) for k in sorted(set(a) | set(b))
                       if (a.get(k, "") or "") != (b.get(k, "") or "")]
                 entry["kind"], entry["changes"] = ("modifié", ch) if ch else ("inchangé", [])
         plan["rows"].append(entry)
     matched = {e["teacher"]["id"] for e in plan["rows"] if e["teacher"]}
-    plan["exited"] = [t for t in teachers if t["status"] == "actif" and t["id"] not in matched
-                      and t.get("origin") != "manuel"]       # profil ajouté à la main : gardé tant que le SI l'ignore
+    plan["absent"] = [t for t in teachers if t["status"] == "actif" and t["id"] not in matched
+                      and t.get("origin") != "manuel"]       # signalés seulement : aucun profil ne sort (D-149)
     from . import si_extract
     plan["questions"] = si_extract.questions(plan["rows"], teachers, decisions)
     return plan
@@ -492,7 +502,7 @@ def preview(db, iid):
         "first_import": first,
         "questions": si_extract.ask(db, plan["questions"]),
         # extrait incomplet probable (filtre oublié dans le SI) : confirmation demandée
-        "alerte_sortis": len(plan["exited"]) > max(10, 0.15 * n_actifs), "n_actifs": n_actifs,
+        "alerte_absents": len(plan["absent"]) > max(10, 0.15 * n_actifs), "n_actifs": n_actifs,
         "reliés": [{"nom": e["nom"], "prenom": e["prenom"], "profil": f"{e['teacher']['nom']} {e['teacher']['prenom']}"}
                    for e in rows if e["teacher"] and e["teacher"].get("origin") == "manuel"],
         "suspectes": suspects[:500], "n_exclues": sum(1 for x in plan["skipped"] if x.get("excluded")),
@@ -500,12 +510,12 @@ def preview(db, iid):
                    "réintégrés": sum(e["kind"] == "réintégré" for e in rows),
                    "modifiés": sum(e["kind"] == "modifié" for e in rows),
                    "inchangés": sum(e["kind"] == "inchangé" for e in rows),
-                   "sortis": len(plan["exited"]), "doublons": len(plan["duplicates"]),
+                   "absents": len(plan["absent"]), "doublons": len(plan["duplicates"]),
                    "ignorées": len(plan["skipped"]), "suspectes": len(suspects)},
         "nouveaux": [brief(e) for e in rows if e["kind"] in ("nouveau", "réintégré")][:500],
         "modifiés": [brief(e) for e in rows if e["kind"] == "modifié"][:500],
-        "sortis": [{"id": t["id"], "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"]}
-                   for t in plan["exited"]][:500],
+        "absents": [{"id": t["id"], "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"]}
+                    for t in plan["absent"]][:500],
         "doublons": plan["duplicates"][:500],
         "ignorées": plan["skipped"][:500],
     }
@@ -585,11 +595,8 @@ def commit(db, iid):
             counts[e["kind"]] += 1
             c.execute("INSERT INTO si_record(import_id, teacher_id, row_number, raw_json, mapped_json) "
                       "VALUES (?,?,?,?,?)", (iid, tid, e["row"], dumps(e["raw"]), dumps(e["mapped"])))
-        for t in plan["exited"]:
-            undo["updated"].append(dict(t))
-            c.execute("UPDATE teacher SET status='sorti', exited_import_id=?, updated_at=? WHERE id=?",
-                      (iid, ts, t["id"]))
-            c.execute("INSERT INTO si_change(import_id, teacher_id, kind) VALUES (?,?, 'sorti')", (iid, t["id"]))
+        for t in plan["absent"]:                 # noté pour le compte rendu ; le profil n'est pas touché (D-149)
+            c.execute("INSERT INTO si_change(import_id, teacher_id, kind) VALUES (?,?, 'absent')", (iid, t["id"]))
         created = undo["created"]
         for dup in plan["duplicates"]:
             c.execute("INSERT INTO duplicate_candidate(import_id, teacher_a, reason, details_json) VALUES (?,?,?,?)",
@@ -601,7 +608,7 @@ def commit(db, iid):
                                                                 "dans le SI": f"{b['nom']} {b['prenom']}"}})))
         c.execute("UPDATE si_import SET state='validé', committed_at=?, mapping_id=?, n_new=?, n_modified=?, "
                   "n_exited=?, n_unchanged=?, undo_json=?, draft_json=NULL WHERE id=?",
-                  (ts, mid, counts["nouveau"] + counts["réintégré"], counts["modifié"], len(plan["exited"]),
+                  (ts, mid, counts["nouveau"] + counts["réintégré"], counts["modifié"], len(plan["absent"]),
                    counts["inchangé"], dumps(undo), iid))
     # rattache aux doublons les nouvelles fiches créées (« même nom, CIN différente »)
     if created:
@@ -616,6 +623,21 @@ def commit(db, iid):
     _snapshot(db, "Import SI")
     return dict(db.one("SELECT * FROM si_import WHERE id=?", (iid,)), linked=linked,
                 skipped=[{"row": x["row"], "reason": x["reason"]} for x in plan["skipped"]])
+
+
+def exited(db):
+    """Profils marqués « sortis » par un import antérieur à la 3.34.1."""
+    return db.q("SELECT id, nom, prenom, departement FROM teacher WHERE status='sorti' AND merged_into IS NULL "
+                "ORDER BY nom, prenom")
+
+
+def reactivate(db, ids):
+    """Remet actifs des profils « sortis » (D-149). Renvoie leur nombre."""
+    ok = [t["id"] for t in exited(db) if t["id"] in set(ids)]
+    with db.tx() as c:
+        for tid in ok:
+            c.execute("UPDATE teacher SET status='actif', exited_import_id=NULL, updated_at=? WHERE id=?", (now_iso(), tid))
+    return ok
 
 
 def set_decisions(db, iid, decisions):

@@ -958,3 +958,4 @@ button.chip.active { background: var(--primary); color: var(--surface); }
 .sx-opt { display: block; margin: .15rem 0; }
 .sx-next { margin: .6rem 0; }
 .sx-rows { max-height: 60vh; }
+.sx-out { max-height: 14rem; overflow: auto; }

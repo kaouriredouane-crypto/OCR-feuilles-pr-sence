@@ -1496,3 +1496,15 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Schéma inchangé**. Données sensibles : le compte rendu dit « modifié », sans les valeurs.
 - **Demandes de fusion** : l'utilisateur a donné son accord permanent (24/12/2026) pour qu'elles soient préparées dès qu'une version
   est vérifiée. La fusion reste son geste.
+
+### D-149 — Jamais de sortie pour un profil absent de l'extrait SI (3.34.1, règle de l'utilisateur du 24/12/2026)
+- **Règle** : « jamais faire sortir les profils manquants ». Remplace MASTER_PROMPT § 7.2 sur ce point. Les essais qui vérifiaient
+  l'ancienne règle ont été adaptés à cette demande.
+- **Effet** : un enseignant absent d'un extrait reste « actif » ; l'absence est notée (`si_change.kind='absent'`), avec un badge et une
+  ligne du compte rendu. `si_import.n_exited` compte désormais les absents (schéma inchangé).
+- **Statut « sorti »** : n'est plus jamais posé ; il ne reste que sur les profils d'imports antérieurs, à remettre actifs d'un clic
+  (opération annulable), jamais d'office.
+- **Fusion de doublons (D-041)** : la fiche gardée est celle du dernier extrait, et non plus la seule « active ».
+- **Pour écarter quelqu'un** : supprimer le profil, ou le déclarer inactif pour une période.
+- **Conservation (D-136)** : inchangée. Un absent du dernier extrait reste proposé à l'échéance (10 ans), un présent jamais.
+- **Extrait incomplet probable** : l'avertissement reste, sans confirmation supplémentaire.

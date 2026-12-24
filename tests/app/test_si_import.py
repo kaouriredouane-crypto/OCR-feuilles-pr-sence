@@ -46,7 +46,7 @@ def test_xls_ancien_format_refuse_avec_message_clair():
         S.read_table("vieux.xls", b"x")
 
 
-def test_ecarts_nouveaux_modifies_sortis_inchanges(unlocked, tmp_path):
+def test_ecarts_nouveaux_modifies_absents_inchanges(unlocked, tmp_path):
     db = unlocked.db
     a = [si_row("FICTIF", "Youssef", "ZZ100001"), si_row("EXEMPLE", "Salma", "ZZ100002"),
          si_row("TESTEUR", "Karim", "ZZ100003")]
@@ -54,19 +54,23 @@ def test_ecarts_nouveaux_modifies_sortis_inchanges(unlocked, tmp_path):
     assert p1["first_import"] and p1["counts"]["nouveaux"] == 3
     b = [si_row("FICTIF", "Youssef", "ZZ100001", grade="Professeur assistant"),      # modifié
          si_row("EXEMPLE", "Salma", "ZZ100002"),                                       # inchangé
-         si_row("MODELE", "Hind", "ZZ100004")]                                         # nouveau ; Karim sorti
+         si_row("MODELE", "Hind", "ZZ100004")]                                         # nouveau ; Karim absent
     iid2, p2 = _import(db, make_si_xlsx(tmp_path / "b.xlsx", b))
     c = p2["counts"]
-    assert (c["nouveaux"], c["modifiés"], c["inchangés"], c["sortis"]) == (1, 1, 1, 1)
+    assert (c["nouveaux"], c["modifiés"], c["inchangés"], c["absents"]) == (1, 1, 1, 1)
     assert p2["modifiés"][0]["changes"] == [{"field": "Grade", "old": "Médecin", "new": "Professeur assistant"}]
     karim = db.one("SELECT * FROM teacher WHERE nom='TESTEUR'")
-    assert karim["status"] == "sorti"                                                 # archivé, jamais supprimé
+    assert karim["status"] == "actif" and karim["exited_import_id"] is None           # jamais sorti (D-149)
+    from server.services import results as R
+    rows = {r["nom"]: r["badges"] for r in R.grid_rows(db, {})}
+    assert "Absent du SI" in rows["TESTEUR"] and "Absent du SI" not in rows["FICTIF"]
     assert db.val("SELECT count(*) FROM teacher") == 4
     y = db.one("SELECT * FROM teacher WHERE nom='FICTIF'")
     assert y["grade_si"] == "Professeur assistant"
-    # réintégration
-    _iid3, p3 = _import(db, make_si_xlsx(tmp_path / "c.xlsx", b + [si_row("TESTEUR", "Karim", "ZZ100003")]))
-    assert p3["counts"]["réintégrés"] == 1
+    # de retour : comparé à sa dernière ligne connue
+    _iid3, p3 = _import(db, make_si_xlsx(tmp_path / "c.xlsx", b + [si_row("TESTEUR", "Karim", "ZZ100003", grade="PES")]))
+    assert p3["counts"]["réintégrés"] == 0 and p3["counts"]["modifiés"] == 1
+    assert p3["modifiés"][0]["changes"] == [{"field": "Grade", "old": "Médecin", "new": "PES"}]
     assert db.one("SELECT status FROM teacher WHERE nom='TESTEUR'")["status"] == "actif"
 
 
@@ -92,7 +96,7 @@ def test_meme_nom_cin_differente_jamais_fusionne(unlocked, tmp_path):
     db = unlocked.db
     _import(db, make_si_xlsx(tmp_path / "a.xlsx", [si_row("FICTIF", "Youssef", "ZZ100001")]))
     _i, p = _import(db, make_si_xlsx(tmp_path / "b.xlsx", [si_row("Fictif", "YOUSSEF", "ZZ999999")]))
-    assert p["counts"]["nouveaux"] == 1 and p["counts"]["sortis"] == 1
+    assert p["counts"]["nouveaux"] == 1 and p["counts"]["absents"] == 1
     assert p["doublons"][0]["reason"] == "même nom, CIN différente"
     d = db.one("SELECT * FROM duplicate_candidate")
     assert d["teacher_a"] and d["teacher_b"] and d["teacher_a"] != d["teacher_b"] and d["state"] == "à confirmer"

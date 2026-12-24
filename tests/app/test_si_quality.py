@@ -46,13 +46,13 @@ def test_exclusion_definitive_memorisee_pour_les_imports_suivants(unlocked, tmp_
     with open(make_si_xlsx(tmp_path / "b.xlsx", rows2), "rb") as fh:
         iid = S.create_draft(db, "b.xlsx", fh.read())
     pv = S.preview(db, iid)
-    assert pv["n_exclues"] == 2 and pv["counts"]["nouveaux"] == 0 and pv["counts"]["sortis"] == 0
+    assert pv["n_exclues"] == 2 and pv["counts"]["nouveaux"] == 0 and pv["counts"]["absents"] == 0
     assert all("exclue définitivement" in x["reason"] for x in pv["ignorées"])
     S.commit(db, iid)
     assert db.val("SELECT count(*) FROM teacher WHERE status='actif'") == 1
     # réintégration (erreur de décision) : la fiche revient et n'est plus ignorée
     Q.reintegrate(db, sus[1]["id"])
-    assert db.one("SELECT status FROM teacher WHERE id=?", (sus[1]["id"],))["status"] == "sorti"
+    assert db.one("SELECT status FROM teacher WHERE id=?", (sus[1]["id"],))["status"] == "actif"
     with open(make_si_xlsx(tmp_path / "c.xlsx", rows2), "rb") as fh:
         iid = S.create_draft(db, "c.xlsx", fh.read())
     assert S.preview(db, iid)["n_exclues"] == 1
