@@ -20,7 +20,7 @@ export function makeViewer(box, deps) {
   const datesNote = h("div.small.muted.piece-dates");      // 3.28.2 (D-139) : dates du fichier reçu
   put(box, h("div.card.viewer",
     h("div.row", h("b", "Pièces"), docSel, srcNav,
-      h("button.icon", { id: "piece-dl", title: "Télécharger cette pièce (fichier d'origine)", "aria-label": "Télécharger cette pièce",
+      h("button.icon", { id: "piece-dl", title: "Télécharger cette pièce (sans ses pages supprimées)", "aria-label": "Télécharger cette pièce",
         onclick: () => cur && deps.downloadPieces([cur.did]) }, "⤓"),
       h("button.small", { id: "piece-move", title: "Rattacher cette pièce à un autre enseignant (erreur de rattachement)",
         onclick: () => cur && deps.movePiece(cur.did) }, "Changer d'enseignant…"),
@@ -97,6 +97,10 @@ export function makeViewer(box, deps) {
     fill(pagesBar, d ? d.pages.map((p) => h("button.page-btn" + (p.page_no === page ? ".active" : "") + (p.forced ? ".forced" : ""),
       { onclick: () => open(d.id, p.page_no), title: p.forced ? "Type imposé à la main" : "Type reconnu automatiquement" },
       `p.${p.page_no} ${labels[p.typ] || p.typ || (d.read === false ? "non lue" : "")}${p.forced ? " ✎" : ""}`)) : null);
+    const off = d ? (d.removed || []).length : 0;
+    if (d && d.ext === ".pdf" && (d.pages.length > 1 || off)) put(pagesBar, h("button.small.pages-edit", { id: "pages-edit",
+      title: "Supprimer ou déplacer certaines pages de ce fichier", onclick: () => deps.editPages(d, page) },
+    "✂ Pages…" + (off ? ` (${off} supprimée${off > 1 ? "s" : ""})` : "")));
     renderReclass(d, page);
   }
   // reclasser la page affichée (ex. un CV reconnu comme diplôme) : le dossier est recalculé aussitôt (annulable)

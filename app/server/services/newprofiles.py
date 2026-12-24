@@ -170,17 +170,22 @@ def _person(t):
 def _near(db, out, names):
     """Signale les noms très proches : enseignants existants, ou autre groupe (faute de frappe probable)."""
     from rapidfuzz import fuzz, process
+
+    from .reserve import R_NAME
     known = [k for k, ts in names.by_key.items() if any(t["status"] in ("actif", "sorti") for t in ts)]
     keys = [g["key"] for g in out]
     prop = {}
-    for r in db.q("SELECT m.document_id, t.id, t.nom, t.prenom, t.departement, t.status FROM reserve_match m "
+    for r in db.q("SELECT m.document_id, m.reason, t.id, t.nom, t.prenom, t.departement, t.status FROM reserve_match m "
                   "JOIN teacher t ON t.id=m.teacher_id WHERE m.state='proposé' AND t.status='actif'"):
         prop.setdefault(r["document_id"], []).append(r)
     for g in out:
         found = {}
         for f in g["files"]:
             for t in prop.get(f["id"], []):
-                found[t["id"]] = _person(t)
+                # nom d'une autre personne citée dans la pièce (signataire…) : pas une piste si le fichier porte un autre nom
+                if t["reason"] == R_NAME and not _share_word(g, t):
+                    continue
+                found[t["id"]] = dict(_person(t), why=t["reason"])
         for k, _s, _i in process.extract(g["key"], known, scorer=fuzz.ratio, score_cutoff=86, limit=MAX_NEAR):
             for t in names.by_key[k]:
                 if k != g["key"] and t["status"] in ("actif", "sorti"):
@@ -191,6 +196,12 @@ def _near(db, out, names):
                          if k != g["key"]]
 
 
+def _share_word(g, t):
+    from rapidfuzz import fuzz
+    a, b = ({_fold(w) for w in _WORD.findall(f"{x['nom'] or ''} {x['prenom'] or ''}")} for x in (g, t))
+    return any(fuzz.ratio(x, y) >= 80 for x in a for y in b if len(x) >= 3 and len(y) >= 3)
+
+
 def remarks(g):
     out = []
     for t in g["existing"]:
@@ -199,7 +210,7 @@ def remarks(g):
             out.append(f"un profil {'« sorti » ' if t['status'] == 'sorti' else ''}à ce nom existe déjà : {lab}")
         else:
             out.append(f"un profil à ce nom a été {t['status']}")
-    out += [f"nom très proche d'un enseignant existant : {t['nom']} {t['prenom']}" for t in g["near"]]
+    out += [f"{t.get('why') or 'nom très proche d’un enseignant existant'} : {t['nom']} {t['prenom']}" for t in g["near"]]
     out += [f"nom très proche d'un autre profil à créer : {n}" for n in g["near_new"]]
     if not g["sure"]:
         out.append("ordre nom / prénom à vérifier")
@@ -211,8 +222,15 @@ def remarks(g):
 def listing(db):
     out, unnamed = groups(db)
     keep = ("id", "rel_path", "size", "ext", "bundle_id", "file_date", "arrived_at", "imported_at", "reserve")
-    return {"groups": [dict(g, files=[{k: f[k] for k in keep} for f in g["files"]], remarks=remarks(g)) for g in out],
-            "unnamed": unnamed}
+    res = []
+    for g in out:
+        first, files = {}, []
+        for f in g["files"]:                       # 3.33 : même contenu rangé à deux endroits → affiché une seule fois
+            x = dict({k: f[k] for k in keep}, same_as=first.setdefault(f["cache_key"], f["id"]))
+            x["same_as"] = None if x["same_as"] == f["id"] else x["same_as"]
+            files.append(x)
+        res.append(dict(g, files=files, remarks=remarks(g)))
+    return {"groups": res, "unnamed": unnamed}
 
 
 def count_for_bundle(db, bid):
@@ -222,9 +240,11 @@ def count_for_bundle(db, bid):
 def read_info(state, files):
     """Ce que l'OCR a déjà lu dans ces fichiers : types de pièces, n° de CIN (s'il est le même partout)."""
     from .ocr_queue import cache_get
+    from .pages import kept, removed
     types, cins, n = set(), set(), 0
+    gone = removed(state.db, [f["id"] for f in files])
     for f in files:
-        pages = cache_get(state, f["cache_key"])
+        pages = kept(cache_get(state, f["cache_key"]), gone.get(f["id"]))
         if not isinstance(pages, list) or not pages:
             continue
         n += 1

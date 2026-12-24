@@ -465,10 +465,11 @@ Ajouts depuis la 3.0.0, dans l'ordre des versions (détails et preuves dans `doc
 | Rattachement manuel, reclassement d'une page, pièce ajoutée sur un champ, pièce changée d'enseignant | `services/reclass.py`, `api/fiche.py` | D-087, D-096 |
 | Réserve des fichiers non attribués (lecture de fond, détection aux imports SI) et aperçu | `services/reserve.py`, `web/js/views/imports_files.js`, `web/js/preview.js` | D-090, D-091, D-104 |
 | Profils ajoutés à la main, fusion avec le SI ; statut actif / inactif par période | `services/profiles.py`, `services/merge.py`, `services/activity.py`, `services/periods.py` | D-095, D-097 |
-| Profils proposés à partir des fichiers importés, création par lot, export Excel | `services/newprofiles.py`, `api/newprofiles.py`, `views/new_profiles.js`, `views/profile_form.js` | D-144 |
+| Profils proposés à partir des fichiers importés, création par lot, export Excel | `services/newprofiles.py`, `api/newprofiles.py`, `views/new_profiles.js`, `views/profile_form.js` | D-144, D-146 |
 | Extraction des pièces ; suppression réversible d'une pièce ou d'un profil | `services/bundles.py`, `api/bundles.py` | D-100, D-105 |
 | Sauvegardes toutes les 3 minutes, export de la sauvegarde complète en arrière-plan | `services/backups.py` | D-092, D-102, D-103 |
 | Sauvegardes et pièces vérifiées chaque jour, contrôle d'un fichier .cdsave | `services/verification.py`, `api/backups.py`, `views/backup_check.js` | D-145 |
+| Pages d'un PDF retirées, remises ou déplacées ; pièce extraite telle que modifiée | `services/pages.py`, `api/viewer.py`, `js/pages_dialog.js` | D-147 |
 | Accueil, thèmes Majorelle / Merzouga / Tadelakt, animations | `web/js/views/accueil.js`, `web/css/themes.css`, `web/css/motion.css`, `web/js/motion.js` | D-098, D-099, D-106, D-109, D-110 |
 | Dictionnaires Tesseract sous un chemin sans accent (nom court Windows, sinon copie) | `paths.py:tessdata_dir` | D-107 |
 | Contrôle Windows à chaque modification (GitHub Actions), paquet et version publiés automatiquement | `.github/workflows/controle-windows.yml`, `build/ci/` | D-112, D-117 |

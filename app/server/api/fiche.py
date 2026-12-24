@@ -55,17 +55,20 @@ def fiche(db, tid):
     from ..services import reclass as RC
     tdocs = bundles.teacher_documents(db, tid)
     forced = RC.overrides_for(db, [d["id"] for d in tdocs])
+    from ..services import pages as PG
+    gone = PG.removed(db, [d["id"] for d in tdocs])
     import os
 
     from ..services.ocr_queue import cache_path
     for d in tdocs:
         pages = db.q("SELECT page_no, typ, method, conf FROM page WHERE document_id=? ORDER BY page_no", (d["id"],))
+        pages = [p for p in pages if p["page_no"] not in gone.get(d["id"], ())]
         for p in pages:
             p["forced"] = forced.get((d["id"], p["page_no"])) or forced.get((d["id"], None))
         read = bool(pages) or os.path.exists(cache_path(d["cache_key"]))     # 3.5 : pièce jamais lue → signalée
         err = None if read else db.val("SELECT error FROM reserve_read_error WHERE document_id=?", (d["id"],))
         docs.append({"id": d["id"], "rel_path": d["rel_path"], "ext": d["ext"], "pages": pages, "read": read,
-                     "forced_doc": forced.get((d["id"], None)), "read_error": err,
+                     "forced_doc": forced.get((d["id"], None)), "removed": sorted(gone.get(d["id"], ())), "read_error": err,
                      "absent_since": d.get("absent_since"), "file_date": d.get("file_date"),
                      "arrived_at": d.get("arrived_at")})
     hist = authorizations.by_teacher(db, tid)
@@ -298,6 +301,7 @@ def export_pieces(tid: int, body: ExportPiecesIn):
     from fastapi.responses import Response
 
     from ..services import bundles
+    from ..services import pages as PG  # 3.33 : la pièce sort telle que modifiée (sans ses pages retirées)
     st = get_state()
     db = st.db
     t = db.one("SELECT nom, prenom FROM teacher WHERE id=?", (tid,))
@@ -310,7 +314,7 @@ def export_pieces(tid: int, body: ExportPiecesIn):
     who = re.sub(r'[\\/:*?"<>|]+', "_", f"{t['nom'] or ''} {t['prenom'] or ''}".strip()) or f"enseignant_{tid}"
     if len(chosen) == 1:
         d = chosen[0]
-        data = bundles.read_piece(st, d)
+        data = PG.read_modified(st, d)
         name = os.path.basename(d["rel_path"])
         media = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}.get(
             (d["ext"] or "").lower(), "application/octet-stream")
@@ -327,7 +331,7 @@ def export_pieces(tid: int, body: ExportPiecesIn):
                     arc = f"{who}/{stem} ({k}){ext}"
                     k += 1
                 used.add(arc)
-                z.writestr(arc, bundles.read_piece(st, d))
+                z.writestr(arc, PG.read_modified(st, d))
         data = buf.getvalue()
         name = f"Pieces - {who}.zip"
         media = "application/zip"

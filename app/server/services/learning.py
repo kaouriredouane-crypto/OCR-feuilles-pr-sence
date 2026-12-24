@@ -58,9 +58,10 @@ def corpus(state):
     db = state.db
     docs = db.q("SELECT id, rel_path, cache_key FROM document WHERE replaced_by IS NULL")
     ov = overrides_for(db, [d["id"] for d in docs])
-    out = []
+    from .pages import kept, removed
+    gone, out = removed(db), []
     for d in docs:
-        pg = cache_get(state, d["cache_key"])
+        pg = kept(cache_get(state, d["cache_key"]), gone.get(d["id"]))
         if not isinstance(pg, list):
             continue
         for p in pg:

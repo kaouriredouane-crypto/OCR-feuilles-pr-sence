@@ -484,12 +484,14 @@ def _collect(state, idx, q, near, seen):
     for ck, no in idx.pages(q, near):
         hits.setdefault(ck, []).append(no)
     docs = _documents(state.db, hits)
-    out = []
+    from .pages import removed
+    gone, out = removed(state.db), []                      # 3.33 : une page retirée n'est plus trouvée
     for ck, pages in hits.items():
         for d in docs.get(ck, []):
-            if d["id"] not in seen:
+            left = [n for n in pages if n not in gone.get(d["id"], ())]
+            if left and d["id"] not in seen:
                 seen.add(d["id"])
-                out.append({**d, "ck": ck, "pages": pages})
+                out.append({**d, "ck": ck, "pages": left})
     return out
 
 

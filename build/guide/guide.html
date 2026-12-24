@@ -151,9 +151,15 @@ spécialité, choisissez une valeur existante ou tapez-en une nouvelle ; le grad
 <li>Pour en créer plusieurs, cochez-les puis <b>« Créer les profils cochés… »</b> (nom et prénom seulement).</li>
 <li><b>« Exporter la liste (Excel) »</b> enregistre la liste, ou les lignes cochées, avec des colonnes à faire compléter. Aucun
 numéro de CIN ni de RIB n'y figure. Les réponses reçues se saisissent sur la fiche, bouton <b>« Compléter le profil »</b>.</li>
-<li>La colonne « Remarques » signale un nom très proche d'un enseignant existant : <b>« ↳ C'est… »</b> lui rattache les
-fichiers sans créer de profil.</li></ul>
+<li>La colonne « Remarques » signale un nom très proche d'un enseignant existant : <b>« Rattacher à NOM Prénom »</b> lui affecte les
+fichiers sans créer de profil, avec les autres lignes du même enseignant si vous les cochez. Pour plusieurs personnes à la
+fois, cochez les lignes puis <b>« Rattacher les cochés au profil reconnu… »</b>.</li></ul>
+<img src="CAPTURE:66_rattacher_au_profil_existant"/>
 <img src="CAPTURE:61_creer_profil"/>
+<p><b>Décider en voyant les pièces :</b> <b>« Aperçu »</b> (ou le nom d'un fichier) affiche les pièces de la personne à droite. Sous la
+page : corriger le nom, créer le profil, rattacher à un enseignant existant, mettre en réserve, ou passer à la personne
+suivante. À la fermeture, l'application propose de lire les pièces.</p>
+<img src="CAPTURE:64_apercu_pour_decider"/>
 <p>Les fichiers que l'application n'a pas su attribuer apparaissent dans « Fichiers non attribués » : tapez les
 premières lettres du nom, choisissez l'enseignant dans la liste proposée, puis <b>« Rattacher »</b>. Si vous importez les pièces avant l'extrait SI, elles seront rattachées automatiquement à
 l'import de l'extrait.</p>
@@ -241,7 +247,8 @@ lue, la lecture est lancée aussitôt, puis le dossier est recalculé. Si un fic
 <p><b>Pièce mal rattachée :</b> « Changer d'enseignant… » au-dessus de la pièce affichée : choisissez le bon enseignant
 (ou remettez la pièce dans « Fichiers non attribués »). Le rattachement automatique ne la remettra plus dans ce
 dossier. <b>⤓</b> télécharge la pièce affichée ; <b>« Extraire les pièces… »</b> en télécharge une, plusieurs ou
-toutes (un fichier ZIP quand il y en a plusieurs). Attention : les fichiers extraits ne sont plus chiffrés.</p>
+toutes (un fichier ZIP quand il y en a plusieurs). Les fichiers sortent tels que vous les avez modifiés dans
+l'application, sans les pages supprimées. Attention : les fichiers extraits ne sont plus chiffrés.</p>
 <p><b>Rattachement automatique à vérifier :</b> l'application rattache un fichier quand le nom ET le prénom figurent
 dans son nom, dans n'importe quel ordre. Quand le prénom vient avant le nom (par exemple le prénom composé d'une autre
 personne : « NOM Mohamed Amine » pour AMINE Mohamed) ou qu'un fichier est rattaché à plusieurs enseignants, un bandeau
@@ -255,6 +262,12 @@ plusieurs fichiers (PDF, images, Word) ou un ZIP. Ils sont rattachés à ce doss
 <p><b>Supprimer :</b> « Supprimer » au-dessus d'une pièce la retire de l'application ; « Supprimer le profil… » (bas de
 la première carte) retire l'enseignant, en remettant ses pièces dans « Fichiers non attribués » ou en les supprimant
 aussi. S'il figure dans l'extrait SI, il est écarté des imports suivants. Tout s'annule depuis le Journal des opérations.</p>
+<p><b>Supprimer ou déplacer seulement certaines pages (PDF) :</b> <b>« ✂ Pages… »</b>, à côté des numéros de page, ouvre les
+vignettes du fichier. Cochez les pages, puis <b>« Supprimer les pages cochées »</b> ; ou choisissez un enseignant et cliquez sur
+<b>« Déplacer vers cet enseignant »</b> (utile quand un scan regroupe plusieurs personnes). Les dossiers sont recalculés. Une page
+supprimée reste visible en bas de cette fenêtre, avec <b>« Remettre »</b>. Le même bouton existe dans l'aperçu des fichiers importés.
+Si le fichier est ensuite modifié sur le Drive, sa nouvelle version arrive avec toutes ses pages : à revoir.</p>
+<img src="CAPTURE:65_pages_d_un_fichier"/>
 <p><b>Nom et prénom :</b> ✎ à côté du nom. Le nom saisi est gardé : les imports SI suivants ne le remplacent plus.</p>
 <p><b>Statut par période :</b> « Statut actif / inactif par période… » : pour l'année ou un semestre (en cours ou
 passé), « Actif », « Inactif » ou « Listes » (revenir aux listes d'activité). Si une liste importée plus tard dit

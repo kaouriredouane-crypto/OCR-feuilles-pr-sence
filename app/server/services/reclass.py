@@ -10,6 +10,7 @@ import threading
 from contextlib import contextmanager
 
 from ..db import now_iso
+from .pages import REMOVED
 
 _LOCK = threading.Lock()
 AUTO = "auto"
@@ -40,23 +41,24 @@ def set_page_type(db, doc_id, page_no, typ):
         raise ValueError("Pièce introuvable.")
     with db.tx() as c:
         if page_no is None:
-            c.execute("UPDATE page_type_override SET active=0 WHERE document_id=? AND active=1", (doc_id,))
+            c.execute("UPDATE page_type_override SET active=0 WHERE document_id=? AND active=1 AND typ<>?",
+                      (doc_id, REMOVED))
         else:
-            c.execute("UPDATE page_type_override SET active=0 WHERE document_id=? AND page_no=? AND active=1",
-                      (doc_id, page_no))
+            c.execute("UPDATE page_type_override SET active=0 WHERE document_id=? AND page_no=? AND active=1 AND typ<>?",
+                      (doc_id, page_no, REMOVED))
         if typ != AUTO:
             c.execute("INSERT INTO page_type_override(document_id, page_no, typ, created_at) VALUES (?,?,?,?)",
                       (doc_id, page_no, typ, now_iso()))
 
 
 def overrides_for(db, doc_ids):
-    """{(document_id, page_no ou None): type}."""
+    """{(document_id, page_no ou None): type} ; les pages retirées (3.33) sont à part, voir pages.py."""
     if not doc_ids:
         return {}
     q = ",".join("?" * len(doc_ids))
     return {(r["document_id"], r["page_no"]): r["typ"]
             for r in db.q("SELECT document_id, page_no, typ FROM page_type_override WHERE active=1 "
-                          f"AND document_id IN ({q}) ORDER BY id", list(doc_ids))}
+                          f"AND typ<>'{REMOVED}' AND document_id IN ({q}) ORDER BY id", list(doc_ids))}
 
 
 @contextmanager

@@ -34,6 +34,7 @@ KIND_LABELS = {
     "modele_export": "Modèle d'export", "partage": "Partage", "reprise_v18": "Reprise v1.8", "annulation": "Annulation",
     "modification": "Modification", "export": "Export", "instantane": "Instantané protégé", "compte": "Compte",
     "sauvegarde": "Sauvegarde", "reclassement": "Reclassement de pièce", "ajout_piece": "Pièce ajoutée à la main",
+    "pages_piece": "Pages d'une pièce",
     "reserve": "Mise en réserve", "reserve_retour": "Retour de la réserve", "reserve_decision": "Réserve : correspondance",
     "reserve_auto": "Réserve : rattachement automatique",
     "profil": "Profil enseignant", "statut_periode": "Statut par période", "deplacement_piece": "Pièce changée d'enseignant",
@@ -279,23 +280,27 @@ def _after_undo(db, op_ids=()):
         logging.getLogger("cd").exception("partage après annulation")
 
 
+RECLASSED = ("reclassement", "ajout_piece", "pages_piece")
+
+
+def _detail_teachers(op):
+    det = loads(op["details_json"], {})
+    return {t for t in [det.get("teacher_id"), *(det.get("teacher_ids") or [])] if t}
+
+
 def _reanalyse_reclassed(db, op_ids):
     """Dossiers dont un type de page imposé est annulé ou rétabli : recalculés depuis le cache (libellés des pages et
     résultats cohérents). Appelé à l'intérieur de l'opération d'annulation."""
     teachers = set()
     for oid in op_ids:
         op = db.one("SELECT kind, details_json FROM operation WHERE id=?", (oid,))
-        if op and op["kind"] in ("reclassement", "ajout_piece"):
-            tid = loads(op["details_json"], {}).get("teacher_id")
-            if tid:
-                teachers.add(tid)
+        if op and op["kind"] in RECLASSED:
+            teachers |= _detail_teachers(op)
         elif op and op["kind"] == "annulation":              # rétablir une annulation qui contenait un reclassement
             for j in loads(op["details_json"], {}).get("ops", []):
                 o2 = db.one("SELECT kind, details_json FROM operation WHERE id=?", (j,))
-                if o2 and o2["kind"] in ("reclassement", "ajout_piece"):
-                    tid = loads(o2["details_json"], {}).get("teacher_id")
-                    if tid:
-                        teachers.add(tid)
+                if o2 and o2["kind"] in RECLASSED:
+                    teachers |= _detail_teachers(o2)
     if teachers:                                    # une erreur annule toute l'annulation (tout ou rien)
         from ..state import get_state
         from .reclass import reanalyse_now
