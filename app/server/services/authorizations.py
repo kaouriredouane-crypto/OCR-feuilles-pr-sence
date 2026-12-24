@@ -158,12 +158,17 @@ def backfill(state):
             detail = loads(r["detail_json"], [])
             store(db, r["teacher_id"], r["id"], extract_history(docs, pages, detail))
             from . import anomalies
-            anomalies.store_extra(db, r["id"], anomalies.mrz_info(docs, pages, detail))
+            anomalies.store_extra(db, r["id"], anomalies.page_info(docs, pages, detail))
             n += 1
         except Exception:
             log.exception("historique des autorisations (enseignant %s)", r["teacher_id"])
     if n:
         log.info("historique des autorisations reconstitué pour %s dossier(s)", n)
+    try:                                   # 3.29 (D-140) : dates des attestations des dossiers déjà traités
+        from . import carryover
+        carryover.backfill(state)
+    except Exception:
+        log.exception("dates des attestations")
     try:                                   # anomalies de tous les dossiers (nouveaux contrôles de la phase 2)
         from . import anomalies
         anomalies.compute(db)

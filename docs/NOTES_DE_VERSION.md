@@ -1,5 +1,13 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.29.0 — pièces reprises d'une année sur l'autre
+- **Fiche › Pièces reprises** : chaque pièce du dossier, l'année où elle a été reçue et son état (reste valable, à
+  renouveler, à vérifier…). Un clic ouvre la pièce.
+- **Attestation de travail ou de l'Ordre de plus de 2 ans** : signalée en orange sur la fiche et dans « À traiter ». Elle
+  n'est pas redemandée et le dossier reste complet.
+- Rappel, sans changement : tout ce qui a été fourni reste valable l'année suivante, contrat compris ; seule
+  l'autorisation est redemandée chaque année.
+
 ## 3.28.2 — date et heure des fichiers du dossier Drive
 - **Dossier Drive surveillé** : chaque fichier nouveau ou modifié est affiché avec sa **date du fichier** et son
   **arrivée sur ce PC** (date et heure), du plus récent au plus ancien.

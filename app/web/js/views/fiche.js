@@ -94,6 +94,7 @@ function renderLeft(left) {
       valuesTable()),
     F.anomalies.length ? h("div.card", h("h2", `À traiter (${F.anomalies.length})`), anomaliesList()) : null,
     relancesCard(),
+    carryoverCard(),
     h("div.card", h("h2", "Observations du moteur"), F.notes.length ? h("ul", F.notes.map((n) => h("li", n))) : h("p.muted", "Aucune.")),
     h("div.card", h("h2", `Autorisation ${F.autorisations.annee_courante}`),
       F.autorisations.verdict ? h("p", pill(F.autorisations.etat, F.autorisations.verdict)) : h("p.muted", "Pas encore traité."),
@@ -259,6 +260,20 @@ async function showSource(k, v) {
 function openFile(rel, page, field, value) {
   const d = F.documents.find((x) => x.rel_path === rel);
   if (d) viewer.open(d.id, page, field, value);
+}
+
+// 3.29 (D-140) : pièces du dossier, année de réception et état (« reprise » = reçue une année précédente)
+function carryoverCard() {
+  const C = F.pieces_reprises;
+  if (!C || !C.rows.length) return null;
+  return h("div.card#carryover-card", h("h2", `Pièces reprises (${C.n_reprises})`),
+    h("p.small.muted", C.n_reprises ? "Les pièces des années précédentes restent valables ; seule l'autorisation est à fournir chaque année."
+      : `Toutes les pièces ont été reçues en ${C.annee_courante}. Elles resteront valables l'an prochain, sauf l'autorisation.`),
+    h("div.scroll", h("table.simple.small", h("thead", h("tr", ["Pièce", "Reçue", "État"].map((x) => h("th", x)))),
+      h("tbody", C.rows.map((r) => h("tr" + (r.reprise ? ".reprise" : ""),
+        h("td", h("a", { href: "#", onclick: (e) => { e.preventDefault(); viewer.open(r.document_id, r.page); } }, r.label)),
+        h("td", { title: `Reçue dans l'application le ${dateFR(r.recue_le)}` }, r.annee, r.reprise ? h("span.muted", " · reprise") : null),
+        h("td", pill(r.etat, r.texte))))))));
 }
 
 // opérations de ce dossier (journal des opérations : annuler / modifier sans quitter la fiche)
