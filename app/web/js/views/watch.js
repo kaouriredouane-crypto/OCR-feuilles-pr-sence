@@ -33,7 +33,7 @@ function setBadge(n) {
   if (!n) { if (b) b.remove(); return; }
   if (!b) { b = h("span.nav-count"); a.append(b); }
   b.textContent = n > 99 ? "99+" : String(n);
-  b.title = `${n} changement(s) dans le dossier Drive ou nouveau(x) ZIP : voir Imports`;
+  b.title = `${n} changement(s) dans le dossier Drive, nouveau(x) ZIP ou nouvel extrait SI : voir Imports`;
   b.setAttribute("aria-label", b.title);
 }
 
@@ -105,13 +105,13 @@ async function refresh(force = false) {
   const li = w.last_import;
   fill(card, h("h2", "Dossier Drive surveillé"),
     h("p.small.muted", `Vérifié toutes les ${s.interval} minutes tant que l'application est ouverte : seuls les noms, tailles et `,
-      "dates des fichiers sont regardés (rien n'est téléchargé ni importé). Un changement vous est signalé ; ",
+      "dates des fichiers sont regardés, et les titres de colonnes des tableaux récents de « Téléchargements » (rien n'est importé). Un changement vous est signalé ; ",
       h("b", "Importer et lire"), " importe les seuls fichiers changés puis relit les dossiers touchés."),
     h("form.wt-form", { onsubmit: save },
       h("label.field", { for: "wt-folder" }, "Dossier synchronisé (Google Drive pour ordinateur, OneDrive…)",
         h("small", "Dans l'Explorateur : clic droit sur le dossier › « Copier en tant que chemin d'accès », puis collez ici. Vide : pas de dossier surveillé."),
         folder, h("datalist#wt-sugg", sugg.map((p) => h("option", { value: p })))),
-      h("label.rl-lang", dl, " Repérer aussi les nouveaux ZIP dans « Téléchargements »"),
+      h("label.rl-lang", dl, " Repérer aussi les nouveaux ZIP et le dernier extrait des professeurs dans « Téléchargements »"),
       h("label", "Fréquence ", every),
       h("div.row", h("button.primary", { type: "submit" }, "Enregistrer"),
         h("button", { type: "button", onclick: () => refresh(true) }, "Vérifier maintenant"),
@@ -129,6 +129,7 @@ async function refresh(force = false) {
             `Importer et lire (${f.n_new + f.n_modified} fichier(s))`)]
           : h("p", pill("ok", `À jour : ${f.n_files} fichier(s), rien de nouveau depuis le dernier import.`))))
       : null,
+    r.extract ? h("div.notice", "Nouvel extrait des professeurs dans « Téléchargements » : ", h("b", r.extract.name), " — voir la carte « 1. Extrait du SI » en haut de page.") : null,
     (r.zips || []).length ? h("div.wt-zips", h("h3", "Nouveaux ZIP dans « Téléchargements »"),
       h("table.simple.small", h("tbody", r.zips.map((z) => h("tr",
         h("td", h("b", z.name)), h("td", sizeFR(z.size)), h("td", dateTimeFR(z.mtime)),

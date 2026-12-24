@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.34.0 — nouvel extrait des professeurs repéré tout seul
+- **Dernier extrait téléchargé** : repéré dans « Téléchargements » à ses colonnes (son nom ne compte pas) et annoncé en haut de
+  l'onglet Imports. « Voir ce qui change », puis « Importer et lire ».
+- **Profils créés à la main** : reliés au SI si la CIN, le matricule, le passeport ou le nom complet est identique. Si le nom est
+  seulement proche, l'application vous demande avant : « Même personne » ou « Deux personnes ».
+- **Fichiers déjà reçus** : rattachés à leur enseignant dès qu'il arrive dans l'extrait ; leurs dossiers sont lus aussitôt.
+- **Compte rendu de l'import des professeurs** : nouveaux, profils reliés, modifiés, sortis, fichiers rattachés, points à vérifier.
+  Consultable pour chaque import et exportable en Excel. Les CIN, RIB et autres données sensibles n'y figurent pas.
+- **Extrait peut-être incomplet** : avertissement si beaucoup d'enseignants en sont absents.
+
 ## 3.33.0 — décider depuis l'aperçu, pages supprimées ou déplacées une à une
 - **Supprimer seulement certaines pages** d'un PDF : bouton **« ✂ Pages… »** au-dessus de la pièce (fiche et aperçu), cochez les
   pages, puis « Supprimer ». Le dossier est recalculé. Les pages supprimées restent visibles dans cette fenêtre et peuvent être

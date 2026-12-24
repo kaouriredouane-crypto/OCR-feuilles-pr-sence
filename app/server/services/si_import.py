@@ -356,10 +356,12 @@ def _label(key):
     return FIELD_LABELS.get(key[2:], key[2:]) if key.startswith("f:") else key[2:]
 
 
-def _resolve(db, headers, rows, row_numbers, mapping):
+def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
     teachers = db.q("SELECT * FROM teacher WHERE status NOT IN ('fusionné','exclu','supprimé')")
     from .si_quality import load_exclusions, match_exclusion
     excl = load_exclusions(db)
+    decisions = decisions or {}                  # 3.34 (D-148) : {ligne: enseignant choisi, ou 0 = autre personne}
+    by_id = {t["id"]: t for t in teachers}
     by_mat, by_cin, by_pass, by_name = {}, {}, {}, {}
     for t in teachers:
         if t["matricule"]:
@@ -399,7 +401,10 @@ def _resolve(db, headers, rows, row_numbers, mapping):
         ids = {"matricule": norm_id(mapped.get("matricule")), "cin": norm_id(mapped.get("cin")),
                "passeport": norm_id(mapped.get("passeport")), "name_key": name_key(nom, prenom)}
         t, kind = None, None
-        if ids["matricule"] and ids["matricule"] in by_mat:
+        choice = decisions.get(str(rn))
+        if choice and choice in by_id:
+            t, kind = by_id[choice], "choix"
+        elif ids["matricule"] and ids["matricule"] in by_mat:
             t, kind = by_mat[ids["matricule"]], "matricule"
         elif ids["cin"] and ids["cin"] in by_cin:
             t, kind = by_cin[ids["cin"]], "cin"
@@ -409,6 +414,8 @@ def _resolve(db, headers, rows, row_numbers, mapping):
             for cand in by_name.get(ids["name_key"], []):
                 conflict = [k for k, col in (("cin", "cin_si"), ("matricule", "matricule"), ("passeport", "passeport"))
                             if ids[k] and cand[col] and cand[col] != ids[k]]
+                if conflict and choice == 0:                  # « deux personnes » : déjà tranché
+                    continue
                 if conflict:
                     plan["duplicates"].append({"reason": "même nom, CIN différente" if "cin" in conflict
                                                else "même nom, identifiant différent", "row": rn,
@@ -458,13 +465,17 @@ def _resolve(db, headers, rows, row_numbers, mapping):
     matched = {e["teacher"]["id"] for e in plan["rows"] if e["teacher"]}
     plan["exited"] = [t for t in teachers if t["status"] == "actif" and t["id"] not in matched
                       and t.get("origin") != "manuel"]       # profil ajouté à la main : gardé tant que le SI l'ignore
+    from . import si_extract
+    plan["questions"] = si_extract.questions(plan["rows"], teachers, decisions)
     return plan
 
 
 def preview(db, iid):
     imp, headers, d = _draft(db, iid)
     check_mapping(d["mapping"])
-    plan = _resolve(db, headers, _rows(d), d["row_numbers"], d["mapping"])
+    plan = _resolve(db, headers, _rows(d), d["row_numbers"], d["mapping"], d.get("decisions"))
+    from . import si_extract
+    n_actifs = db.val("SELECT count(*) FROM teacher WHERE status='actif' AND COALESCE(origin,'')<>'manuel'") or 0
     first = not db.one("SELECT id FROM si_import WHERE state='validé'")
 
     def brief(e):
@@ -479,6 +490,11 @@ def preview(db, iid):
     suspects = [x for x in suspects if x["raisons"]]
     return {
         "first_import": first,
+        "questions": si_extract.ask(db, plan["questions"]),
+        # extrait incomplet probable (filtre oublié dans le SI) : confirmation demandée
+        "alerte_sortis": len(plan["exited"]) > max(10, 0.15 * n_actifs), "n_actifs": n_actifs,
+        "reliés": [{"nom": e["nom"], "prenom": e["prenom"], "profil": f"{e['teacher']['nom']} {e['teacher']['prenom']}"}
+                   for e in rows if e["teacher"] and e["teacher"].get("origin") == "manuel"],
         "suspectes": suspects[:500], "n_exclues": sum(1 for x in plan["skipped"] if x.get("excluded")),
         "counts": {"nouveaux": sum(e["kind"] == "nouveau" for e in rows),
                    "réintégrés": sum(e["kind"] == "réintégré" for e in rows),
@@ -511,7 +527,17 @@ def commit(db, iid):
     imp, headers, d = _draft(db, iid)
     mapping = d["mapping"]
     check_mapping(mapping)
-    plan = _resolve(db, headers, _rows(d), d["row_numbers"], mapping)
+    plan = _resolve(db, headers, _rows(d), d["row_numbers"], mapping, d.get("decisions"))
+    from . import si_extract
+    # question restée sans réponse : les deux fiches existent, à confirmer dans « Doublons probables »
+    known = {(x["row"], x.get("teacher_a")) for x in plan["duplicates"]}
+    plan["duplicates"] += [{"reason": "nom très proche", "row": e["row"], "teacher_a": t["id"], "nom": e["nom"],
+                            "prenom": e["prenom"], "details": {"ancien": f"{t['nom']} {t['prenom']}",
+                                                               "nouveau": f"{e['nom']} {e['prenom']}"}}
+                           for e, cands in plan["questions"] for t in cands if (e["row"], t["id"]) not in known]
+    twins = si_extract.manual_twins(db, plan["rows"])
+    linked = [{"teacher_id": e["teacher"]["id"], "ancien": f"{e['teacher']['nom']} {e['teacher']['prenom']}".strip()}
+              for e in plan["rows"] if e["teacher"] and (e["match"] == "choix" or e["teacher"].get("origin") == "manuel")]
     pole_map = db.get_setting("pole_map", {}) or {}
     ts = now_iso()
     undo = {"updated": [], "created": []}
@@ -568,6 +594,11 @@ def commit(db, iid):
         for dup in plan["duplicates"]:
             c.execute("INSERT INTO duplicate_candidate(import_id, teacher_a, reason, details_json) VALUES (?,?,?,?)",
                       (iid, dup.get("teacher_a"), dup["reason"], dumps(dup)))
+        for a, b in twins:
+            c.execute("INSERT INTO duplicate_candidate(import_id, teacher_a, teacher_b, reason, details_json) "
+                      "VALUES (?,?,?,?,?)", (iid, a["id"], b["id"], "profil créé à la main, nom très proche",
+                                             dumps({"details": {"à la main": f"{a['nom']} {a['prenom']}",
+                                                                "dans le SI": f"{b['nom']} {b['prenom']}"}})))
         c.execute("UPDATE si_import SET state='validé', committed_at=?, mapping_id=?, n_new=?, n_modified=?, "
                   "n_exited=?, n_unchanged=?, undo_json=?, draft_json=NULL WHERE id=?",
                   (ts, mid, counts["nouveau"] + counts["réintégré"], counts["modifié"], len(plan["exited"]),
@@ -583,7 +614,22 @@ def commit(db, iid):
                     c.execute("UPDATE duplicate_candidate SET teacher_b=? WHERE id=?", (r["teacher_id"], dup["id"]))
     from .ocr_queue import _snapshot
     _snapshot(db, "Import SI")
-    return db.one("SELECT * FROM si_import WHERE id=?", (iid,))
+    return dict(db.one("SELECT * FROM si_import WHERE id=?", (iid,)), linked=linked,
+                skipped=[{"row": x["row"], "reason": x["reason"]} for x in plan["skipped"]])
+
+
+def set_decisions(db, iid, decisions):
+    """3.34 : « même personne » (identifiant du profil) ou « deux personnes » (0) pour les lignes au nom proche."""
+    _imp, _h, d = _draft(db, iid)
+    ids = {t["id"] for t in db.q("SELECT id FROM teacher WHERE status IN ('actif','sorti')")}
+    if any(v and v not in ids for v in decisions.values()):
+        raise ImportErrorFR("Profil introuvable : rouvrez l'aperçu de l'import.")
+    chosen = [v for v in decisions.values() if v]
+    if len(chosen) != len(set(chosen)):
+        raise ImportErrorFR("Le même profil est choisi pour deux personnes de l'extrait.")
+    d["decisions"] = {str(k): v for k, v in decisions.items()}
+    with db.tx() as c:
+        c.execute("UPDATE si_import SET draft_json=? WHERE id=?", (dumps(d), iid))
 
 
 def cancel(db, iid):

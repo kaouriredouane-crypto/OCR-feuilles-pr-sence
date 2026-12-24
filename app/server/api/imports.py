@@ -51,12 +51,72 @@ def preview(iid: int):
     return S.preview(get_state().db, iid)
 
 
+class Decisions(BaseModel):
+    decisions: dict[int, int]                    # ligne de l'extrait → profil existant, 0 = autre personne
+
+
+@router.put("/si-imports/{iid}/decisions")
+def decisions(iid: int, body: Decisions):
+    S.set_decisions(get_state().db, iid, body.decisions)
+    return {"ok": True}
+
+
+@router.post("/si-extract/prepare")
+def prepare_extract():
+    """Extrait SI repéré dans « Téléchargements » : brouillon prêt à être vérifié (3.34, D-148)."""
+    from ..services import si_extract
+    from ..services import watch as W
+    db = get_state().db
+    ex = W.scan_extract(db, W.settings(db))
+    if not ex:
+        raise ValueError("Ce fichier n'est plus proposé (déjà importé, écarté ou supprimé).")
+    return si_extract.prepare(db, ex)
+
+
+@router.get("/si-reports")
+def si_reports():
+    from ..services import si_extract
+    return si_extract.imports(get_state().db)
+
+
+@router.get("/si-reports/{iid}")
+def si_report(iid: int):
+    from ..services import si_extract
+    return si_extract.report(get_state().db, iid)
+
+
+@router.get("/si-reports/{iid}/excel")
+def si_report_excel(iid: int):
+    import os
+    import re
+
+    from fastapi.responses import FileResponse
+    from starlette.background import BackgroundTask
+
+    from ..services import si_extract
+    from ..state import tmp_dir
+    db = get_state().db
+    rep = si_extract.report(db, iid)
+    d = rep["import"]["committed_at"][:10]
+    out = os.path.join(tmp_dir(), os.urandom(6).hex() + ".xlsx")
+    si_extract.to_xlsx(rep, out)
+    OPS.log(db, "export", f"Compte rendu de l'import SI du {d[8:]}/{d[5:7]}/{d[:4]} exporté (Excel)",
+            reason="le fichier a quitté l'application")
+    audit(db, "compte rendu d'import SI exporté", "si_import", iid)
+    return FileResponse(out, filename=re.sub(r"[^\w.-]", "_", f"Compte_rendu_SI_{d}.xlsx"),
+                        background=BackgroundTask(lambda: os.remove(out) if os.path.exists(out) else None),
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 @router.post("/si-imports/{iid}/commit")
-def commit(iid: int, request: Request):
+def commit(iid: int, request: Request, read: bool = False):
+    """read : lecture OCR des dossiers touchés lancée aussitôt (import « en un clic » de l'extrait repéré)."""
+    from ..services import si_extract
     st = get_state()
     repaired = bool((S.draft_info(st.db, iid) or {}).get("repair_encoding"))
     fname = st.db.val("SELECT filename FROM si_import WHERE id=?", (iid,)) or "extrait"
     with OPS.operation(st.db, "import_si", f"Import SI « {fname} »", {"import_id": iid}) as op:
+        links = si_extract.links(st.db)
         imp = S.commit(st.db, iid)
         from ..services import reserve as RSV
         before = {d["id"] for d in RSV.reserved_docs(st.db)}      # réserve avant rapprochement (3.4)
@@ -66,9 +126,20 @@ def commit(iid: int, request: Request):
         activity.rematch(st.db)              # personnes des listes d'activité désormais présentes dans le SI
         from ..services import anomalies
         anomalies.compute(st.db)             # écarts SI ↔ pièces recalculés avec le nouvel extrait
+        files: dict[int, int] = {}                # fichiers déjà reçus, rattachés par cet import
+        for _doc, tid in si_extract.links(st.db) - links:
+            files[tid] = files.get(tid, 0) + 1
+        rep = {"linked": imp.pop("linked"), "skipped": imp.pop("skipped")[:500], "files": files, "reading": None}
+        op["details"]["report"] = rep
         op["label"] += f" : {imp['n_new']} nouveau(x), {imp['n_modified']} modifié(s), {imp['n_exited']} sorti(s)"
         if imp["reserve"]["auto"]:
             op["label"] += f" ; réserve : {imp['reserve']['auto']} fichier(s) rattaché(s)"
+        if read:
+            rep["reading"] = si_extract.read_touched(st, files)
+    imp["reading"], imp["files"], imp["linked"] = rep["reading"], sum(files.values()), len(rep["linked"])
+    if st.watch is not None and st.watch.result:
+        st.watch.result = {**st.watch.result, "extract": None}      # l'extrait importé n'est plus signalé
+        st.watch.check_soon()
     audit(st.db, "import SI validé", "si_import", iid,
           {"fichier": imp["filename"], "nouveaux": imp["n_new"], "modifiés": imp["n_modified"],
            "sortis": imp["n_exited"], "accents corrigés": "oui" if repaired else "non"})

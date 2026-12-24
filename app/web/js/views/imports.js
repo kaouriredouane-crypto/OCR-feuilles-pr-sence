@@ -5,6 +5,7 @@ import { cards, renderUnassigned, renderReserve, stopReserveTimer } from "./impo
 import { renderWatch, leaveWatch } from "./watch.js";
 import { renderImportReport } from "./import_report.js";
 import { renderNewProfiles } from "./new_profiles.js";
+import { extractNotice, questionsBox, renderSiReport } from "./si_extract.js";
 
 let ctx, pollTimer;
 
@@ -21,11 +22,12 @@ export async function render(main, context) {
   put(main, h("h1", "Imports"));
   const siCard = h("div.card"), zipCard = h("div.card");
   const watchCard = h("div.card#watch-card"), repCard = h("div.card#import-report");
+  const srCard = h("div.card#si-report", { hidden: true });
   const npCard = h("div.card#new-profiles", { hidden: true });
-  put(main, h("div.grid2", siCard, zipCard), watchCard, repCard, npCard);
+  put(main, h("div.grid2", siCard, zipCard), watchCard, srCard, repCard, npCard);
   const histCard = h("div.card"), dupCard = h("div.card"), unCard = h("div.card"), migCard = h("div.card"), qCard = h("div.card");
   const resCard = h("div.card");
-  Object.assign(cards, { rep: repCard, hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard, res: resCard, np: npCard });
+  Object.assign(cards, { rep: repCard, hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard, res: resCard, np: npCard, sr: srCard, watch: watchCard });
   put(main, histCard, qCard, dupCard, unCard, resCard, migCard);
   renderSiStart(siCard);
   renderZip(zipCard);
@@ -34,6 +36,8 @@ export async function render(main, context) {
   const want = params.get("compte-rendu");
   renderNewProfiles(npCard).then(() => { if (params.get("profils") && !npCard.hidden) npCard.scrollIntoView({ block: "start" }); });
   renderImportReport(repCard, want).then(() => { if (want) repCard.scrollIntoView({ block: "start" }); });
+  const wantSi = params.get("compte-rendu-si");
+  renderSiReport(srCard, wantSi).then(() => { if (wantSi) srCard.scrollIntoView({ block: "start" }); });
   renderHistory(histCard);
   renderQuality(qCard);
   renderDuplicates(dupCard);
@@ -45,7 +49,8 @@ export async function render(main, context) {
 // ------------------------------------------------------------------ extrait SI
 function renderSiStart(card) {
   const file = h("input", { type: "file", accept: ".xlsx,.xlsm,.csv,.txt", id: "si-file" });
-  fill(card, h("h2", "1. Extrait du SI"),
+  const found = h("div");
+  fill(card, h("h2", "1. Extrait du SI"), found,
     h("p", "Fichier Excel (.xlsx) ou CSV exporté du système d'information, avec toutes ses colonnes."),
     h("label.field", { for: "si-file" }, "Choisir le fichier", file),
     h("button.primary", {
@@ -56,6 +61,11 @@ function renderSiStart(card) {
         catch (e) { showError(e); }
       },
     }, "Lire le fichier"));
+  // extrait repéré : colonnes inchangées depuis le dernier import → directement les écarts
+  extractNotice(found, async (info) => {
+    if (!info.ready) return renderMapping(card, info);
+    try { renderPreview(card, info, await api(`/si-imports/${info.id}/preview`)); } catch (e) { showError(e); }
+  });
 }
 
 function renderMapping(card, info) {
@@ -98,6 +108,7 @@ function renderMapping(card, info) {
 
 function renderPreview(card, info, pv) {
   const c = pv.counts;
+  const same = questionsBox(pv.questions || []);
   const list = (title, items, fmt) => items.length ? h("details", h("summary", `${title} (${items.length})`),
     h("div.scroll", h("table.simple", h("tbody", items.map(fmt))))) : null;
   fill(card, h("h2", pv.first_import ? "Récapitulatif du premier import" : "Écarts avec l'import précédent"),
@@ -106,6 +117,10 @@ function renderPreview(card, info, pv) {
       kpi(c.modifiés, "modifiés"), kpi(c.sortis, "sortis"), kpi(c.inchangés, "inchangés"),
       c.doublons ? kpi(c.doublons, "doublons probables") : null, c.ignorées ? kpi(c.ignorées, "lignes ignorées") : null,
       c.suspectes ? kpi(c.suspectes, "lignes suspectes") : null),
+    pv.alerte_sortis ? h("div.notice.warn#si-alert", h("b", `${c.sortis} enseignants sur ${pv.n_actifs} sont absents de cet extrait. `),
+      "Il est peut-être incomplet (filtre dans le SI, un seul département…). Vérifiez-le avant d'importer : ces enseignants seraient marqués « sortis ».") : null,
+    same.el,
+    list("Profils créés à la main, reconnus dans l'extrait", pv.reliés || [], (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", `profil « ${r.profil} »`))),
     pv.n_exclues ? h("div.notice", `${pv.n_exclues} ligne(s) exclue(s) définitivement lors d'un import précédent : ignorée(s) automatiquement.`) : null,
     list("Nouveaux", pv.nouveaux, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", r.departement))),
     list("Modifiés", pv.modifiés, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`),
@@ -119,11 +134,20 @@ function renderPreview(card, info, pv) {
     h("div.row", { style: "margin-top:.8rem" },
       h("button", { onclick: () => renderMapping(card, info) }, "Revenir à la correspondance"),
       h("button.danger", { onclick: async () => { await api(`/si-imports/${info.id}/cancel`, { method: "POST" }); renderSiStart(card); } }, "Abandonner"),
-      h("button.primary", {
+      h("button.primary#si-commit", {
         onclick: async () => {
+          const later = same.missing();
+          if (later && !await confirmBox("Réponses manquantes", `${later} personne(s) ressemblent à un profil existant et vous n'avez pas répondu. ` +
+            "Une nouvelle fiche sera créée pour chacune, à confirmer ensuite dans « Doublons probables ».", "Importer quand même")) return;
+          if (pv.alerte_sortis && !await confirmBox("Extrait peut-être incomplet", `${c.sortis} enseignants seraient marqués « sortis » (archivés, jamais supprimés). Continuer ?`, "Importer", true)) return;
+          const btn = card.querySelector("#si-commit");
+          btn.disabled = true;
           try {
-            const imp = await api(`/si-imports/${info.id}/commit`, { method: "POST" });
+            if (same.el) await api(`/si-imports/${info.id}/decisions`, { method: "PUT", body: { decisions: same.read() } });
+            const imp = await api(`/si-imports/${info.id}/commit${info.downloaded_at ? "?read=true" : ""}`, { method: "POST", timeout: 300000 });
             toast("Import validé.", "ok");
+            if (imp.files) toast(`${imp.files} fichier(s) déjà reçu(s) rattaché(s) à leur enseignant.`, "ok");
+            renderSiReport(cards.sr, imp.id).then(() => { if (!pv.first_import) cards.sr.scrollIntoView({ block: "start" }); });
             const rs = imp.reserve || {};
             if (rs.auto || rs.proposals) {
               toast(`Réserve : ${rs.auto || 0} fichier(s) rattaché(s) automatiquement, ${rs.proposals || 0} correspondance(s) possible(s) à vérifier (carte « Réserve »).`, "ok");
@@ -136,11 +160,13 @@ function renderPreview(card, info, pv) {
             renderQuality(cards.q);
             renderUnassigned(cards.un);
             renderNewProfiles(cards.np);
+            renderImportReport(cards.rep);
+            renderWatch(cards.watch);
             renderZip(cards.zip);
-            offerProcessing();
-          } catch (e) { showError(e); }
+            if (!(imp.reading && imp.reading.job_id)) offerProcessing();
+          } catch (e) { btn.disabled = false; showError(e); }
         },
-      }, "Valider l'import")));
+      }, info.downloaded_at ? "Importer et lire" : "Valider l'import")));
 }
 
 async function offerProcessing() {
@@ -169,7 +195,7 @@ async function renderHistory(card) {
           onclick: async () => {
             if (!await confirmBox("Annuler cet import", "Les données reviennent à l'état de l'import précédent. " +
               "Les enseignants créés par cet import sont retirés.", "Annuler l'import", true)) return;
-            try { await api(`/si-imports/${r.id}/cancel`, { method: "POST" }); toast("Import annulé.", "ok"); ctx.refreshFilters(); renderHistory(card); }
+            try { await api(`/si-imports/${r.id}/cancel`, { method: "POST" }); toast("Import annulé.", "ok"); ctx.refreshFilters(); renderHistory(card); renderSiReport(cards.sr); }
             catch (e) { showError(e); }
           },
         }, "Annuler") : null)))))) : h("p.muted", "Aucun import pour l'instant."));

@@ -255,12 +255,25 @@ def scan_zips(db, s):
     return sorted(out, key=lambda z: z["mtime"], reverse=True)
 
 
+def scan_extract(db, s):
+    """3.34 (D-148) : nouvel extrait SI de « Téléchargements » (reconnu à ses colonnes)."""
+    if not s["downloads"]:
+        return None
+    from . import si_extract
+    try:
+        return si_extract.find(db, paths.downloads_dir(), s["ignored_zips"])
+    except OSError as e:
+        log.warning("extrait SI non recherché (%s)", type(e).__name__)
+        return None
+
+
 def scan(db, previous=None):
     """previous : résultat de la vérification précédente (None au démarrage)."""
     s = settings(db)
     pf = (previous or {}).get("folder") or {}
     last = previous["checked_at"] if previous and pf.get("ok") and pf.get("path") == s["folder"] else None
     return {"checked_at": now_iso(), "folder": scan_folder(db, s, last_check=last), "zips": scan_zips(db, s),
+            "extract": scan_extract(db, s),
             "interval": s["interval"], "downloads": s["downloads"]}
 
 
@@ -269,7 +282,8 @@ def pending(result):
     if not result:
         return 0
     f = result.get("folder") or {}
-    return (f.get("n_new", 0) + f.get("n_modified", 0) + f.get("n_removed", 0)) + len(result.get("zips") or [])
+    n = f.get("n_new", 0) + f.get("n_modified", 0) + f.get("n_removed", 0)
+    return n + len(result.get("zips") or []) + bool(result.get("extract"))
 
 
 def ignore_zip(db, name, size):
