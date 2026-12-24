@@ -133,6 +133,7 @@ def _file_date(src, k):
 
 
 def import_into(state, bid, path, prefix="", only=None, dates=None, keep_dates=True):
+    from . import verification
     db = state.db
     if path.lower().endswith(".zip"):
         from ..fileio import check_zip_file  # pièces surdimensionnées / archive piégée : refus
@@ -148,7 +149,6 @@ def import_into(state, bid, path, prefix="", only=None, dates=None, keep_dates=T
         c.execute("UPDATE source_bundle SET total=?, n_ignored=?, ignored_json=?, sha256=?, size=? WHERE id=?",
                   (len(files), len(src.ignored), _json(src.ignored), sha_file.hexdigest(),
                    os.path.getsize(path) if os.path.isfile(path) else None, bid))
-    key = state.keys["pieces"]
     new = 0
     gone = _covered_missing(db, bid, {n for n, _ in files})
     moved_by_sha = {}
@@ -160,8 +160,11 @@ def import_into(state, bid, path, prefix="", only=None, dates=None, keep_dates=T
             continue
         data = src.read(k)
         sha = hashlib.sha256(data).hexdigest()
-        same = db.one("SELECT id FROM document WHERE rel_path=? AND sha256=? AND replaced_by IS NULL", (name, sha))
+        same = db.one("SELECT id, piece_path FROM document WHERE rel_path=? AND sha256=? AND replaced_by IS NULL",
+                      (name, sha))
         if same:
+            if same["piece_path"]:                  # 3.32 (D-145) : exemplaire absent ou abîmé sur ce PC, remis en état
+                verification.store_piece(state, sha, data)
             with db.tx() as c:                      # de retour dans le dossier : plus « absente »
                 c.execute("UPDATE document SET absent_since=NULL WHERE id=? AND absent_since IS NOT NULL", (same["id"],))
         # 3.12 : même contenu qu'une pièce connue qui n'est plus à son ancien emplacement : déplacée ou renommée
@@ -175,9 +178,7 @@ def import_into(state, bid, path, prefix="", only=None, dates=None, keep_dates=T
         if not same:
             fdate, arrived = (dates or {}).get(name) or (_file_date(src, k) if keep_dates else None, None)
             pp = piece_path(sha)
-            full = os.path.join(paths.data_dir(), pp)
-            if not os.path.exists(full):
-                crypto.write_encrypted(full, key, data, piece_aad(sha))
+            verification.store_piece(state, sha, data)
             with db.tx() as c:
                 c.execute("INSERT INTO document(bundle_id, rel_path, cache_key, sha256, size, ext, piece_path, "
                           "created_at, file_date, arrived_at) VALUES (?,?,?,?,?,?,?,?,?,?)",

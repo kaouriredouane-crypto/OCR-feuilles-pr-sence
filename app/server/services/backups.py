@@ -67,7 +67,8 @@ def make_auto(state, tag=""):
     path = _backup_to(state, os.path.join(d, name))
     state.db.set_setting("last_backup", {"at": now_iso(), "file": name})
     state.db.changes = 0
-    apply_retention(d)
+    from .verification import defective  # 3.32 (D-145)
+    apply_retention(d, bad=defective(state.db))
     return path
 
 
@@ -101,9 +102,12 @@ def retention_keep(names, now=None):
     return keep
 
 
-def apply_retention(d, now=None):
+def apply_retention(d, now=None, bad=()):
+    """bad : sauvegardes défectueuses (3.32) ; elles suivent la même règle mais ne prennent la place d'aucune bonne."""
     names = [n for n in os.listdir(d) if n.endswith(AUTO_EXT)]
     keep = retention_keep(names, now)
+    if bad:
+        keep = retention_keep([n for n in names if n not in bad], now) | (keep & set(bad))
     for n in names:
         if n not in keep and _when(n):
             try:
@@ -113,13 +117,17 @@ def apply_retention(d, now=None):
 
 
 def list_auto(db):
+    from .verification import state_of
     d = backup_dir(db)
     out = []
+    c = state_of(db)
+    bad = c.get("bad") or {}
     for n in sorted(os.listdir(d), reverse=True):
         w = _when(n)
         if w:
             out.append({"name": n, "at": w.isoformat(), "size": os.path.getsize(os.path.join(d, n)),
-                        "tag": "avant restauration" if "avant-restauration" in n else ""})
+                        "tag": "avant restauration" if "avant-restauration" in n else "",
+                        "bad": bad.get(n), "verified": n == c.get("file") and c.get("state") == "ok"})
     return out
 
 
@@ -137,15 +145,21 @@ class BackupRunner:
         self.interval = interval_s or interval_seconds()
         self._stop = threading.Event()
         self._t = None
+        self._v = None
 
     def start(self):
+        from . import verification  # 3.32 (D-145) : contrôle quotidien des sauvegardes et des pièces
         self._t = threading.Thread(target=self._loop, name="sauvegardes", daemon=True)
         self._t.start()
+        self._v = threading.Thread(target=verification.loop, args=(self.state, self._stop), daemon=True,
+                                   name="verifications")
+        self._v.start()
 
     def stop(self, wait=False):
         self._stop.set()
-        if wait and self._t is not None and self._t is not threading.current_thread():
-            self._t.join(timeout=300)          # sauvegarde en cours : on la laisse finir
+        for t in (self._t, self._v):
+            if wait and t is not None and t is not threading.current_thread():
+                t.join(timeout=300)            # sauvegarde ou vérification en cours : on la laisse finir
 
     def _loop(self):
         last = time.time()
@@ -182,14 +196,16 @@ def export_size(state, with_pieces):
     return db_size + pieces
 
 
-def export_full(state, out_path, with_pieces=False, progress=None, pieces=None):
+def export_full(state, out_path, with_pieces=False, progress=None, pieces=None, on_check=None):
     """progress(done, total, bytes_done) appelé pendant l'écriture (3.5.2 : export en arrière-plan).
-    pieces : liste [(fichier, nom dans l'archive)] à la place de toutes les pièces (3.27 : copie avant effacement)."""
+    pieces : liste [(fichier, nom dans l'archive)] à la place de toutes les pièces (3.27 : copie avant effacement).
+    3.32 (D-145) : le fichier est entièrement relu et vérifié ; inutilisable, il est supprimé et l'export échoue.
+    on_check(done, total, bytes_done) suit cette vérification ; résultat dans manifest["check"]."""
     tmpdb = out_path + ".db"
     _backup_to(state, tmpdb)
     db = state.db
     manifest = {"format": FORMAT, "format_version": FORMAT_VERSION, "app_version": paths.VERSION,
-                "created_at": now_iso(), "with_pieces": bool(with_pieces),
+                "created_at": now_iso(), "with_pieces": bool(with_pieces), "partial": pieces is not None,
                 "teachers": db.val("SELECT count(*) FROM teacher"), "documents": db.val("SELECT count(*) FROM document")}
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_STORED) as z:     # déjà chiffré : rien à compresser
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=1))
@@ -204,7 +220,16 @@ def export_full(state, out_path, with_pieces=False, progress=None, pieces=None):
                 if progress and (i % 20 == 0 or i == len(files) - 1):
                     progress(i + 1, len(files), done_b)
     os.remove(tmpdb)
-    return manifest
+    from . import verification as V
+    if on_check:
+        on_check(0, 0, 0)
+    try:
+        check = V.check_full(out_path, state.keys, on_check)
+    except V.Defect as e:
+        os.remove(out_path)
+        raise ValueError(f"La sauvegarde a été écrite mais elle est inutilisable : {e}. Elle a été supprimée. Relancez-la ; "
+                         "si cela se répète, choisissez un autre disque et lancez le Diagnostic.") from None
+    return {**manifest, "check": check}
 
 
 # ---- export en arrière-plan (3.5.2, D-102) : gros volumes de pièces (plusieurs Go) sans bloquer ni saturer le navigateur
@@ -228,14 +253,17 @@ def start_export(state, with_pieces):
         name = (f"Sauvegarde_ControleDossiers_{dt.datetime.now().strftime('%Y-%m-%d_%Hh%M')}"
                 f"{'_avec_pieces' if with_pieces else ''}.cdsave")
         job = {"state": "en cours", "done": 0, "total": 0, "bytes": 0, "size": need, "name": name,
-               "path": os.path.join(d, name), "error": None, "with_pieces": bool(with_pieces)}
+               "path": os.path.join(d, name), "error": None, "with_pieces": bool(with_pieces),
+               "phase": "écriture", "check": None}
         _EXPORTS[tok] = job
 
     def run():
         part = job["path"] + ".partiel"
         try:
-            export_full(state, part, with_pieces,
-                        progress=lambda i, n, b: job.update(done=i, total=n, bytes=b))
+            m = export_full(state, part, with_pieces,
+                            progress=lambda i, n, b: job.update(done=i, total=n, bytes=b),
+                            on_check=lambda i, n, b: job.update(phase="vérification", done=i, total=n, bytes=b))
+            job["check"] = m["check"]
             os.replace(part, job["path"])
             job["size"] = os.path.getsize(job["path"])
             from .deadlines import note_export  # 3.26 (D-135) : rappel de sauvegarde externe
@@ -297,6 +325,12 @@ def restore_auto(state, name):
     d = backup_dir(state.db)
     if not _when(name) or not os.path.exists(os.path.join(d, name)):
         raise ValueError("Sauvegarde introuvable.")
+    from . import verification as V  # 3.32 (D-145) : une sauvegarde illisible ne remplace jamais les données
+    try:
+        V.check_copy(os.path.join(d, name), state.keys["db"])
+    except V.Defect as e:
+        raise ValueError(f"Cette sauvegarde n'est pas utilisable : {e}. Rien n'a été changé : "
+                         "choisissez-en une autre.") from None
     make_auto(state, "avant-restauration")
     _swap_db(state, os.path.join(d, name))
 
@@ -308,12 +342,19 @@ def restore_full(state, path, secret):
         tmpks = os.path.join(paths.sub("tmp"), "restore-keystore.json")
         atomic_write(tmpks, ks_bytes)
         try:
-            crypto.Keystore(tmpks).unlock_any("admin", secret)          # mot de passe ou code de secours
+            dek = crypto.Keystore(tmpks).unlock_any("admin", secret)    # mot de passe ou code de secours
         except crypto.WrongSecret:
             raise ValueError("Mot de passe ou code de secours incorrect pour cette sauvegarde (il faut celui qui "
                              "était valable à la date de la sauvegarde).") from None
         finally:
             os.remove(tmpks)
+        from . import verification as V  # 3.32 (D-145) : base vérifiée avant de toucher aux données
+        try:
+            with z.open("data/app.db") as a:
+                V.check_copy(a, crypto.subkey(dek, "db"))
+        except (V.Defect, zipfile.BadZipFile, KeyError, EOFError):
+            raise ValueError("Cette sauvegarde est abîmée ou incomplète : rien n'a été changé. Essayez une autre "
+                             "sauvegarde.") from None
         if state.db is not None:
             make_auto(state, "avant-restauration")
         tmpdb = os.path.join(paths.sub("tmp"), "restore-app.db")

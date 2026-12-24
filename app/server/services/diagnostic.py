@@ -38,6 +38,10 @@ def _item(id_, title, status, detail, remedy=""):
     return {"id": id_, "title": title, "status": status, "detail": detail, "remedy": remedy}
 
 
+def _local(iso):
+    return dt.datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y %H:%M")
+
+
 def _gb(n):
     if n < 1e9:
         return f"{n / 1e6:.0f} Mo"
@@ -198,8 +202,16 @@ def _check_backups(state):
                      + disk["detail"], disk["remedy"])
     last = dt.datetime.fromisoformat(autos[0]["at"])
     d = last.strftime("%d/%m/%Y %H:%M")
+    from .verification import state_of  # 3.32 (D-145)
+    c = state_of(state.db)
+    if c.get("state") in ("defectueuse", "impossible"):
+        word = "échouée" if c["state"] == "defectueuse" else "impossible"
+        return _item("sauvegardes", title, "erreur", f"Dernière : {d}. Vérification {word} : {c.get('reason')}.",
+                     "Choisissez un autre dossier de sauvegarde (Paramètres › Sauvegardes), puis « Vérifier maintenant ».")
     return _item("sauvegardes", title, disk["status"],
-                 f"Dernière : {d} ({len(autos)} conservée(s)). " + disk["detail"], disk["remedy"])
+                 f"Dernière : {d} ({len(autos)} conservée(s)). "
+                 + (f"Dernière vérification réussie : {_local(c['at'])}. " if c.get("at") else "")
+                 + disk["detail"], disk["remedy"])
 
 
 def piece_counts(db):

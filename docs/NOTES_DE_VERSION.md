@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.32.0 — sauvegardes vérifiées automatiquement
+- **Une fois par jour**, la dernière sauvegarde automatique est essayée à part, sans toucher à vos données. Le résultat est dans
+  **Paramètres › Sauvegardes** ; « Vérifier maintenant » lance le contrôle tout de suite.
+- **Sauvegarde défectueuse** : une nouvelle est faite et vérifiée aussitôt, et l'Accueil vous le dit. La mauvaise est marquée.
+- **Pièces enregistrées sur ce PC** : présence contrôlée chaque jour, contenu relu peu à peu en 30 jours d'utilisation. Une pièce
+  absente ou abîmée est signalée ; réimporter le dossier ou le ZIP d'origine la remet en état.
+- **Sauvegarde complète** : vérifiée dès sa création, pièces comprises (la préparation dure donc plus longtemps).
+- **Vérifier un ancien fichier .cdsave** (clé USB, disque externe), avec le mot de passe valable à sa date, sans rien restaurer.
+- **Restauration plus sûre** : une sauvegarde abîmée est refusée avant de toucher aux données.
+
 ## 3.31.0 — profils créés à partir des fichiers importés
 - **Imports › Profils à créer** : quand des fichiers portent le nom d'une personne sans profil, l'application le propose, nom et
   prénom préremplis. Créez les profils un par un ou plusieurs à la fois ; leurs fichiers leur sont rattachés.

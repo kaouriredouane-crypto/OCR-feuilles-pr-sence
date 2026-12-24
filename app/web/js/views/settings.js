@@ -4,6 +4,7 @@ import { renderPaymentSettings } from "./payment.js";
 import { renderUpdate } from "./update.js";
 import { renderEcheancesSettings } from "./echeances.js";
 import { renderConservation } from "./conservation.js";
+import { checkBox, fileCheck, fullResult } from "./backup_check.js";
 import { api, h, toast, showError, put, fill, confirmBox, dateTimeFR, sizeFR, download, applyAppearance, SKINS, modal, icon, S as SESSION } from "../core.js";
 
 const TABS = [["general", "Général"], ["referentiels", "Référentiels"], ["propositions", "Propositions"], ["apparence", "Apparence"], ["sauvegardes", "Sauvegardes"],
@@ -320,9 +321,10 @@ async function renderBackups() {
     h("p", `Automatiques toutes les ${b.interval_minutes} minutes, seulement si des données ont changé. On garde les 48 dernières, une par heure sur 24 heures, une par jour sur 30 jours et une par semaine sur 6 mois.`),
     h("p.small.muted", b.last ? `Dernière sauvegarde : ${dateTimeFR(b.last.at)}.` : "Aucune sauvegarde pour l'instant.", b.pending_changes ? " Des modifications attendent la prochaine sauvegarde." : ""),
     h("div.row", h("button", { onclick: async () => { try { await api("/backups/now", { method: "POST" }); toast("Sauvegarde faite.", "ok"); renderBackups(); } catch (e) { showError(e); } } }, "Sauvegarder maintenant")),
+    checkBox(b.check, renderBackups),
     h("details", { style: "margin:.6rem 0" }, h("summary", `Sauvegardes automatiques (${b.auto.length})`),
-      h("div.scroll", h("table.simple", h("tbody", b.auto.map((a) => h("tr", h("td", dateTimeFR(a.at)), h("td.small.muted", sizeFR(a.size)), h("td.small", a.tag),
-        h("td", h("button.small", { onclick: () => restoreAuto(a) }, "Restaurer")))))))),
+      h("div.scroll", h("table.simple", h("tbody", b.auto.map((a) => h("tr", h("td", dateTimeFR(a.at)), h("td.small.muted", sizeFR(a.size)), h("td.small", a.bad ? h("span.bk-bad", { title: a.bad }, "défectueuse") : a.verified ? "vérifiée" : a.tag),
+        h("td", a.bad ? null : h("button.small", { onclick: () => restoreAuto(a) }, "Restaurer")))))))),
     h("h3", "Sauvegarde complète (à garder hors du PC)"),
     h("p.small", "Un fichier .cdsave, chiffré, restaurable avec votre mot de passe ou votre code de secours, y compris sur un autre PC."),
     h("label", withPieces, " Inclure les pièces (fichier plus gros, mais indispensable sur un autre PC)"),
@@ -336,6 +338,7 @@ async function renderBackups() {
       btn.disabled = false;
     } }, "Exporter une sauvegarde complète")),
     exportBox,
+    fileCheck(),
     h("h3", "Restaurer une sauvegarde complète"),
     h("div.notice.warn.small", "L'état actuel est d'abord sauvegardé automatiquement. Ensuite, reconnectez-vous avec le mot de passe valable à la date de la sauvegarde."),
     h("label.field", { for: "bk-file" }, "Fichier .cdsave", file), h("label.field", { for: "bk-secret" }, "Mot de passe ou code de secours", secret),
@@ -365,7 +368,7 @@ async function followExport(token, box) {
     let j;
     try { j = await api(`/backups/export/${token}`); } catch (e) { showError(e); return; }
     if (j.state === "en cours") {
-      const now = `${j.done}/${j.bytes}`;                     // aucune progression pendant 10 min : on le dit (D-113)
+      const now = `${j.phase}/${j.done}/${j.bytes}`;                     // aucune progression pendant 10 min : on le dit (D-113)
       if (now !== mark) { mark = now; since = Date.now(); }
       else if (Date.now() - since > 600000) {
         fill(box, h("div.notice.warn", "La préparation de la sauvegarde complète n'avance plus depuis 10 minutes. "
@@ -373,13 +376,13 @@ async function followExport(token, box) {
         return;
       }
       const pc = j.total ? Math.round((100 * j.done) / j.total) : 3;
-      fill(box, h("p.small", `Préparation de la sauvegarde complète… ${j.total ? `${j.done} / ${j.total} pièce(s), ${sizeFR(j.bytes)} sur ${sizeFR(j.size)}` : "copie de la base"}`),
+      fill(box, h("p.small", `${j.phase === "vérification" ? "Vérification" : "Préparation"} de la sauvegarde complète… ${j.total ? `${j.done} / ${j.total} pièce(s), ${sizeFR(j.bytes)} sur ${sizeFR(j.size)}` : j.phase === "vérification" ? "contrôle de la base" : "copie de la base"}`),
         h("div.progress", h("div", { style: `width:${pc}%` })));
       await new Promise((r) => setTimeout(r, 1000));
       continue;
     }
     if (j.state === "erreur") { fill(box, h("div.notice.warn", "La sauvegarde complète a échoué : " + j.error)); return; }
-    fill(box, h("div.notice.ok-notice",
+    fill(box, j.check ? fullResult(j.check) : null, h("div.notice.ok-notice",
       h("p", h("b", "Sauvegarde complète prête "), `(${sizeFR(j.size)}). Elle est enregistrée ici :`),
       h("p", h("code.bk-path", j.path)),
       h("p.small", "Copiez ce fichier sur une clé USB ou un disque externe, ou téléchargez-le :"),

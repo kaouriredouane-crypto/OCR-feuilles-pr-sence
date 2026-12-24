@@ -3,13 +3,14 @@ import datetime as dt
 import os
 import shutil
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
 from ..logs import audit
 from ..services import backups as BK
+from ..services import verification as V
 from ..state import get_state, tmp_dir
 
 router = APIRouter()
@@ -32,7 +33,7 @@ def list_backups():
     db = get_state().db
     return {"auto": BK.list_auto(db), "last": db.get_setting("last_backup"), "dir": BK.backup_dir(db),
             "custom_dir": db.get_setting("backup_dir"), "pending_changes": db.changes > 0,
-            "interval_minutes": max(1, BK.interval_seconds() // 60)}
+            "interval_minutes": max(1, BK.interval_seconds() // 60), "check": V.summary(db)}
 
 
 @router.post("/backups/now")
@@ -128,3 +129,54 @@ def export_file(tok: str):
     if j["state"] != "terminé" or not os.path.exists(j["path"]):
         raise ValueError("La sauvegarde n'est pas encore prête.")
     return FileResponse(j["path"], filename=j["name"], media_type="application/octet-stream")
+
+
+# ---- vérification (3.32, D-145)
+class CheckIn(BaseModel):
+    token: str
+    secret: str
+
+
+@router.post("/backups/verify")
+def verify_now():
+    """« Vérifier maintenant » : dernière sauvegarde automatique et pièces du jour, sans attendre le contrôle quotidien."""
+    st = get_state()
+    V.daily(st, force=True)
+    audit(st.db, "vérification des sauvegardes demandée")
+    return V.summary(st.db)
+
+
+@router.post("/backups/verify/seen")
+def verify_seen():
+    V.acknowledge(get_state().db)
+    return {"ok": True}
+
+
+@router.put("/backups/check/upload")
+async def check_upload(request: Request):
+    """Fichier .cdsave à vérifier (corps brut), gardé le temps du contrôle."""
+    size = int(request.headers.get("content-length") or 0)
+    if size + 200e6 > shutil.disk_usage(tmp_dir()).free:
+        raise ValueError("Espace disque insuffisant pour vérifier ce fichier : il est copié sur ce PC le temps du contrôle.")
+    tok, dst = V.upload_path()
+    try:
+        with open(dst, "wb") as out:
+            async for chunk in request.stream():
+                out.write(chunk)
+        BK.inspect(dst)
+    except BaseException:
+        V.drop(tok)
+        raise
+    return {"token": tok}
+
+
+@router.post("/backups/check")
+def check_start(body: CheckIn):
+    V.start_check(body.token, body.secret)
+    audit(get_state().db, "sauvegarde complète vérifiée")
+    return {"token": body.token}
+
+
+@router.get("/backups/check/{tok}")
+def check_status(tok: str):
+    return V.check_status(tok)

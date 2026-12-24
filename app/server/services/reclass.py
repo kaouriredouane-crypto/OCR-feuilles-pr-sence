@@ -131,8 +131,7 @@ def add_document(state, teacher_id, filename, data, typ):
 
     from ocr_dossiers import engine
 
-    from .. import crypto, paths
-    from . import bundles
+    from . import bundles, verification
     db = state.db
     check_type(typ)
     name = os.path.basename(filename or "piece").strip() or "piece"
@@ -145,9 +144,7 @@ def add_document(state, teacher_id, filename, data, typ):
         raise ValueError("Enseignant introuvable.")
     sha = hashlib.sha256(data).hexdigest()
     pp = bundles.piece_path(sha)
-    full = os.path.join(paths.data_dir(), pp)
-    if not os.path.exists(full):
-        crypto.write_encrypted(full, state.keys["pieces"], data, bundles.piece_aad(sha))
+    verification.store_piece(state, sha, data)
     rel = f"Ajouts manuels/{teacher_id}/{name}"
     with db.tx() as c:
         bid = c.execute("INSERT INTO source_bundle(imported_at, filename, state, n_files, n_new_files, total, progress) "
