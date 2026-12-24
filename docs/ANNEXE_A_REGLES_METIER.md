@@ -325,6 +325,7 @@ exacte des enseignants comptés (même définition côté grille).
 ## A21. Profils et statuts gérés à la main (application v3.5) [tests/app/test_profils.py]
 - **Profil ajouté à la main** : actif tant que l'extrait SI ne le contient pas (jamais « sorti » pour cette raison) ;
   fusionné au profil SI dès qu'un extrait contient la même personne.
+- **Enseignant absent d'un extrait SI** : reste actif, signalé « Absent du SI » ; jamais « sorti » (3.34.1, D-149).
 - **Nom / prénom saisis à la main** : prioritaires sur ceux du SI ; la colonne grade du SI et le département d'attache
   ne sont jamais modifiés par cette saisie.
 - **Pièce changée d'enseignant** : le lien retiré n'est plus refait par le rattachement automatique (A1).

@@ -73,6 +73,29 @@ def prepare_extract():
     return si_extract.prepare(db, ex)
 
 
+class Ids(BaseModel):
+    ids: list[int]
+
+
+@router.get("/si-exited")
+def si_exited():
+    return S.exited(get_state().db)
+
+
+@router.post("/si-exited/reactivate")
+def si_reactivate(body: Ids):
+    """Profils « sortis » par un ancien import, remis actifs (3.34.1, D-149)."""
+    from ..services import anomalies
+    db = get_state().db
+    with OPS.operation(db, "reactivation", "Profils remis actifs") as op:
+        ok = S.reactivate(db, body.ids)
+        op["label"] = f"{len(ok)} profil(s) « sorti(s) » remis actif(s)"
+        B.rematch(db)
+        anomalies.compute(db, ok)
+    audit(db, "profils remis actifs", "teacher", None, {"nombre": len(ok)})
+    return {"ok": True, "n": len(ok)}
+
+
 @router.get("/si-reports")
 def si_reports():
     from ..services import si_extract
@@ -131,7 +154,8 @@ def commit(iid: int, request: Request, read: bool = False):
             files[tid] = files.get(tid, 0) + 1
         rep = {"linked": imp.pop("linked"), "skipped": imp.pop("skipped")[:500], "files": files, "reading": None}
         op["details"]["report"] = rep
-        op["label"] += f" : {imp['n_new']} nouveau(x), {imp['n_modified']} modifié(s), {imp['n_exited']} sorti(s)"
+        op["label"] += f" : {imp['n_new']} nouveau(x), {imp['n_modified']} modifié(s), "
+        op["label"] += f"{imp['n_exited']} absent(s) de l'extrait"
         if imp["reserve"]["auto"]:
             op["label"] += f" ; réserve : {imp['reserve']['auto']} fichier(s) rattaché(s)"
         if read:
@@ -142,7 +166,7 @@ def commit(iid: int, request: Request, read: bool = False):
         st.watch.check_soon()
     audit(st.db, "import SI validé", "si_import", iid,
           {"fichier": imp["filename"], "nouveaux": imp["n_new"], "modifiés": imp["n_modified"],
-           "sortis": imp["n_exited"], "accents corrigés": "oui" if repaired else "non"})
+           "absents": imp["n_exited"], "accents corrigés": "oui" if repaired else "non"})
     return imp
 
 

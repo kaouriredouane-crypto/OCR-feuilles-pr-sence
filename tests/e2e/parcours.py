@@ -122,6 +122,8 @@ def extrait_telecharge(page, work, si2, shot, seen):
     heads = [c.value for c in ws[1]]
     for nom, prenom in (("NOUVELE", "Samira"), ("TOUTNEUF", "Aya")):
         ws.append([{"Nom": nom, "Prenom": prenom, "Status": "Vacataire", "Grade": "Médecin"}.get(h, "") for h in heads])
+    gone = f"{ws.cell(3, heads.index('Nom') + 1).value} {ws.cell(3, heads.index('Prenom') + 1).value}"
+    ws.delete_rows(3)                                            # 3.34.1 (D-149) : absent de l'extrait → reste actif
     path = os.path.join(dl, "BDD professeurs (fictif).xlsx")
     wb.save(path)
     os.utime(path, (time.time() - 30, time.time() - 30))
@@ -143,11 +145,12 @@ def extrait_telecharge(page, work, si2, shot, seen):
     q.scroll_into_view_if_needed()
     shot(page, "68_meme_personne")
     page.click("#si-commit")
-    if page.locator(".modal h2", has_text="Extrait peut-être incomplet").count():
-        page.locator(".modal .actions button", has_text="Importer").click()
     rep = page.locator("#si-report")
     expect(rep.locator("tr", has_text="NOUVELE Samira")).to_contain_text("profil « NOUVELLE Samira »", timeout=120_000)
     expect(rep.locator("tr", has_text="TOUTNEUF Aya")).to_contain_text("+ 1 fichier(s) rattaché(s)")
+    expect(rep.locator("tr", has_text=gone)).to_contain_text("Absent de l'extrait (reste actif)")
+    etats = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=')).json()).map((t) => t.status)")
+    assert "sorti" not in etats, etats
     expect(rep).to_contain_text("la lecture de leurs dossiers a été lancée")
     expect(page.locator("#new-profiles tbody tr", has_text="TOUTNEUF Aya")).to_have_count(0)
     expect(page.locator("#sx-found")).to_have_count(0)
@@ -589,6 +592,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator("tr", has_text="Valeurs d'origine").locator("button", has_text="Revenir à cette version").click()
         page.locator(".modal button", has_text="Revenir").click()
         expect(page.locator(".toast.ok", has_text="Version rétablie")).to_be_visible()
+        page.wait_for_load_state("networkidle")                   # page redessinée après le retour à la version d'origine
         page.select_option("#ref-kind", "keywords")
         expect(page.locator("h2", has_text="Tester le classement")).to_be_visible()
         page.locator("textarea").fill("RELEVE D'IDENTITE BANCAIRE - code banque - cle RIB")

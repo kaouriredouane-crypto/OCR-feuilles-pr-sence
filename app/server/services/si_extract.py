@@ -4,7 +4,7 @@
   celles de cet import (le nom du fichier ne compte pas). Rien n'est importé sans un clic.
 - Noms proches : une personne « nouvelle » dans l'extrait qui ressemble à un profil existant absent de l'extrait (profil
   créé à la main, nom corrigé dans le SI…) est soumise à l'utilisateur avant l'import. Jamais rapprochée d'office.
-- Compte rendu : nouveaux, profils reliés, modifiés, sortis, fichiers déjà reçus et rattachés par l'import.
+- Compte rendu : nouveaux, profils reliés, modifiés, absents, fichiers déjà reçus et rattachés par l'import.
 """
 import hashlib
 import io
@@ -235,7 +235,7 @@ def read_touched(state, tids):
 
 # ----------------------------------------------------------------------- compte rendu
 KINDS = {"nouveau": "Nouveau", "relié": "Profil relié au SI", "réintégré": "Réintégré", "modifié": "Modifié",
-         "sorti": "Sorti (archivé)", "fichiers": "Fichiers rattachés"}
+         "absent": "Absent de l'extrait (reste actif)", "sorti": "Sorti (ancienne règle)", "fichiers": "Fichiers rattachés"}
 
 
 def imports(db):
@@ -311,7 +311,8 @@ def to_xlsx(rep, out_path):
     ws["A1"].font = Font(bold=True, size=13)
     c = rep["counts"]
     ws.append([f"{c['nouveau']} nouveau(x) ; {c['relié']} profil(s) relié(s) ; {c['réintégré']} réintégré(s) ; "
-               f"{c['modifié']} modifié(s) ; {c['sorti']} sorti(s) ; {rep['n_files']} fichier(s) déjà reçu(s) rattaché(s)"])
+               f"{c['modifié']} modifié(s) ; {c['absent'] + c['sorti']} absent(s) de l'extrait ; "
+               f"{rep['n_files']} fichier(s) déjà reçu(s) rattaché(s)"])
     ws.append([])
     ws.append(["Nom", "Prénom", "Département d'attache", "Situation", "Fichiers rattachés par l'import", "Pièces au dossier",
                "Score", "Changements"])

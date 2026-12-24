@@ -24,7 +24,7 @@ export function filterLabel(f = getFilters()) {
   if (f.departement) parts.push(`Département : ${f.departement}`);
   if (f.pole) parts.push(`Pôle : ${f.pole}`);
   if (f.periode) parts.push(`Période : ${f.periode === "courante" ? "en cours" : f.periode.replace(/^[AS]:/, "").replace(":", " – ")}`);
-  if (f.status && f.status !== "actif") parts.push(f.status === "sorti" ? "Sortis du SI" : "Présents et sortis");
+  if (f.status && f.status !== "actif") parts.push(f.status === "sorti" ? "Sortis (anciens imports)" : "Actifs et sortis");
   if (f.segment && f.segment !== "vacataires") parts.push(f.segment === "permanents" ? "Permanents" : "Vacataires et permanents");
   return parts.join(" · ");
 }

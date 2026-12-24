@@ -130,9 +130,7 @@ def exclusions(db):
 
 
 def reintegrate(db, tid):
-    last = db.val("SELECT max(id) FROM si_import WHERE state='validé'")
-    present = db.one("SELECT id FROM si_record WHERE teacher_id=? AND import_id=?", (tid, last)) if last else None
     with db.tx() as c:
         c.execute("UPDATE si_exclusion SET active=0 WHERE teacher_id=? AND active=1", (tid,))
-        c.execute("UPDATE teacher SET status=?, quality_ok=1, updated_at=? WHERE id=? AND status='exclu'",
-                  ("actif" if present else "sorti", now_iso(), tid))
+        c.execute("UPDATE teacher SET status='actif', quality_ok=1, updated_at=? WHERE id=? AND status='exclu'",
+                  (now_iso(), tid))                 # présent ou non dans le dernier extrait (D-149)

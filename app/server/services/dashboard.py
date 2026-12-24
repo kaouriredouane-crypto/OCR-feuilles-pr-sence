@@ -259,7 +259,8 @@ def compute(db, filters):
     kpis["valides"]["pct"] = _pct(kpis["valides"]["value"], n)
     kpis["prets_paiement"]["pct"] = _pct(kpis["prets_paiement"]["value"], n)
     last = db.one("SELECT n_exited, committed_at FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
-    kpis["sortis"] = {"label": "Sortis (dernier import)", "group": "Population", "value": last["n_exited"] if last else 0}
+    kpis["sortis"] = {"label": "Absents du dernier extrait SI", "group": "Population",
+                      "value": last["n_exited"] if last else 0}
     # graphiques
     miss = Counter(p for r in traites for p in _missing(r))
     total_miss = sum(miss.values())

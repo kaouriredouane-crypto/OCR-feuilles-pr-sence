@@ -114,18 +114,18 @@ function renderPreview(card, info, pv) {
   fill(card, h("h2", pv.first_import ? "Récapitulatif du premier import" : "Écarts avec l'import précédent"),
     h("div.kpis",
       kpi(c.nouveaux + c.réintégrés, "nouveaux" + (c.réintégrés ? ` (dont ${c.réintégrés} réintégré(s))` : "")),
-      kpi(c.modifiés, "modifiés"), kpi(c.sortis, "sortis"), kpi(c.inchangés, "inchangés"),
+      kpi(c.modifiés, "modifiés"), kpi(c.absents, "absents de l'extrait"), kpi(c.inchangés, "inchangés"),
       c.doublons ? kpi(c.doublons, "doublons probables") : null, c.ignorées ? kpi(c.ignorées, "lignes ignorées") : null,
       c.suspectes ? kpi(c.suspectes, "lignes suspectes") : null),
-    pv.alerte_sortis ? h("div.notice.warn#si-alert", h("b", `${c.sortis} enseignants sur ${pv.n_actifs} sont absents de cet extrait. `),
-      "Il est peut-être incomplet (filtre dans le SI, un seul département…). Vérifiez-le avant d'importer : ces enseignants seraient marqués « sortis ».") : null,
+    pv.alerte_absents ? h("div.notice.warn#si-alert", h("b", `${c.absents} enseignants sur ${pv.n_actifs} sont absents de cet extrait. `),
+      "Il est peut-être incomplet (filtre dans le SI, un seul département…). Ils restent actifs dans l'application, mais les autres informations de l'extrait méritent une vérification.") : null,
     same.el,
     list("Profils créés à la main, reconnus dans l'extrait", pv.reliés || [], (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", `profil « ${r.profil} »`))),
     pv.n_exclues ? h("div.notice", `${pv.n_exclues} ligne(s) exclue(s) définitivement lors d'un import précédent : ignorée(s) automatiquement.`) : null,
     list("Nouveaux", pv.nouveaux, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", r.departement))),
     list("Modifiés", pv.modifiés, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`),
       h("td.small", r.changes.map((x) => h("div", h("b", x.field), ` : ${x.old || "(vide)"} → ${x.new || "(vide)"}`))))),
-    list("Sortis (archivés, jamais supprimés)", pv.sortis, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", r.departement))),
+    list("Absents de cet extrait (ils restent actifs)", pv.absents, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", r.departement))),
     list("Doublons probables (à confirmer ensuite)", pv.doublons, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td", r.reason),
       h("td.small.muted", r.details ? Object.entries(r.details).map(([k, v]) => `${k} : ${v}`).join(" · ") : ""))),
     list("Lignes ignorées", pv.ignorées, (r) => h("tr", h("td", `Ligne ${r.row}`), h("td", r.reason))),
@@ -139,7 +139,6 @@ function renderPreview(card, info, pv) {
           const later = same.missing();
           if (later && !await confirmBox("Réponses manquantes", `${later} personne(s) ressemblent à un profil existant et vous n'avez pas répondu. ` +
             "Une nouvelle fiche sera créée pour chacune, à confirmer ensuite dans « Doublons probables ».", "Importer quand même")) return;
-          if (pv.alerte_sortis && !await confirmBox("Extrait peut-être incomplet", `${c.sortis} enseignants seraient marqués « sortis » (archivés, jamais supprimés). Continuer ?`, "Importer", true)) return;
           const btn = card.querySelector("#si-commit");
           btn.disabled = true;
           try {
@@ -187,7 +186,7 @@ async function renderHistory(card) {
   const lastValid = rows.find((r) => r.state === "validé");
   fill(card, h("h2", "Historique des imports SI"),
     rows.length ? h("div.scroll", h("table.simple",
-      h("thead", h("tr", ["Date", "Fichier", "Lignes", "Nouveaux", "Modifiés", "Sortis", "Inchangés", "État", ""].map((t) => h("th", t)))),
+      h("thead", h("tr", ["Date", "Fichier", "Lignes", "Nouveaux", "Modifiés", "Absents", "Inchangés", "État", ""].map((t) => h("th", t)))),
       h("tbody", rows.map((r) => h("tr", h("td", dateTimeFR(r.committed_at || r.imported_at)), h("td", r.filename),
         h("td", r.n_rows), h("td", r.n_new), h("td", r.n_modified), h("td", r.n_exited), h("td", r.n_unchanged),
         h("td", r.state === "annulé" ? "Annulé" : "Validé"),

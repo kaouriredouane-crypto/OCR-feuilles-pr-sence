@@ -27,7 +27,7 @@ VALUE_TABLES = ("override", "result")
 KIND_LABELS = {
     "correction": "Correction", "correction_annulee": "Correction annulée", "validation": "Validation",
     "devalidation": "Validation retirée", "anomalie": "Anomalie", "import_si": "Import SI",
-    "import_si_annule": "Import SI annulé",
+    "import_si_annule": "Import SI annulé", "reactivation": "Profils remis actifs",
     "import_pieces": "Import des pièces", "rattachement": "Rattachement de fichier", "fusion": "Fusion de doublons",
     "doublon": "Doublon", "exclusion": "Qualité de l'extrait SI", "liste_activite": "Liste d'activité",
     "periodes": "Périodes", "traitement": "Traitement OCR", "referentiel": "Référentiel", "parametre": "Paramètre",

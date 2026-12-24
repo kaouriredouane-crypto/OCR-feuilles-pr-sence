@@ -96,15 +96,15 @@ de zéro à chaque sauvegarde complète exportée, ou quand vous cliquez « Copi
 <ol><li><b>Correspondance des colonnes</b> : l'application reconnaît les colonnes par leur titre (Nom, Prénom, Grade, N° CNIE,
 RIB…). Vérifiez et corrigez si besoin ; ce choix est mémorisé pour les imports suivants.</li></ol>
 <img src="CAPTURE:04_correspondance_colonnes"/>
-<ol start="2"><li><b>Récapitulatif</b> : nouveaux, modifiés (champ par champ), sortis du SI, doublons possibles. Rien n'est enregistré
+<ol start="2"><li><b>Récapitulatif</b> : nouveaux, modifiés (champ par champ), absents de l'extrait, doublons possibles. Rien n'est enregistré
 avant <b>« Valider l'import »</b>. Un import peut être annulé tant qu'aucun traitement n'a été lancé.</li></ol>
 <img src="CAPTURE:05_recapitulatif_import"/>
 <p><b>Qualité de l'extrait SI :</b> les fiches suspectes (identité « . . », lignes de test, fiches vides) sont proposées à
 l'exclusion. « Exclure définitivement » les retire de toute l'application et les ignore à chaque import suivant
 (réintégration possible) ; « C'est un vrai vacataire » ne les propose plus.</p>
 <img src="CAPTURE:06b_qualite_extrait_si"/>
-<p>Le grade et le département d'attache du SI ne sont jamais modifiés par l'application. Les enseignants sortis du SI sont
-archivés, jamais supprimés.</p>
+<p>Le grade et le département d'attache du SI ne sont jamais modifiés par l'application. Un enseignant absent d'un extrait reste
+actif : il porte seulement le badge « Absent du SI ».</p>
 
 <h2 class="newpage">5. Importer les pièces (ZIP ou dossier)</h2>
 <p>Onglet <b>Imports</b> › « Pièces » : <b>« Choisir un fichier ZIP… »</b> ou <b>« Choisir un dossier… »</b>. Les fichiers sont
@@ -116,14 +116,14 @@ vous pouvez ensuite déplacer ou supprimer le ZIP d'origine.</p>
 « Téléchargements » à ses colonnes et l'annonce en haut de l'onglet Imports. Rien n'est importé sans vous.</p>
 <img src="CAPTURE:67_extrait_repere"/>
 <ol>
-<li><b>« Voir ce qui change »</b> : nouveaux, modifiés, sortis, profils créés à la main reconnus.</li>
+<li><b>« Voir ce qui change »</b> : nouveaux, modifiés, absents, profils créés à la main reconnus.</li>
 <li>Si un nom ressemble seulement à un profil existant, répondez <b>« Même personne »</b> (le profil est relié au SI, avec ses pièces
 et vos corrections) ou <b>« Deux personnes »</b>.</li>
 <li><b>« Importer et lire »</b> : les nouveaux sont ajoutés, les fichiers déjà reçus à leur nom leur sont rattachés, puis lus.</li>
 </ol>
 <img src="CAPTURE:68_meme_personne"/>
 <p>Le <b>compte rendu</b> s'affiche ensuite et reste consultable pour chaque import. Il s'exporte en Excel. Si beaucoup
-d'enseignants manquent dans l'extrait, l'application vous prévient avant : il est peut-être incomplet.</p>
+d'enseignants manquent dans l'extrait, l'application vous prévient avant : il est peut-être incomplet. Ils restent actifs.</p>
 <img src="CAPTURE:69_compte_rendu_extrait"/>
 <h3>Dossier Drive surveillé</h3>
 <p>Si le dossier partagé est synchronisé sur ce PC (Google Drive pour ordinateur, OneDrive), indiquez-le dans la carte

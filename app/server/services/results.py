@@ -155,6 +155,8 @@ def grid_rows(db, filters=None):
             badges.append("Modifié SI")
         if t["status"] == "sorti":
             badges.append("Sorti")
+        elif last_id and t["last_seen_import_id"] and t["last_seen_import_id"] != last_id and t.get("origin") != "manuel":
+            badges.append("Absent du SI")            # resté actif (D-149)
         if t.get("origin") == "manuel":
             badges.append("Ajouté à la main")
         val_changed = False

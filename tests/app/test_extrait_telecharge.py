@@ -117,9 +117,9 @@ def test_profils_a_la_main_sans_doublon_et_compte_rendu(unlocked, web, tmp_path,
     imp = web.post(f"/api/si-imports/{info['id']}/commit?read=true").json()
     assert imp["linked"] == 3 and imp["n_new"] == 1
     names = db.q("SELECT id, nom, origin FROM teacher WHERE status='actif' ORDER BY id")
-    assert len(names) == 5 and all(t["origin"] is None for t in names)              # aucun doublon
+    assert len(names) == 6 and all(t["origin"] is None for t in names)              # aucun doublon
     rep = web.get(f"/api/si-reports/{imp['id']}").json()
-    assert rep["counts"]["nouveau"] == 1 and rep["counts"]["relié"] == 3 and rep["counts"]["sorti"] == 1
+    assert rep["counts"]["nouveau"] == 1 and rep["counts"]["relié"] == 3 and rep["counts"]["absent"] == 1
     assert {r["teacher_id"] for r in rep["rows"] if r["kind"] == "relié"} == {exact, near, other}
     assert next(r for r in rep["rows"] if r["teacher_id"] == other)["profil"] == "FICTAOUI Karim"
     assert "ZZ200003" not in json.dumps(rep) and "ZZ300001" not in json.dumps(rep)
@@ -205,4 +205,22 @@ def test_extrait_incomplet_signale(unlocked, tmp_path):
     rows = [si_row(m, "Test", f"ZZ5000{i:02d}") for i, m in enumerate(mots)]
     _import(db, make_si_xlsx(tmp_path / "a.xlsx", rows))
     with open(make_si_xlsx(tmp_path / "b.xlsx", rows[:2]), "rb") as fh:
-        assert S.preview(db, S.create_draft(db, "b.xlsx", fh.read()))["alerte_sortis"] is True
+        assert S.preview(db, S.create_draft(db, "b.xlsx", fh.read()))["alerte_absents"] is True
+
+
+def test_anciens_sortis_remis_actifs_et_annulable(unlocked, web, tmp_path):
+    """3.34.1 (D-149) : aucun import ne fait sortir un profil ; ceux d'avant la règle redeviennent actifs d'un clic."""
+    db = unlocked.db
+    _import(db, make_si_xlsx(tmp_path / "a.xlsx", OLD))
+    _import(db, make_si_xlsx(tmp_path / "b.xlsx", OLD[:1]))
+    assert db.val("SELECT count(*) FROM teacher WHERE status='actif'") == 2 and web.get("/api/si-exited").json() == []
+    with db.tx() as c:                                              # état laissé par une version antérieure
+        c.execute("UPDATE teacher SET status='sorti', exited_import_id=2 WHERE nom='EXEMPLE'")
+    out = web.get("/api/si-exited").json()
+    assert [t["nom"] for t in out] == ["EXEMPLE"]
+    assert web.post("/api/si-exited/reactivate", json={"ids": [out[0]["id"]]}).json()["n"] == 1
+    assert db.val("SELECT status FROM teacher WHERE nom='EXEMPLE'") == "actif"
+    op = web.get("/api/operations").json()["rows"][0]
+    assert op["kind"] == "reactivation" and op["reversible"]
+    assert web.post(f"/api/operations/{op['id']}/undo", json={"ids": [op["id"]]}).status_code == 200
+    assert db.val("SELECT status FROM teacher WHERE nom='EXEMPLE'") == "sorti"

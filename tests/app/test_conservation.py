@@ -43,7 +43,7 @@ def base(client, tmp_path):
     assert r.status_code == 200, r.text
     r = client.post(f"/api/teachers/{ids['Youssef']}/validation", json={"comment": "dossier complet"}, headers=hd)
     assert r.status_code == 200, r.text
-    # deuxième extrait SI : seul B reste → A et C sont « sortis »
+    # deuxième extrait SI : seul B reste → A et C en sont absents (restés actifs, D-149)
     with open(make_si_xlsx(tmp_path / "si2.xlsx", rows[1:2]), "rb") as fh:
         S.commit(db, S.create_draft(db, "si2.xlsx", fh.read()))
     return client, hd, st, ids

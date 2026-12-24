@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.34.1 — un enseignant absent de l'extrait reste actif
+- **Aucun profil ne sort plus** quand il manque dans un extrait du SI : il garde ses pièces, ses contrôles et sa place partout. Il
+  porte seulement le badge « Absent du SI » et figure dans le compte rendu.
+- **Profils sortis par d'anciens imports** : signalés dans le compte rendu de l'import, avec « Les remettre tous actifs » (annulable).
+- **Enseignant de retour dans l'extrait** : comparé à sa dernière ligne connue ; ses changements sont affichés.
+
 ## 3.34.0 — nouvel extrait des professeurs repéré tout seul
 - **Dernier extrait téléchargé** : repéré dans « Téléchargements » à ses colonnes (son nom ne compte pas) et annoncé en haut de
   l'onglet Imports. « Voir ce qui change », puis « Importer et lire ».

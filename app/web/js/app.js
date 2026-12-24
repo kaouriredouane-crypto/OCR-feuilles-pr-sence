@@ -242,7 +242,7 @@ async function renderFilters() {
     sel("pole", "Pôle", [["", "Tous"], ...opts.poles.map((d) => [d, d])]),
     sel("periode", "Période (listes d'activité)", [["", "Toutes"], ["courante", "Actifs de la période en cours"],
       ...per.annees.flatMap((y) => [[`A:${y}`, `Année ${y}`], [`S:${y}:S1`, `${y} – S1`], [`S:${y}:S2`, `${y} – S2`]])]),
-    sel("status", "Statut SI", [["actif", "Présents dans le SI"], ["sorti", "Sortis du SI"], ["tous", "Tous"]]),
+    sel("status", "Statut SI", [["actif", "Actifs"], ["sorti", "Sortis (anciens imports)"], ["tous", "Tous"]]),
     sel("segment", "Population", [["vacataires", "Vacataires"], ["permanents", "Permanents"], ["tous", "Tous"]]),
     h("label", "Nouveaux depuis le", h("input", { type: "date", value: f.since || "",
       onchange: (e) => { setFilters({ ...getFilters(), since: e.target.value, new_only: e.target.value ? "1" : "" }); route(); } })),
