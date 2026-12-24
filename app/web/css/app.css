@@ -922,3 +922,12 @@ button.chip.active { background: var(--primary); color: var(--surface); }
 .ir-others { margin-top: .6rem; }
 [data-theme="sombre"] button.chip.active { background: #9cc7f0; color: #0e100f; }
 #import-report { scroll-margin-top: 90px; }
+
+/* 3.31 (D-144) : profils à créer */
+#new-profiles { scroll-margin-top: 90px; }
+.np-table td { vertical-align: top; }
+.np-name { display: flex; gap: .35rem; align-items: center; }
+.np-name input { width: 11rem; min-width: 7rem; }
+.np-names { max-height: 40vh; overflow: auto; }
+.np-table .chip { margin-top: .25rem; }
+@media (max-width: 900px) { .np-name { flex-direction: column; align-items: stretch; } .np-name input { width: 100%; } }

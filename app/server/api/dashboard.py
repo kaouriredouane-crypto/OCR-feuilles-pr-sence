@@ -93,6 +93,7 @@ def home():
     job = Q.job_status(st)
     last_si = db.one("SELECT committed_at FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
     from ..services import diagnostic as DG
+    from ..services import newprofiles
     diag = DG.last() or {"items": []}
     problems = [i for i in diag["items"] if i["status"] in ("attention", "erreur")]
     todo = [
@@ -101,6 +102,10 @@ def home():
          "grave": any(i["status"] == "erreur" for i in problems)},
         {"key": "non_attribues", "n": len(B.unassigned(db)), "label": "fichier(s) non attribué(s)", "href": "#/imports",
          "action": "Rattacher ou mettre en réserve"},
+        {"key": "profils", "n": sum(1 for g in newprofiles.groups(db, near=False)[0]
+                                    if not all(f["reserve"] for f in g["files"])),
+         "label": "enseignant(s) sans profil dans les fichiers importés", "href": "#/imports?profils=1",
+         "action": "Créer les profils"},
         {"key": "reserve", "n": db.val("SELECT count(*) FROM reserve_match m JOIN teacher t ON t.id=m.teacher_id "
                                        "WHERE m.state='proposé' AND t.status='actif'") or 0,
          "label": "correspondance(s) de la réserve à vérifier", "href": "#/imports", "action": "Confirmer ou rejeter"},

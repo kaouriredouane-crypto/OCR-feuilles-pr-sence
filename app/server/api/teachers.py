@@ -101,6 +101,8 @@ class ProfileIn(BaseModel):
     pole: str = ""
     grade_si: str = ""
     statut_si: str = "Vacataire"
+    specialite: str = ""
+    confirm_homonym: bool = False
 
 
 class RenameIn(BaseModel):
@@ -119,11 +121,32 @@ def create_teacher(body: ProfileIn):
     from ..services import operations as OPS
     from ..services import profiles as PR
     st = get_state()
+    if not body.confirm_homonym:              # même nom et prénom : créé seulement après confirmation (3.31)
+        from ..services import newprofiles as NP
+        same = NP.homonyms(st.db, body.nom, body.prenom)
+        if same:
+            PR.check(st.db, body.model_dump())
+            return {"id": None, "homonyms": same}
     with OPS.operation(st.db, "profil", f"Profil ajouté à la main : {body.nom.strip().upper()} {body.prenom.strip()}") as op:
         tid = PR.create(st.db, body.model_dump())
         op["details"]["teacher_id"] = tid
     audit(st.db, "profil ajouté à la main", "teacher", tid, {"nom": f"{body.nom} {body.prenom}"})
     return {"id": tid}
+
+
+@router.put("/teachers/{tid}/profile")
+def update_profile(tid: int, body: ProfileIn):
+    from ..logs import audit
+    from ..services import operations as OPS
+    from ..services import profiles as PR
+    from ..services.reclass import reanalyse_now
+    st = get_state()
+    with OPS.operation(st.db, "profil", f"Profil complété : {OPS.tname(st.db, tid)}", {"teacher_id": tid}):
+        PR.update(st.db, tid, body.model_dump())
+        if B.teacher_documents(st.db, tid):
+            reanalyse_now(st, tid)                 # le grade et la CIN entrent dans les contrôles du dossier
+    audit(st.db, "profil créé à la main complété", "teacher", tid)
+    return {"ok": True}
 
 
 @router.put("/teachers/{tid}/identity")

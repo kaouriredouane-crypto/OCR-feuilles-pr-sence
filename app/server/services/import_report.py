@@ -75,6 +75,11 @@ def _effects(before, after):
     return out
 
 
+def _new_profiles(db, bid):
+    from . import newprofiles
+    return newprofiles.count_for_bundle(db, bid)
+
+
 def report(db, bid):
     b = db.one("SELECT id, imported_at, filename, state, n_files, n_new_files, n_moved, n_absent FROM source_bundle "
                "WHERE id=?", (bid,))
@@ -145,7 +150,7 @@ def report(db, bid):
     counts = {k: sum(1 for r in rows if r["etat"] == k) for k in ("devenu_complet", "complet", "incomplet", "en_attente")}
     counts["recul"] = sum(1 for r in rows if r["recul"])
     return {"bundle": b, "teachers": rows, "counts": counts, "unassigned": unassigned, "reserved": reserved,
-            "n_gone": len(gone)}
+            "n_gone": len(gone), "n_new_profiles": _new_profiles(db, bid) if unassigned or reserved else 0}
 
 
 ETAT_LABELS = {"devenu_complet": "Devenu complet", "complet": "Complet", "incomplet": "Incomplet",

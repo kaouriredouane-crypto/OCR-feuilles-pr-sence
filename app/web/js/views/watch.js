@@ -5,6 +5,7 @@ import { api, h, fill, toast, showError, dateTimeFR, sizeFR, pill } from "../cor
 let card = null;
 let badgeTimer = null;
 let waitTimer = null;
+let lastBid = null;                               // dernier import connu (null : pas encore lu)
 let shown = "";                                  // vérification affichée dans la carte
 const stateOf = (w) => `${w.result ? w.result.checked_at : ""}|${w.updating}`;
 
@@ -79,6 +80,11 @@ async function refresh(force = false) {
   } catch (e) { return showError(e); }
   setBadge(w.pending);
   if (!card) return;
+  if (!w.updating) {                            // import terminé depuis le dernier affichage : les autres cartes suivent
+    const bid = w.last_import ? w.last_import.bundle_id : 0;
+    if (lastBid !== null && bid !== lastBid) document.dispatchEvent(new CustomEvent("pieces-importees", { detail: bid }));
+    lastBid = bid;
+  }
   shown = stateOf(w);
   clearTimeout(waitTimer);
   if (w.updating) waitTimer = setTimeout(refresh, 2000);

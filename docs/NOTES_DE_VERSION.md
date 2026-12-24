@@ -1,5 +1,16 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.31.0 — profils créés à partir des fichiers importés
+- **Imports › Profils à créer** : quand des fichiers portent le nom d'une personne sans profil, l'application le propose, nom et
+  prénom préremplis. Créez les profils un par un ou plusieurs à la fois ; leurs fichiers leur sont rattachés.
+- **Seuls le nom et le prénom sont obligatoires**, ici et dans « + Ajouter un enseignant ». La CIN et le reste sont facultatifs.
+- **Département, pôle, spécialité** : choisissez une valeur existante ou tapez-en une nouvelle. Le grade se choisit dans la
+  table des grades.
+- **Exporter la liste (Excel)** : toute la liste ou les lignes cochées, avec des colonnes à compléter. Aucun n° de CIN ni de RIB.
+- **Fiche › Compléter le profil** : pour un profil créé à la main, ajoutez ensuite la CIN, le département, le grade… Dès que
+  l'extrait SI contient la personne, ses données viennent du SI et ne se modifient plus ici.
+- Si un profil au même nom existe déjà, l'application vous prévient avant d'en créer un second.
+
 ## 3.30.0 — recherche dans le texte des pièces
 - **Nouvel onglet Recherche** : tapez un mot, un établissement, un n° de CIN ou un RIB ; l'application liste les pièces qui
   le contiennent, avec un extrait. Un clic ouvre la bonne page, passage surligné. Aussi depuis **Ctrl K**.

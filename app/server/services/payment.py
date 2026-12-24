@@ -125,8 +125,10 @@ def reasons(row, s):
         out.append("autorisation de l'année absente ou non valable")
     if hours(row.get("total_h")) is None:
         out.append("total des heures absent")
-    if rate_for(s, row.get("grade_si")) is None:
-        out.append(f"taux horaire du grade « {row.get('grade_si') or '(vide)'} » non renseigné")
+    if not (row.get("grade_si") or "").strip():       # profil créé sans grade (3.31) : rien à chercher dans les taux
+        out.append("grade non renseigné")
+    elif rate_for(s, row.get("grade_si")) is None:
+        out.append(f"taux horaire du grade « {row['grade_si']} » non renseigné")
     return out
 
 

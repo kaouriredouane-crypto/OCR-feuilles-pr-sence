@@ -1423,3 +1423,19 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Dossiers déjà lus** : recalculés une fois au démarrage depuis le cache, sans relecture OCR ; types imposés à la main
   respectés ; nombre de dossiers inscrit au journal d'audit.
 - **Écarté** : ne plus tenir compte des noms de dossiers pour toutes les pièces (effets non mesurés sur les autres types).
+
+### D-144 — Profils créés à partir des fichiers importés (3.31.0, demande de l'utilisateur du 24/12/2026)
+- **Demande** : proposer la création des profils manquants à l'import ; seuls nom et prénom obligatoires ; listes de valeurs
+  existantes ou saisie libre pour le reste ; grade dans la table seulement ; export Excel de la liste pour la communiquer.
+- **Remplace** la règle D-095 « au moins un identifiant » : le test `test_profils.py` est modifié avec cet accord. Un profil sans
+  identifiant (`identity_kind='nom'`) est reconnu par ses nom et prénom au prochain extrait SI (rapprochement déjà en place).
+- **Nom proposé** : mots du nom du fichier, sinon du dossier parent, sans les mots qui décrivent la pièce. Regroupement par mots
+  identiques seulement ; un nom très proche est signalé, jamais fusionné. Ordre nom / prénom incertain : signalé.
+- **Homonyme** : création seulement après confirmation. **Lot** : tout est contrôlé avant la première écriture ; une seule
+  opération, annulable depuis le journal.
+- **Spécialité** : pas de colonne SI (schéma inchangé) ; gardée comme correction manuelle, que l'OCR ne remplace pas.
+- **Périmètre** : fichiers non attribués et réserve ; rien n'est proposé avant le premier extrait SI. L'Accueil ne compte que
+  les non attribués (la réserve est un choix de l'utilisateur).
+- **Export** : sans CIN ni RIB (« CIN lue : oui / non » ; longs numéros masqués dans les noms de fichiers). Pas de réimport.
+- **Compléter ensuite** : « Compléter le profil » sur la fiche, réservé aux profils créés à la main (`origin='manuel'`) ; les données
+  SI restent non modifiables. Sans grade, l'export « Prêt pour paiement » écarte le dossier avec « grade non renseigné ».

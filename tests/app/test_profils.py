@@ -40,9 +40,9 @@ def test_profil_manuel_garde_puis_fusionne_au_si(client, tmp_path):
     from server.services import anomalies as AN
     AN.compute(db)
     assert not db.val("SELECT count(*) FROM anomaly WHERE teacher_id=? AND type='si_suspect' AND state='ouverte'", (tid,))
-    # même CIN refusé, identifiant obligatoire
+    # même CIN refusé ; prénom obligatoire (3.31, D-144 : l'identifiant ne l'est plus, à la demande de l'utilisateur)
     assert client.post("/api/teachers", json={"nom": "AUTRE", "prenom": "X", "cin": "ZZ700002"}, headers=hd).status_code == 400
-    assert client.post("/api/teachers", json={"nom": "AUTRE", "prenom": "X"}, headers=hd).status_code == 400
+    assert client.post("/api/teachers", json={"nom": "AUTRE", "prenom": ""}, headers=hd).status_code == 400
     # import SI qui l'ignore : gardé actif (pas « sorti »)
     _si(client, hd, tmp_path, [si_row("FICTIF", "Present", "ZZ700001")], "si2.xlsx")
     assert db.val("SELECT status FROM teacher WHERE id=?", (tid,)) == "actif"
