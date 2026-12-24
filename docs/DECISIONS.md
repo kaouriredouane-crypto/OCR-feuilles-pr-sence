@@ -1478,3 +1478,21 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Exemplaires identiques** du même dossier : traités ensemble. Fichier renommé ou déplacé sur le Drive : pages retirées conservées.
   Fichier **modifié** sur le Drive : nouvelle version complète, à revoir (ses pages peuvent avoir changé).
 - **Limites** : PDF seulement ; au moins une page doit rester (sinon supprimer ou déplacer le fichier entier).
+
+### D-148 — Extrait SI repéré dans « Téléchargements » et compte rendu (3.34.0, choix de l'utilisateur du 24/12/2026)
+- **Choix** : signaler puis importer sur un clic (comme D-128) ; nom seulement proche d'un profil existant : demander avant l'import.
+- **Repérage** : fichiers .xlsx/.xlsm/.csv plus récents que le dernier import validé, du plus récent au plus ancien (15 au plus) ;
+  retenu si ses titres de colonnes sont ceux du dernier import, à quelques colonnes près. Titres lus une seule fois par fichier.
+  Même contenu que le dernier import : ignoré. Le tout premier extrait se choisit à la main (colonnes à vérifier).
+- **Colonnes inchangées** : la correspondance mémorisée est reprise sans la redemander, réparation des accents comprise.
+- **Rapprochement** : règles d'identité inchangées (matricule, CIN, passeport, nom complet). En plus, une ligne « nouvelle » qui
+  ressemble (88 %, espaces ignorés, prénom composé incomplet) à un profil absent de l'extrait est soumise à l'utilisateur. Des
+  identifiants différents des deux côtés : pas de question, sauf profil créé à la main au nom identique (CIN peut-être mal saisie).
+- **Sans réponse** : nouvelle fiche et « Doublon probable à confirmer ». Jamais de fusion d'office. Un profil créé à la main proche
+  d'un enseignant déjà connu du SI est aussi proposé, une seule fois.
+- **Fichiers déjà reçus** : rattachement existant (noms, réserve) ; nombre par enseignant noté dans l'opération, pour le compte rendu.
+  Lecture OCR des seuls dossiers touchés. Une fois la lecture lancée, l'import ne s'annule plus depuis l'historique (règle existante).
+- **Extrait incomplet probable** : confirmation si plus de 10 enseignants et plus de 15 % des actifs en sont absents.
+- **Schéma inchangé**. Données sensibles : le compte rendu dit « modifié », sans les valeurs.
+- **Demandes de fusion** : l'utilisateur a donné son accord permanent (24/12/2026) pour qu'elles soient préparées dès qu'une version
+  est vérifiée. La fusion reste son geste.

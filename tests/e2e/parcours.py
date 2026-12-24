@@ -94,6 +94,78 @@ def fixtures_reserve(work):
     return z2, si2
 
 
+def extrait_telecharge(page, work, si2, shot, seen):
+    """3.34 (D-148) : dernier extrait SI de « Téléchargements » repéré, nom proche d'un profil créé à la main tranché,
+    pièces déjà reçues rattachées et lues, compte rendu. Dossier : celui du serveur (E2E_DOWNLOADS, ou Windows)."""
+    dl = os.environ.get("E2E_DOWNLOADS") or (os.path.join(os.path.expanduser("~"), "Downloads") if os.name == "nt" else "")
+    if not dl:
+        print("extrait téléchargé : non essayé (E2E_DOWNLOADS absent)")
+        return
+    from openpyxl import load_workbook
+    from playwright.sync_api import expect
+    os.makedirs(dl, exist_ok=True)
+    page.click("a[data-tab=imports]")
+    wc = page.locator("#watch-card")
+    page.fill("#wt-folder", seen)
+    wc.locator("button", has_text="Enregistrer").click()
+    expect(wc.locator(".wt-result")).to_contain_text("À jour")
+    time.sleep(1.1)
+    drive = os.path.join(work, "Drive synchronisé (fictif)")
+    with open(os.path.join(drive, "FICTIF Youssef", "Contrat_FICTIF_Youssef_both.pdf"), "rb") as a, \
+            open(os.path.join(drive, "TOUTNEUF Aya contrat.pdf"), "wb") as b:
+        b.write(a.read() + b"\n% encore une autre personne (fictif)\n")
+    wc.locator("button", has_text="Vérifier maintenant").click()
+    page.click("#wt-import")
+    expect(page.locator("#new-profiles tbody tr", has_text="TOUTNEUF Aya")).to_be_visible(timeout=120_000)
+    wb = load_workbook(si2)
+    ws = wb.active
+    heads = [c.value for c in ws[1]]
+    for nom, prenom in (("NOUVELE", "Samira"), ("TOUTNEUF", "Aya")):
+        ws.append([{"Nom": nom, "Prenom": prenom, "Status": "Vacataire", "Grade": "Médecin"}.get(h, "") for h in heads])
+    path = os.path.join(dl, "BDD professeurs (fictif).xlsx")
+    wb.save(path)
+    os.utime(path, (time.time() - 30, time.time() - 30))
+    expect(wc.locator("#wt-busy")).to_have_count(0, timeout=60_000)
+    page.fill("#wt-folder", "")
+    page.check("#wt-dl")
+    wc.locator("button", has_text="Enregistrer").click()
+    expect(wc).to_contain_text("Nouvel extrait des professeurs")
+    page.click("a[data-tab=accueil]")
+    page.click("a[data-tab=imports]")
+    found = page.locator("#sx-found")
+    expect(found).to_contain_text("BDD professeurs (fictif).xlsx")
+    page.evaluate("() => window.scrollTo(0, 0)")
+    shot(page, "67_extrait_repere")
+    page.click("#sx-open")
+    q = page.locator("#sx-questions")
+    expect(q).to_contain_text("NOUVELLE Samira", timeout=60_000)
+    q.locator("label", has_text="Même personne").first.click()
+    q.scroll_into_view_if_needed()
+    shot(page, "68_meme_personne")
+    page.click("#si-commit")
+    if page.locator(".modal h2", has_text="Extrait peut-être incomplet").count():
+        page.locator(".modal .actions button", has_text="Importer").click()
+    rep = page.locator("#si-report")
+    expect(rep.locator("tr", has_text="NOUVELE Samira")).to_contain_text("profil « NOUVELLE Samira »", timeout=120_000)
+    expect(rep.locator("tr", has_text="TOUTNEUF Aya")).to_contain_text("+ 1 fichier(s) rattaché(s)")
+    expect(rep).to_contain_text("la lecture de leurs dossiers a été lancée")
+    expect(page.locator("#new-profiles tbody tr", has_text="TOUTNEUF Aya")).to_have_count(0)
+    expect(page.locator("#sx-found")).to_have_count(0)
+    expect(page.locator(".nav a[data-tab=imports] .nav-count")).to_have_count(0)
+    expect(page.locator("#import-report .ir-new")).to_have_count(0)
+    rep.evaluate("e => e.scrollIntoView({ block: 'start' })")
+    shot(page, "69_compte_rendu_extrait")
+    with page.expect_download() as d:
+        rep.locator("a", has_text="Exporter (Excel)").click()
+    assert d.value.suggested_filename.startswith("Compte_rendu_SI_"), d.value.suggested_filename
+    os.remove(path)
+    for _ in range(300):                                        # lecture terminée avant la suite
+        j = page.evaluate("async () => (await (await fetch('/api/jobs/current')).json())")
+        if j.get("state") not in ("en attente", "en cours", "en pause"):
+            return
+        page.wait_for_timeout(1000)
+
+
 def main(url, work, zip_for_server=None, legacy=False):
     from playwright.sync_api import expect, sync_playwright
     os.makedirs(os.path.join(work, "captures"), exist_ok=True)
@@ -1273,6 +1345,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         expect(page.locator(".toast.ok", has_text="Durées de conservation enregistrées").last).to_be_visible()
         shot(page, "56_conservation")
         page.goto(url + "/#/parametres?onglet=referentiels")
+        extrait_telecharge(page, work, si2, shot, seen)
 
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
         # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut
