@@ -130,7 +130,10 @@ def create_share_app():
         st = get_state()
         if not SH.doc_allowed(st.db, share, tid, did):
             return _err(403, "Les pièces ne sont pas consultables avec ce lien.")
+        from .services import pages as PG
         from .services import viewer as V
+        if n in PG.removed(st.db, [did]).get(did, ()):
+            return _err(404, "Page non affichable.")
         d = st.db.one("SELECT * FROM document WHERE id=?", (did,))
         png = V.page_png(st, d, n, 1400)
         if png is None:

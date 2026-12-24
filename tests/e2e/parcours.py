@@ -968,15 +968,20 @@ def main(url, work, zip_for_server=None, legacy=False):
         with open(os.path.join(drive, "FICTIF Youssef", "Contrat_FICTIF_Youssef_both.pdf"), "rb") as a, \
                 open(os.path.join(drive, "NOUVELLE Samira DSH.pdf"), "wb") as b:
             b.write(a.read() + b"\n% autre personne (fictif)\n")
+        import fitz  # 3 pages, nom proche d'un enseignant existant
+        pdf = fitz.open()
+        for t in ("ATTESTATION FICTIVE", "PAGE EN TROP", "SUITE FICTIVE"):
+            pdf.new_page().insert_text((80, 120), t, fontsize=26)
+        pdf.save(os.path.join(drive, "FICTOF Youssef dossier.pdf"))
         wc = page.locator("#watch-card")
         wc.locator("button", has_text="Vérifier maintenant").click()
-        expect(wc.locator(".wt-result")).to_contain_text("1 changement(s)")
+        expect(wc.locator(".wt-result")).to_contain_text("2 changement(s)")
         page.click("#wt-import")
         expect(wc.locator(".wt-result")).to_contain_text("À jour", timeout=120_000)
         np = page.locator("#new-profiles")
         row = np.locator("tbody tr", has_text="NOUVELLE Samira DSH.pdf")
         expect(row).to_be_visible(timeout=30_000)
-        expect(ir.locator(".ir-new")).to_contain_text("1 enseignant(s) sans profil")
+        expect(ir.locator(".ir-new")).to_contain_text("2 enseignant(s) sans profil")
         ir.locator(".ir-new a").click()
         assert "AJOUTS" not in [x.input_value() for x in np.locator(".np-name input").all()]
         shot(page, "60_profils_a_creer")
@@ -984,12 +989,58 @@ def main(url, work, zip_for_server=None, legacy=False):
         with page.expect_download() as dl:
             page.click("#np-excel")
         assert dl.value.suggested_filename.startswith("Profils_a_creer_"), dl.value.suggested_filename
-        row.locator("button", has_text="Créer…").click()
+        # 3.33 (D-147) : une page en trop supprimée depuis l'aperçu, puis fichiers rattachés au profil reconnu (D-146)
+        row2 = np.locator("tbody tr", has_text="FICTOF Youssef dossier.pdf")
+        row2.locator("button", has_text="Aperçu").click()
+        pv = page.locator(".preview-panel")
+        pv.locator(".pages-edit").click()
+        dg = page.locator(".modal")
+        expect(dg.locator(".pg-card")).to_have_count(3)
+        for b in dg.locator(".pg-card input:checked").all():
+            b.uncheck()
+        dg.locator(".pg-card", has_text="Page 2").locator("input").check()
+        page.wait_for_function("() => [...document.querySelectorAll('.pg-card img')].every(i => i.naturalWidth > 0)")
+        shot(page, "65_pages_d_un_fichier")
+        dg.locator("#pg-remove").click()
+        expect(dg.locator(".pg-card.off")).to_have_count(1)
+        expect(dg.locator(".pg-card input")).to_have_count(2)
+        dg.locator(".actions button").click()
+        expect(pv.locator(".page-btn", has_text="p.2")).to_have_count(0)
+        expect(pv.locator(".page-btn", has_text="p.3")).to_have_count(1)
+        pv.locator("button[aria-label=\"Fermer l'aperçu\"]").click()
+        page.locator("#new-profiles").evaluate("e => e.scrollIntoView({ block: 'start' })")
+        shot(page, "66_rattacher_au_profil_existant")
+        row2.locator(".np-to", has_text="FICTIF Youssef").click()
+        page.locator(".modal .actions button", has_text="Rattacher").click()
+        page.locator(".modal h2", has_text="Lire les pièces maintenant").wait_for()
+        page.locator(".modal button", has_text="Annuler").click()
+        expect(row2).to_have_count(0)
+        out = page.evaluate("""async () => {
+          const t = (await (await fetch('/api/teachers/lookup?q=FICTIF Youssef')).json())[0];
+          const f = await (await fetch('/api/teachers/' + t.id + '/fiche')).json();
+          return f.documents.filter(d => d.rel_path.includes('FICTOF')).map(d => d.removed); }""")
+        assert out == [[2]], out
+        # 3.33 (D-146) : décision depuis l'aperçu ; ordre corrigé dans l'aperçu, formulaire par-dessus, aperçu toujours là
+        row.locator("button", has_text="Aperçu").click()
+        pv = page.locator(".preview-panel")
+        expect(pv.locator("[aria-label='Nom']")).to_have_value("NOUVELLE")
+        expect(pv.locator(".np-read")).to_contain_text(re.compile("ses pièces|pas encore lues"))
+        page.wait_for_function("() => { const i = document.querySelector('.preview-panel img'); return i && i.naturalWidth > 0; }",
+                               timeout=60_000)
+        shot(page, "64_apercu_pour_decider")
+        pv.locator("#np-pv-create").click()
+        page.locator("#nt-nom").wait_for()
+        page.keyboard.press("ArrowRight")                                  # la touche ne change pas de fichier derrière
+        expect(pv.locator("[aria-label='Nom']")).to_have_value("NOUVELLE")
         expect(page.locator("#nt-nom")).to_have_value("NOUVELLE")
         expect(page.locator("#nt-prenom")).to_have_value("Samira")
         assert page.locator("#nt-l-departement option").count() > 0
         shot(page, "61_creer_profil")
         page.locator(".modal button", has_text="Créer le profil").click()
+        expect(page.locator(".toast.ok", has_text="Profil créé")).to_be_visible()
+        if pv.count():                                                     # personne suivante affichée ; fermeture → lecture proposée
+            expect(pv.locator("[aria-label='Nom']")).not_to_have_value("NOUVELLE")
+            pv.locator("button[aria-label=\"Fermer l'aperçu\"]").click()
         page.locator(".modal h2", has_text="Lire les pièces maintenant").wait_for()
         page.locator(".modal button", has_text="Annuler").click()
         expect(np.locator("tbody tr", has_text="NOUVELLE Samira")).to_have_count(0)

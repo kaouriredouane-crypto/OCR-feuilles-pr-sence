@@ -168,3 +168,58 @@ def test_profil_complete_ensuite_mais_jamais_celui_du_si(app):
     before = dict(db.one("SELECT * FROM teacher WHERE id=?", (si,)))
     assert client.put(f"/api/teachers/{si}/profile", json=dict(body, cin=""), headers=hd).status_code == 400
     assert dict(db.one("SELECT * FROM teacher WHERE id=?", (si,))) == before
+
+
+def test_nom_cite_dans_une_piece_n_est_pas_une_piste(app, tmp_path):
+    """3.33 (D-146) : un enseignant seulement cité dans la pièce n'est proposé que si le nom du fichier lui ressemble."""
+    client, hd, st = app
+    db = st.db
+    from server.services import ocr_queue as Q
+    from server.services import reserve as R
+    with db.tx() as c:
+        c.execute("INSERT INTO teacher(nom, prenom, status, name_key) VALUES ('XY', 'XY', 'actif', 'xy xy')")
+    _bid, ids = _docs(db, "NOUVEL Karim.pdf", "MODELLE H.pdf/MODELLE Hinda.pdf")
+    text = "Attestation signée par Monsieur ESSAI Omar et Madame MODELE Hind, service xy"
+    for p in ("NOUVEL Karim.pdf", "MODELLE H.pdf/MODELLE Hinda.pdf"):
+        Q.cache_put(st, "ck-" + p, [{"page": 1, "method": "ocr", "conf": 90.0, "text": text}])
+    client.post("/api/reserve", json={"doc_ids": ids, "motif": ""}, headers=hd)
+    with db.tx() as c:                                                   # ancienne proposition sur un nom d'un seul mot
+        c.execute("INSERT INTO reserve_match(document_id, teacher_id, reason, state) VALUES (?, ?, ?, 'proposé')",
+                  (ids[0], _tid(db, "XY"), R.R_NAME))
+    R.detect(st)
+    who = {r["teacher_id"] for r in db.q("SELECT teacher_id FROM reserve_match WHERE state='proposé'")}
+    assert who == {_tid(db, "ESSAI"), _tid(db, "MODELE")}                # jamais « XY XY »
+    g = {x["nom"]: x for x in client.get("/api/new-profiles").json()["groups"]}
+    assert g["NOUVEL"]["near"] == []
+    assert [t["nom"] for t in g["MODELLE"]["near"]] == ["MODELE"]
+
+
+def test_exemplaires_identiques_affiches_une_fois_mais_tous_rattaches(app):
+    client, hd, st = app
+    _bid, ids = _docs(st.db, "A/NOUVEL Karim.pdf", "B/NOUVEL Karim.pdf", "C/NOUVEL Karim.pdf")
+    with st.db.tx() as c:
+        c.execute("UPDATE document SET cache_key='pareil' WHERE id IN (?,?)", ids[:2])
+    f = client.get("/api/new-profiles").json()["groups"][0]["files"]
+    assert [x["same_as"] for x in f] == [None, ids[0], None]
+    r = client.post("/api/new-profiles", json={"items": [{"nom": "NOUVEL", "prenom": "Karim", "doc_ids": ids}]}, headers=hd).json()
+    from server.services import bundles
+    assert len(bundles.teacher_documents(st.db, r["ids"][0])) == 3
+
+
+def test_rattacher_au_profil_existant_reconnu(app):
+    """3.33 : deux lignes du même enseignant (nom écrit autrement) rattachées d'un coup, en une opération annulable."""
+    client, hd, st = app
+    _b, ids = _docs(st.db, "RIB/FICTOF Youssef.pdf", "CV/FICTAF Youssef.pdf")
+    tid = _tid(st.db, "FICTIF")
+    gs = [g for g in client.get("/api/new-profiles").json()["groups"] if any(t["id"] == tid for t in g["near"])]
+    assert sorted(f["id"] for g in gs for f in g["files"]) == sorted(ids)
+    items = [{"teacher_id": tid, "doc_ids": [f["id"] for f in g["files"]]} for g in gs]
+    r = client.post("/api/new-profiles/attach", json={"items": items}, headers=hd)
+    assert r.status_code == 200 and r.json() == {"ids": [tid], "files": 2}, r.text
+    assert sorted(d["id"] for d in client.get(f"/api/teachers/{tid}").json()["documents"]) == sorted(ids)
+    assert not client.get("/api/new-profiles").json()["groups"]
+    assert client.post("/api/new-profiles/attach", json={"items": items}, headers=hd).status_code == 400   # déjà fait
+    op = client.get("/api/operations").json()["rows"][0]
+    p = client.get(f"/api/operations/{op['id']}/plan").json()
+    client.post(f"/api/operations/{op['id']}/undo", json={"ids": p["ids"]}, headers=hd)
+    assert client.get(f"/api/teachers/{tid}").json()["documents"] == []

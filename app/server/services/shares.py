@@ -188,10 +188,12 @@ def fiche_data(db, share, tid):
     vals = _mask_row(r, share["show_cin"], share["show_rib"], keys + FICHE_FIELDS)
     docs = []
     if share["allow_pieces"]:
-        from . import bundles
+        from . import bundles, pages
         for d in bundles.teacher_documents(db, tid):
-            n = db.val("SELECT count(*) FROM page WHERE document_id=?", (d["id"],)) or 0
-            docs.append({"id": d["id"], "name": os.path.basename(d["rel_path"]), "pages": n})
+            gone = pages.removed(db, [d["id"]]).get(d["id"], ())
+            nos = [r["page_no"] for r in db.q("SELECT page_no FROM page WHERE document_id=? ORDER BY page_no", (d["id"],))
+                   if r["page_no"] not in gone]
+            docs.append({"id": d["id"], "name": os.path.basename(d["rel_path"]), "pages": len(nos), "page_nos": nos})
     return {"values": vals, "labels": dict(R.OCR_LABELS), "fields": FICHE_FIELDS,
             "status": {k: v for k, v in (r.get("_st") or {}).items()}, "documents": docs}
 

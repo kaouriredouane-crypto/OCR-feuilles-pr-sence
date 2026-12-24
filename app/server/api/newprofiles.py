@@ -49,7 +49,7 @@ def read_info(body: DocsIn):
     st = get_state()
     want = set(body.doc_ids)
     r = NP.read_info(st, [f for f in NP._files(st.db) if f["id"] in want])
-    return {"cin": r["cin"], "types": r["types"]}
+    return {"cin": r["cin"], "types": r["types"], "read": r["read"]}
 
 
 @router.post("/new-profiles")
@@ -70,6 +70,38 @@ def create(body: CreateIn):
         op["details"]["teacher_ids"] = ids
     audit(st.db, "profils créés depuis les fichiers importés", details={"profils": n})
     return {"ids": ids, "homonyms": []}
+
+
+class AttachIn(BaseModel):
+    teacher_id: int
+    doc_ids: list[int]
+
+
+class AttachAllIn(BaseModel):
+    items: list[AttachIn]
+
+
+@router.post("/new-profiles/attach")
+def attach(body: AttachAllIn):
+    """3.33 (D-146) : fichiers rattachés au profil existant reconnu, sans créer de profil. Une seule opération annulable."""
+    from ..services import bundles
+    st = get_state()
+    db = st.db
+    free = {f["id"] for f in NP._files(db)}
+    tids = {i.teacher_id for i in body.items}
+    docs = {(d, i.teacher_id) for i in body.items for d in i.doc_ids}
+    if not docs:
+        raise ValueError("Cochez d'abord au moins une ligne.")
+    if any(d not in free for d, _t in docs):
+        raise ValueError("Un de ces fichiers a déjà été traité : rechargez la page.")
+    if any(not db.one("SELECT 1 FROM teacher WHERE id=? AND status IN ('actif','sorti')", (t,)) for t in tids):
+        raise ValueError("Enseignant introuvable.")
+    who = OPS.tname(db, next(iter(tids))) if len(tids) == 1 else f"{len(tids)} profils existants"
+    with OPS.operation(db, "rattachement", f"{len(docs)} fichier(s) rattaché(s) à {who}", {"teacher_ids": sorted(tids)}):
+        for d, t in sorted(docs):
+            bundles.assign(db, d, t)
+    audit(db, "fichiers rattachés à des profils existants", details={"fichiers": len(docs), "profils": len(tids)})
+    return {"ids": sorted(tids), "files": len(docs)}
 
 
 @router.post("/new-profiles/excel")

@@ -932,5 +932,21 @@ button.chip.active { background: var(--primary); color: var(--surface); }
 .np-name { display: flex; gap: .35rem; align-items: center; }
 .np-name input { width: 11rem; min-width: 7rem; }
 .np-names { max-height: 40vh; overflow: auto; }
-.np-table .chip { margin-top: .25rem; }
+.np-attach { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; margin-top: .35rem; } .np-to { text-align: left; white-space: normal; }
+.np-table tr.previewing td { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); }
+.pv-actions .np-name input { flex: 1 1 9rem; } .pv-actions .np-name button { flex: none; }
+.np-remarks { margin: 0; padding-left: 1.1rem; max-height: 5.5rem; overflow: auto; } .np-read { margin: 0; }
 @media (max-width: 900px) { .np-name { flex-direction: column; align-items: stretch; } .np-name input { width: 100%; } }
+/* 3.33 : pages d'un fichier choisies une à une (vignettes) */
+.pages-edit { margin-left: auto; }
+.modal:has(.pg-dialog) { width: min(920px, 100%); }
+.pg-name { overflow-wrap: anywhere; }
+.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .7rem; max-height: 48vh; overflow: auto; padding: .2rem; }
+.pg-card { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .5rem; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; text-align: center; }
+.pg-card img { height: 150px; max-width: 100%; object-fit: contain; background: #fff; border-radius: 4px; }
+.pg-card:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+.pg-card.off { cursor: default; border-style: dashed; }
+.pg-card.off img { opacity: .5; }
+.pg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .9rem 0 .4rem; }
+.pg-move { display: flex; flex-wrap: wrap; gap: .4rem; margin-left: auto; }
+.pg-gone { margin-top: .9rem; }

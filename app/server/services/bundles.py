@@ -191,6 +191,8 @@ def import_into(state, bid, path, prefix="", only=None, dates=None, keep_dates=T
                                  (name, did)).fetchall()
                 if prev is not None:
                     olds = list(olds) + [{"id": prev["id"]}]
+                    from . import pages
+                    pages.carry_over(c, prev["id"], did)      # 3.33 : même contenu, pages retirées conservées
                 for old in olds:
                     c.execute("UPDATE document SET replaced_by=? WHERE id=?", (did, old["id"]))
                     for ln in c.execute("SELECT teacher_id, kind FROM document_link WHERE document_id=? AND active=1 "

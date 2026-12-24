@@ -2,6 +2,7 @@
 // Utilisé pour trancher sur les fichiers non attribués et ceux de la réserve sans quitter la liste.
 import { api, h, fill, put } from "./core.js";
 import { zoomView } from "./zoomview.js";
+import { pagesDialog } from "./pages_dialog.js";
 
 let current = null;
 
@@ -19,9 +20,10 @@ export const previewOpen = () => (current ? current.item() : null);
 
 // items : tableau vivant (l'appelant peut en retirer des éléments) ; actions(item, done) → éléments du pied ;
 // done() = l'élément est traité : il est retiré de la liste par l'appelant, l'aperçu passe au suivant.
-export function openPreview({ items, index = 0, actions, onShow, onClose, label = "Aperçu du fichier" }) {
+export function openPreview({ items, index = 0, actions, onShow, onClose, label = "Aperçu du fichier", counterOf }) {
   closePreview();
-  let idx = index, page = 1, pages = [], shown = null;
+  let idx = index, page = 1, pages = [], shown = null, edit = null;
+  const count = (it) => (counterOf ? counterOf(it) : `Fichier ${idx + 1} / ${items.length}`);
   const title = h("h3.pv-title");
   const counter = h("span.small.muted");
   const pagesBar = h("div.pages-bar");
@@ -62,6 +64,12 @@ export function openPreview({ items, index = 0, actions, onShow, onClose, label 
   function drawPages(it, p) {
     fill(pagesBar, pages.length > 1 ? pages.map((x) => h("button.page-btn" + (x.page_no === p ? ".active" : ""),
       { onclick: () => showPage(it, x.page_no) }, `p.${x.page_no}`)) : null);
+    // 3.33 : supprimer ou déplacer seulement certaines pages
+    if (edit && edit.id === it.id && (pages.length > 1 || edit.removed)) put(pagesBar, h("button.small.pages-edit", { title: "Supprimer ou déplacer certaines pages de ce fichier",
+      onclick: async () => {
+        const r = await pagesDialog({ id: it.id, rel_path: it.rel_path, page });
+        if (r.changed && current && items[idx] === it) show(idx);
+      } }, "✂ Pages…" + (edit.removed ? ` (${edit.removed} supprimée${edit.removed > 1 ? "s" : ""})` : "")));
   }
   async function showPage(it, p) {
     page = p;
@@ -84,7 +92,7 @@ export function openPreview({ items, index = 0, actions, onShow, onClose, label 
     shown = it;
     title.textContent = it.rel_path;
     title.title = it.rel_path;
-    counter.textContent = `Fichier ${idx + 1} / ${items.length}`;
+    counter.textContent = count(it);
     prevB.disabled = idx === 0;
     nextB.disabled = idx >= items.length - 1;
     fill(acts, actions(it, () => done(it)));
@@ -95,6 +103,8 @@ export function openPreview({ items, index = 0, actions, onShow, onClose, label 
       const r = await api(`/documents/${it.id}/pages`);
       if (items[idx] !== it) return;
       pages = r.pages.length ? r.pages : pages;
+      edit = r.editable ? { id: it.id, removed: r.removed.length } : null;
+      if (r.pages.length && !pages.some((p) => p.page_no === page)) page = pages[0].page_no;    // page supprimée
       if (it.hl) drawPages(it, page); else showPage(it, page);
     } catch { /* l'image de la page 1 reste affichée */ }
   }
@@ -107,6 +117,7 @@ export function openPreview({ items, index = 0, actions, onShow, onClose, label 
     show(Math.min(idx, items.length - 1));
   }
   const onKey = (e) => {
+    if (document.querySelector(".modal-bg")) return;          // une fenêtre est ouverte par-dessus : les touches sont pour elle
     if (e.key === "Escape") { closePreview(); return; }
     const tag = (e.target.tagName || "").toLowerCase();
     if (["input", "select", "textarea"].includes(tag)) return;
@@ -119,7 +130,7 @@ export function openPreview({ items, index = 0, actions, onShow, onClose, label 
   current = { panel, onKey, layout, onClose, item: () => items[idx], show, items,
     resync() {                                   // un élément a été retiré depuis la liste : on garde le fichier affiché
       const at = items.indexOf(shown);
-      if (at >= 0) { idx = at; counter.textContent = `Fichier ${idx + 1} / ${items.length}`; prevB.disabled = idx === 0; nextB.disabled = idx >= items.length - 1; fill(acts, actions(shown, () => done(shown))); }
+      if (at >= 0) { idx = at; counter.textContent = count(shown); prevB.disabled = idx === 0; nextB.disabled = idx >= items.length - 1; fill(acts, actions(shown, () => done(shown))); }
       else show(Math.min(idx, items.length - 1));
     } };
   show(idx);

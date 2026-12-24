@@ -3,6 +3,7 @@
 import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, badge, pill, teacherPicker, sizeFR } from "../core.js";
 import { profileForm } from "./profile_form.js";
 import { makeViewer } from "./fiche_viewer.js";
+import { pagesDialog } from "../pages_dialog.js";
 import { waitJob, STILL_READING } from "./fiche_jobs.js";
 import { setTransition, stamp, ocrLive, ribAssist } from "../motion.js";
 import { langPicker, letters, mail } from "./relances.js";
@@ -29,7 +30,7 @@ export async function render(main) {
   const left = h("div.fiche-left"), right = h("div.fiche-right");
   put(main, h("div.fiche", left, right));
   viewer = makeViewer(right, {
-    docTypes: () => F.doc_types, teacherId: () => tid, downloadPieces, movePiece, deletePiece, readNow,
+    docTypes: () => F.doc_types, teacherId: () => tid, downloadPieces, movePiece, deletePiece, readNow, editPages,
     afterReclass: async (did, page) => {
       F = await api(`/teachers/${tid}/fiche`);
       renderLeft(document.querySelector(".fiche-left"));
@@ -364,10 +365,11 @@ async function downloadPieces(ids) {
 }
 
 async function extractPieces() {
-  const boxes = F.documents.map((d) => h("label.extract-row", h("input", { type: "checkbox", checked: true, value: d.id }), " ", d.rel_path));
+  const boxes = F.documents.map((d) => h("label.extract-row", h("input", { type: "checkbox", checked: true, value: d.id }), " ", d.rel_path,
+    (d.removed || []).length ? h("span.small.muted", ` – sans ${d.removed.length > 1 ? `les ${d.removed.length} pages supprimées` : "la page supprimée"}`) : null));
   const all = h("input", { type: "checkbox", checked: true, id: "extract-all", onchange: () => boxes.forEach((b) => { b.querySelector("input").checked = all.checked; }) });
   const ok = await modal("Extraire les pièces", h("div",
-    h("p", "Les fichiers d'origine sont copiés hors de l'application, ", h("b", "non chiffrés"), " : rangez-les en lieu sûr. ",
+    h("p", "Les fichiers sont copiés hors de l'application tels qu'ils y sont (sans les pages supprimées), ", h("b", "non chiffrés"), " : rangez-les en lieu sûr. ",
       "Une seule pièce → le fichier ; plusieurs → un fichier ZIP."),
     h("label.extract-row.extract-all", all, " ", h("b", `Toutes les pièces (${F.documents.length})`)),
     h("div.extract-list", boxes),
@@ -408,6 +410,16 @@ async function bulkImport() {
     `Lancer maintenant la lecture OCR de ${r.unread} pièce(s) non lue(s) ? Le dossier sera recalculé à la fin.`, "Lire maintenant");
   if (read) readNow();
   else toast(`${r.added} pièce(s) importée(s). Elles seront lues au prochain traitement (ou avec « Lire maintenant »).`, "ok");
+}
+
+// 3.33 (D-147) : supprimer ou déplacer seulement certaines pages d'un PDF
+async function editPages(d, page) {
+  const r = await pagesDialog({ id: d.id, rel_path: d.rel_path, page });
+  if (!r.changed) return;
+  if (r.reading && !(await waitJob(180))) toast(STILL_READING, "error");
+  await reloadFiche();
+  const n = F.documents.find((x) => x.id === d.id);
+  if (n) viewer.open(n.id, (n.pages.find((p) => p.page_no >= page) || n.pages[n.pages.length - 1] || { page_no: 1 }).page_no);
 }
 
 async function deletePiece(did) {

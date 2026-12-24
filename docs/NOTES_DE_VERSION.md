@@ -1,5 +1,19 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.33.0 — décider depuis l'aperçu, pages supprimées ou déplacées une à une
+- **Supprimer seulement certaines pages** d'un PDF : bouton **« ✂ Pages… »** au-dessus de la pièce (fiche et aperçu), cochez les
+  pages, puis « Supprimer ». Le dossier est recalculé. Les pages supprimées restent visibles dans cette fenêtre et peuvent être
+  remises.
+- **Déplacer des pages vers un autre enseignant** (scan regroupant plusieurs personnes) : elles forment une nouvelle pièce dans
+  son dossier.
+- **Pièces extraites telles que modifiées** : un fichier téléchargé, seul ou dans un ZIP, ne contient plus les pages supprimées.
+- **Imports › Profils à créer** : « Aperçu » montre les pièces d'une personne et permet de décider sur place : créer le profil,
+  rattacher à un enseignant existant, mettre en réserve, passer à la suivante.
+- **« Rattacher à NOM Prénom »** remplace « ↳ C'est… » quand un profil existant est reconnu. Les autres lignes qui ressemblent au
+  même enseignant sont proposées en même temps ; « Rattacher les cochés au profil reconnu… » en traite plusieurs d'un coup.
+- **Correction** : des enseignants seulement cités dans une pièce étaient affichés comme « nom très proche ». Ils ne le sont plus.
+- Les exemplaires identiques d'un même fichier sont affichés une seule fois dans cette liste.
+
 ## 3.32.0 — sauvegardes vérifiées automatiquement
 - **Une fois par jour**, la dernière sauvegarde automatique est essayée à part, sans toucher à vos données. Le résultat est dans
   **Paramètres › Sauvegardes** ; « Vérifier maintenant » lance le contrôle tout de suite.

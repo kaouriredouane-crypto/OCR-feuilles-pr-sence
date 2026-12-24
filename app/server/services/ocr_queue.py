@@ -497,6 +497,9 @@ def _si_rib(db, teacher_id):
 def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, today=None):
     db = state.db
     t = db.one("SELECT * FROM teacher WHERE id=?", (teacher_id,))
+    from . import pages as PG  # 3.33 (D-147) : les pages retirées ne comptent plus dans le dossier
+    gone = PG.removed(db, [d["id"] for d in docs])
+    pages_by_doc = {k: PG.kept(pg, gone.get(k)) for k, pg in pages_by_doc.items()}
     files_pages = [(d["rel_path"], pages_by_doc[d["id"]]) for d in docs]
     possible = bundles.teacher_possible(db, teacher_id)
     from .reclass import forced_classification  # types de page imposés à la main (D-087)
@@ -517,6 +520,8 @@ def analyse_and_store(state, teacher_id, docs, pages_by_doc, job_id, gtable, tod
                    vals.get("_banque_etat"), vals.get("rib_score"), len(docs)))
         result_id = c.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
         for d in docs:
+            for n in gone.get(d["id"], ()):
+                c.execute("UPDATE page SET typ=NULL, sig_json=NULL WHERE document_id=? AND page_no=?", (d["id"], n))
             pg = pages_by_doc.get(d["id"])
             if not isinstance(pg, list):
                 continue

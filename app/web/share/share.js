@@ -124,7 +124,7 @@
   function loadPages(det, tid, doc) {
     if (!det.open || det.dataset.loaded) return;
     det.dataset.loaded = "1";
-    for (let n = 1; n <= Math.max(1, doc.pages); n++) det.append(h("img.page-img", { src: `${base}teacher/${tid}/doc/${doc.id}/page/${n}`, alt: `Page ${n}`, loading: "lazy" }));
+    for (const n of doc.page_nos && doc.page_nos.length ? doc.page_nos : [1]) det.append(h("img.page-img", { src: `${base}teacher/${tid}/doc/${doc.id}/page/${n}`, alt: `Page ${n}`, loading: "lazy" }));
   }
 
   boot();

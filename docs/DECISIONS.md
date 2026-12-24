@@ -1455,3 +1455,26 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Pièces** : présence et taille de toutes, lecture d'un trentième par jour d'utilisation. Réimporter le même fichier remplace
   l'exemplaire absent ou abîmé (avant, un fichier présent mais abîmé n'était jamais réécrit).
 - **Restauration** : base vérifiée avant toute écriture. **Schéma inchangé** : résultats dans `settings`, sans créer de sauvegarde.
+
+### D-146 — Profils à créer : décider depuis l'aperçu (3.33.0, demandes de l'utilisateur du 24/12/2026)
+- **Aperçu par personne** : pièces, types et CIN déjà lus, nom et prénom modifiables, puis créer, rattacher, mettre en réserve ou
+  passer. Les listes sont refaites et la lecture OCR est proposée à la fermeture, pas à chaque décision.
+- **Rattacher au profil reconnu** : bouton explicite (le libellé « ↳ C'est… » n'était pas compris comme une action). Les autres lignes
+  où le même enseignant est reconnu sont proposées, non cochées : la ressemblance n'est pas une preuve. Par lot : seulement les
+  lignes avec un seul enseignant possible, après relecture de la liste. Une seule opération annulable.
+- **Fausses pistes** : une proposition de la réserve fondée sur un nom cité dans le texte n'est montrée que si elle partage un mot avec
+  le nom du fichier ; sa vraie raison est affichée. Un enseignant dont nom et prénom sont un seul et même mot n'est plus cherché
+  dans le texte des pièces.
+
+### D-147 — Pages retirées ou déplacées (3.33.0, choix de l'utilisateur du 24/12/2026)
+- **Choix** : page retirée mais remettable, fichier d'origine conservé chiffré (comme D-105) ; déplacement vers un autre
+  enseignant possible ; fichiers extraits tels que modifiés.
+- **Enregistrement** : type particulier « RETIREE » dans `page_type_override` (schéma inchangé, journal et annulation déjà en place).
+  Reclasser toute une pièce ne remet pas ses pages retirées.
+- **Effet** : la page est ôtée avant l'analyse du moteur (règles inchangées) et n'apparaît plus dans la fiche, l'aperçu, la recherche,
+  la réserve, l'apprentissage ni les partages. Les sauvegardes gardent le fichier d'origine.
+- **Extraction** : PDF reconstruit sans ces pages, dont le contenu n'y figure plus. Sans page retirée : fichier d'origine à l'octet près.
+- **Déplacement** : nouvelle pièce « nom (p. 2-3).pdf », avec la lecture OCR et les types imposés déjà connus.
+- **Exemplaires identiques** du même dossier : traités ensemble. Fichier renommé ou déplacé sur le Drive : pages retirées conservées.
+  Fichier **modifié** sur le Drive : nouvelle version complète, à revoir (ses pages peuvent avoir changé).
+- **Limites** : PDF seulement ; au moins une page doit rester (sinon supprimer ou déplacer le fichier entier).

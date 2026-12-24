@@ -108,7 +108,8 @@ def mark_read_error(db, doc_id, error):
 
 def _doc_text(state, doc):
     from .ocr_queue import cache_get
-    pages = cache_get(state, doc["cache_key"])
+    from .pages import kept, removed
+    pages = kept(cache_get(state, doc["cache_key"]), removed(state.db, [doc["id"]]).get(doc["id"]))
     if not pages or isinstance(pages, dict):
         return None
     return "\n".join(p.get("text", "") or "" for p in pages)
@@ -141,7 +142,7 @@ def find_matches(state, docs=None):
     by_first = {}                       # premier mot du nom → enseignants (recherche du nom dans le contenu)
     for t in teachers:
         nt, pt = engine.tokens(t["nom"] or ""), engine.tokens(t["prenom"] or "")
-        if nt and pt:
+        if nt and pt and len(set(nt) | set(pt)) >= 2:      # 3.33 : « FR FR » serait trouvé dans presque tous les textes
             by_first.setdefault(nt[0], []).append((t["id"], set(nt) | set(pt)))
     ids = [d["id"] for d in docs]
     q = ",".join("?" * len(ids))
@@ -241,8 +242,20 @@ def record_filename_links(db, before_unlinked):
     return n
 
 
+def _drop_single_word(db):
+    """3.33 : propositions déjà faites sur un nom réduit à un seul mot (nom = prénom) : sans objet."""
+    rows = db.q("SELECT m.id, t.nom, t.prenom FROM reserve_match m JOIN teacher t ON t.id=m.teacher_id "
+                "WHERE m.state='proposé' AND m.reason=?", (R_NAME,))
+    ids = [r["id"] for r in rows if len(set(engine.tokens(r["nom"] or "")) | set(engine.tokens(r["prenom"] or ""))) < 2]
+    if ids:
+        with db.tx() as c:
+            for i in ids:
+                c.execute("UPDATE reserve_match SET state='sans objet', decided_at=? WHERE id=?", (now_iso(), i))
+
+
 def detect(state, docs=None):
     """Rapprochement complet de la réserve (à appeler dans une opération du journal). Renvoie les compteurs."""
+    _drop_single_word(state.db)
     res = apply_matches(state.db, find_matches(state, docs))
     return res
 
