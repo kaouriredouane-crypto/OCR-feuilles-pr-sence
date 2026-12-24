@@ -93,13 +93,14 @@ def home():
     job = Q.job_status(st)
     last_si = db.one("SELECT committed_at FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
     from ..services import diagnostic as DG
-    from ..services import newprofiles
+    from ..services import newprofiles, verification
     diag = DG.last() or {"items": []}
     problems = [i for i in diag["items"] if i["status"] in ("attention", "erreur")]
     todo = [
         {"key": "diagnostic", "n": len(problems), "label": "point(s) à vérifier dans l'installation",
          "href": "#/parametres?onglet=diagnostic", "action": "Voir le diagnostic",
          "grave": any(i["status"] == "erreur" for i in problems)},
+        *verification.todo(db),                    # 3.32 (D-145)
         {"key": "non_attribues", "n": len(B.unassigned(db)), "label": "fichier(s) non attribué(s)", "href": "#/imports",
          "action": "Rattacher ou mettre en réserve"},
         {"key": "profils", "n": sum(1 for g in newprofiles.groups(db, near=False)[0]

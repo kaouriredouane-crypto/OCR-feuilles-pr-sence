@@ -477,7 +477,27 @@ def main(url, work, zip_for_server=None, legacy=False):
         with page.expect_download(timeout=120_000) as dl:
             page.click("#bk-download")
         assert dl.value.suggested_filename.endswith("_avec_pieces.cdsave"), dl.value.suggested_filename
+        expect(page.locator(".export-box .bk-full-result")).to_contain_text("Sauvegarde vérifiée, restaurable")   # 3.32
         shot(page, "17_sauvegardes")
+        # 3.32 (D-145) : vérification automatique lancée à la main, puis contrôle d'un ancien fichier .cdsave
+        page.click("#bk-verify")
+        expect(page.locator("#bk-check .ok-notice")).to_contain_text("Sauvegarde vérifiée, restaurable", timeout=120_000)
+        expect(page.locator("#bk-check")).to_contain_text("Pièces enregistrées sur ce PC")
+        assert page.locator("#bk-pieces-bad").count() == 0
+        shot(page, "62_verification_sauvegardes")
+        old = os.path.join(work, "ancienne.cdsave")
+        dl.value.save_as(old)
+        page.set_input_files("#bk-check-file", old)
+        page.fill("#bk-check-secret", "mauvais mot de passe")
+        page.click("#bk-check-run")
+        expect(page.locator(".notice.error", has_text="incorrect")).to_be_visible(timeout=60_000)
+        page.fill("#bk-check-secret", PASSWORD)
+        page.click("#bk-check-run")
+        res = page.locator("div.bk-full-result")
+        expect(res).to_contain_text("contrôlée(s) une par une", timeout=120_000)
+        res.scroll_into_view_if_needed()
+        shot(page, "63_verifier_un_fichier")
+        os.remove(old)
 
         # paramètres (phase 4) : référentiel des grades (ajout, version, retour à l'origine), apparence
         page.click("a[data-tab=parametres]")

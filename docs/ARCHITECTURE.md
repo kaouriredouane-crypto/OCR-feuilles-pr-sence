@@ -468,6 +468,7 @@ Ajouts depuis la 3.0.0, dans l'ordre des versions (détails et preuves dans `doc
 | Profils proposés à partir des fichiers importés, création par lot, export Excel | `services/newprofiles.py`, `api/newprofiles.py`, `views/new_profiles.js`, `views/profile_form.js` | D-144 |
 | Extraction des pièces ; suppression réversible d'une pièce ou d'un profil | `services/bundles.py`, `api/bundles.py` | D-100, D-105 |
 | Sauvegardes toutes les 3 minutes, export de la sauvegarde complète en arrière-plan | `services/backups.py` | D-092, D-102, D-103 |
+| Sauvegardes et pièces vérifiées chaque jour, contrôle d'un fichier .cdsave | `services/verification.py`, `api/backups.py`, `views/backup_check.js` | D-145 |
 | Accueil, thèmes Majorelle / Merzouga / Tadelakt, animations | `web/js/views/accueil.js`, `web/css/themes.css`, `web/css/motion.css`, `web/js/motion.js` | D-098, D-099, D-106, D-109, D-110 |
 | Dictionnaires Tesseract sous un chemin sans accent (nom court Windows, sinon copie) | `paths.py:tessdata_dir` | D-107 |
 | Contrôle Windows à chaque modification (GitHub Actions), paquet et version publiés automatiquement | `.github/workflows/controle-windows.yml`, `build/ci/` | D-112, D-117 |

@@ -1439,3 +1439,19 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Export** : sans CIN ni RIB (« CIN lue : oui / non » ; longs numéros masqués dans les noms de fichiers). Pas de réimport.
 - **Compléter ensuite** : « Compléter le profil » sur la fiche, réservé aux profils créés à la main (`origin='manuel'`) ; les données
   SI restent non modifiables. Sans grade, l'export « Prêt pour paiement » écarte le dossier avec « grade non renseigné ».
+
+### D-145 — Sauvegardes et pièces vérifiées automatiquement (3.32.0, choix de l'utilisateur du 24/12/2026)
+- **Choix** : contrôle une fois par jour ; en cas de défaut, refaire et alerter ; sauvegarde complète vérifiée à la création et à la
+  demande ; pièces du PC contrôlées peu à peu.
+- **Contrôle d'une base** : copie temporaire, ouverture avec la clé, `cipher_integrity_check` + `integrity_check`, tables et
+  comptages. Comptages comparés à l'application seulement si rien n'a changé depuis la sauvegarde.
+- **Quelle sauvegarde** : la dernière faite par la base en cours (`last_backup`). Après restauration d'un autre PC, les anciens
+  fichiers ont une autre clé : ils ne sont pas dits défectueux, une nouvelle sauvegarde est faite.
+- **Défectueuse** : marquée, non restaurable, jamais supprimée par ce contrôle ; dans la règle de conservation, elle ne prend la place
+  d'aucune bonne. Disque inaccessible ou plein : « vérification impossible », nouvel essai une heure après, fichier non marqué.
+- **Sauvegarde complète** : base, trousseau, chaque pièce (déchiffrement + SHA-256). Base inutilisable : fichier supprimé, export en
+  échec ; vaut aussi pour l'archive de clôture et la copie d'avant effacement (rien n'est effacé sans copie vérifiée). Pièces
+  manquantes : base restaurable, avertissement. `manifest.json` gagne `partial` (format inchangé, anciens fichiers lisibles).
+- **Pièces** : présence et taille de toutes, lecture d'un trentième par jour d'utilisation. Réimporter le même fichier remplace
+  l'exemplaire absent ou abîmé (avant, un fichier présent mais abîmé n'était jamais réécrit).
+- **Restauration** : base vérifiée avant toute écriture. **Schéma inchangé** : résultats dans `settings`, sans créer de sauvegarde.

@@ -720,6 +720,9 @@ button.hero-kpi:hover, button.kpi.clic:hover { transform: translateY(-2px); }
 .todo-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--primary); }
 .todo-card.bloquants::before { background: #c0392b; } .todo-card.reserve::before, .todo-card.conflits::before { background: #d68910; }
 .todo-card.a_valider::before { background: #1aa38c; }
+.todo-card.sauvegardes::before, .todo-card.pieces_abimees::before { background: #c0392b; }          /* 3.32 */
+.bk-bad { color: var(--bk-bad, #b3261e); font-weight: 600; } [data-theme="sombre"] .bk-bad { --bk-bad: #ff9d94; }
+#bk-check .notice { margin: .5rem 0; }
 .todo-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); color: var(--text); border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
 .todo-n { font-size: 2rem; font-weight: 750; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .todo-label { color: var(--muted); }
