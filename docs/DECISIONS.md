@@ -1516,3 +1516,14 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   numéros masqués et la mention « à 1 ou 2 caractères près ». Toujours pas de fusion d'office (D-041) : deux homonymes existent.
 - **Cas déjà importés** : le compte rendu rapproche les « nouveaux » et les « absents » de même nom ; décision groupée, rien de coché
   d'avance, une seule opération annulable. Après réunion, la personne compte comme « profil relié ».
+
+### D-151 — Un numéro porté par plusieurs personnes n'identifie personne (3.34.3, anomalie signalée le 25/12/2026)
+- **Constat** : des personnes de noms différents avec le même numéro dans l'extrait étaient ramenées à une seule fiche ; les lignes
+  suivantes étaient écartées. Les boutons de « Doublons probables » n'avaient aucun effet sur elles.
+- **Règle** : numéro partagé par des noms différents dans le fichier, ou valeur de remplissage (sans chiffre, que des zéros, 1111,
+  123456) → ignoré pour reconnaître la personne et pour les exclusions définitives ; c'est le nom qui compte. Il n'est pas gardé
+  sur la fiche, mais reste dans la ligne SI conservée et dans les contrôles de cohérence.
+- **Numéro d'un profil au nom tout autre** : le profil n'est repris (renommé) que si l'ancien nom n'est pas ailleurs dans le fichier
+  et si le nouveau nom n'a pas déjà une fiche. Il est alors signalé « à vérifier ».
+- **Même personne sur deux lignes** : ligne ignorée, avec le numéro de la première ; plus de question.
+- **Rattrapage** : réimporter le même fichier. Rien n'est corrigé d'office dans les fiches existantes.

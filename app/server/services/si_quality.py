@@ -80,9 +80,10 @@ def load_exclusions(db):
     return {(e["kind"], e["value"]): e for e in db.q("SELECT * FROM si_exclusion WHERE active=1")}
 
 
-def match_exclusion(excl, m):
+def match_exclusion(excl, m, reliable=lambda kind, value: True):
+    """reliable(type, valeur) : faux pour un numéro de remplissage ou porté par plusieurs personnes (D-151)."""
     for k in exclusion_keys(m):
-        if k in excl:
+        if k in excl and (k[0] == "nom_brut" or reliable(*k)):
             return excl[k]
     return None
 

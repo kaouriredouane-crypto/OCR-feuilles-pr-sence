@@ -152,7 +152,8 @@ def commit(iid: int, request: Request, read: bool = False):
         files: dict[int, int] = {}                # fichiers déjà reçus, rattachés par cet import
         for _doc, tid in si_extract.links(st.db) - links:
             files[tid] = files.get(tid, 0) + 1
-        rep = {"linked": imp.pop("linked"), "skipped": imp.pop("skipped")[:500], "files": files, "reading": None}
+        rep = {"linked": imp.pop("linked"), "skipped": imp.pop("skipped")[:500], "files": files, "reading": None,
+               "shared": imp.pop("shared")[:200]}
         op["details"]["report"] = rep
         op["label"] += f" : {imp['n_new']} nouveau(x), {imp['n_modified']} modifié(s), "
         op["label"] += f"{imp['n_exited']} absent(s) de l'extrait"
@@ -183,14 +184,7 @@ def cancel(iid: int):
 
 @router.get("/duplicates")
 def duplicates():
-    db = get_state().db
-    rows = db.q("SELECT d.*, a.nom AS a_nom, a.prenom AS a_prenom, b.nom AS b_nom, b.prenom AS b_prenom "
-                "FROM duplicate_candidate d LEFT JOIN teacher a ON a.id=d.teacher_a LEFT JOIN teacher b ON b.id=d.teacher_b "
-                "ORDER BY d.state='à confirmer' DESC, d.id DESC")
-    from ..db import loads
-    for r in rows:
-        r["details"] = loads(r.pop("details_json"), {}).get("details")
-    return rows
+    return S.pending_duplicates(get_state().db)
 
 
 class BulkDecision(BaseModel):

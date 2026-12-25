@@ -88,6 +88,40 @@ def name_key(nom, prenom):
     return " ".join(sorted(E.ascii_tokens(f"{nom} {prenom}")))
 
 
+ID_FIELDS = (("matricule", "matricule"), ("cin", "cin_si"), ("passeport", "passeport"))
+
+
+def is_filler(v):
+    """Valeur de remplissage (« XXXX », « 0000 », « 123456 »…) : ce n'est le numéro de personne (3.34.3, D-151)."""
+    digits = re.sub(r"\D", "", v or "")
+    return bool(v) and (not digits or set(digits) == {"0"} or v in ("12345", "123456", "1234567", "12345678")
+                        or bool(re.fullmatch(r"X*(\d)\1{3,}X*", v)))
+
+
+def close_names(a, b):
+    """Deux clés de nom qui peuvent désigner la même personne : faute de frappe, espaces, nom ou prénom incomplet."""
+    if a == b:
+        return True
+    wa, wb = set((a or "").split()), set((b or "").split())
+    if not wa or not wb:
+        return False
+    from rapidfuzz import fuzz
+    return (min(len(wa), len(wb)) >= 2 and (wa <= wb or wb <= wa)) or fuzz.ratio(a, b) >= 85 \
+        or fuzz.ratio(a.replace(" ", ""), b.replace(" ", "")) >= 85
+
+
+def shared_ids(items):
+    """Numéros portés, dans le même fichier, par des personnes de noms différents : {(champ, numéro): [lignes]}.
+    items : [{row, nom, prenom, ids}]. Un tel numéro n'identifie personne (3.34.3, D-151)."""
+    groups = {}
+    for x in items:
+        for k, _col in ID_FIELDS:
+            if x["ids"][k]:
+                groups.setdefault((k, x["ids"][k]), []).append(x)
+    return {key: g for key, g in groups.items()
+            if any(not close_names(g[0]["ids"]["name_key"], x["ids"]["name_key"]) for x in g[1:])}
+
+
 def is_permanent(statut):
     return "perman" in norm_header(statut)
 
@@ -363,14 +397,11 @@ def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
     excl = load_exclusions(db)
     decisions = decisions or {}                  # 3.34 (D-148) : {ligne: enseignant choisi, ou 0 = autre personne}
     by_id = {t["id"]: t for t in teachers}
-    by_mat, by_cin, by_pass, by_name = {}, {}, {}, {}
+    by_value, by_name = {}, {}
     for t in teachers:
-        if t["matricule"]:
-            by_mat[t["matricule"]] = t
-        if t["cin_si"]:
-            by_cin[t["cin_si"]] = t
-        if t["passeport"]:
-            by_pass[t["passeport"]] = t
+        for k, col in ID_FIELDS:
+            if t[col] and not is_filler(t[col]):
+                by_value.setdefault((k, t[col]), []).append(t)
         by_name.setdefault(t["name_key"], []).append(t)
     prev = db.one("SELECT id FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
     prev_rec = {}
@@ -390,14 +421,42 @@ def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
                     "WHERE i.id=?", (prev["id"],))
         prev_mapping = loads(pm["mapping_json"]) if pm else {}
 
-    plan = {"rows": [], "absent": [], "duplicates": [], "skipped": []}
+    # lecture d'abord de tout le fichier : un numéro porté par plusieurs personnes n'identifie personne (D-151)
+    items = []
+    for vals, rn in zip(rows, row_numbers, strict=True):
+        m = {f: v for h, v in zip(headers, vals, strict=True) if (f := mapping.get(h))}
+        nom, prenom = m.get("nom", ""), m.get("prenom", "")
+        items.append({"row": rn, "nom": nom, "prenom": prenom, "ids": {
+            **{k: norm_id(m.get(k)) for k, _col in ID_FIELDS}, "name_key": name_key(nom, prenom)}})
+    shared = shared_ids([x for x in items if x["nom"] or x["prenom"]])
+    names_in_file = {x["ids"]["name_key"] for x in items}
+    known_ids = {x["row"]: x["ids"] for x in items}
+
+    def reliable(k, v):
+        return bool(v) and not is_filler(v) and (k, v) not in shared
+
+    def by_number(ids):
+        """Profil désigné par un numéro. Nom tout autre : seulement si l'ancien nom et le nouveau ne sont pas ailleurs."""
+        for k, _col in ID_FIELDS:
+            cands = by_value.get((k, ids[k]), []) if ids[k] else []
+            same = [t for t in cands if close_names(t["name_key"], ids["name_key"])]
+            if same:
+                return same[0], k
+            if len(cands) == 1 and cands[0]["name_key"] not in names_in_file and ids["name_key"] not in by_name:
+                return cands[0], k
+        return None, None
+
+    plan = {"rows": [], "absent": [], "duplicates": [], "skipped": [], "shared": [
+        {"champ": FIELD_LABELS.get(k, k), "valeur": v if is_filler(v) else "•••" + v[-4:], "remplissage": is_filler(v),
+         "personnes": [{"row": x["row"], "nom": x["nom"], "prenom": x["prenom"]} for x in g]}
+        for (k, v), g in shared.items()], "shared_keys": list(shared)}
     seen_teacher = {}
     new_keys = {}            # identité des nouveaux de ce même fichier
     for vals, rn in zip(rows, row_numbers, strict=True):
         raw = dict(zip(headers, vals, strict=True))
         mapped = {f: raw.get(h, "") for h, f in mapping.items()}
         nom, prenom = mapped.get("nom", ""), mapped.get("prenom", "")
-        ex = match_exclusion(excl, mapped) if excl else None
+        ex = match_exclusion(excl, mapped, reliable) if excl else None
         if ex:                                   # exclue définitivement par l'utilisateur (D-067)
             d = ex["created_at"]
             plan["skipped"].append({"row": rn, "excluded": True, "reason": f"« {nom} {prenom} » exclue définitivement "
@@ -406,22 +465,20 @@ def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
         if not (nom or prenom):
             plan["skipped"].append({"row": rn, "reason": "nom et prénom vides"})
             continue
-        ids = {"matricule": norm_id(mapped.get("matricule")), "cin": norm_id(mapped.get("cin")),
-               "passeport": norm_id(mapped.get("passeport")), "name_key": name_key(nom, prenom)}
+        ids = {k: v if k == "name_key" or reliable(k, v) else "" for k, v in known_ids[rn].items()}
         t, kind = None, None
         choice = decisions.get(str(rn))
         if choice and choice in by_id:
             t, kind = by_id[choice], "choix"
-        elif ids["matricule"] and ids["matricule"] in by_mat:
-            t, kind = by_mat[ids["matricule"]], "matricule"
-        elif ids["cin"] and ids["cin"] in by_cin:
-            t, kind = by_cin[ids["cin"]], "cin"
-        elif ids["passeport"] and ids["passeport"] in by_pass:
-            t, kind = by_pass[ids["passeport"]], "passeport"
         else:
+            t, kind = by_number(ids)
+        if t is not None and kind != "choix" and t["id"] in seen_teacher and not close_names(
+                seen_teacher[t["id"]][1], ids["name_key"]):
+            t, kind = None, None                 # profil déjà pris par une autre personne du fichier
+        if t is None:
             for cand in by_name.get(ids["name_key"], []):
                 conflict = [k for k, col in (("cin", "cin_si"), ("matricule", "matricule"), ("passeport", "passeport"))
-                            if ids[k] and cand[col] and cand[col] != ids[k]]
+                            if ids[k] and cand[col] and cand[col] != ids[k] and not is_filler(cand[col])]
                 if conflict and choice == 0:                  # « deux personnes » : déjà tranché
                     continue
                 if conflict:
@@ -443,16 +500,11 @@ def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
         # même identité deux fois dans le fichier
         key = t["id"] if t else next((ids[k] and f"{k}:{ids[k]}" for k in ("matricule", "cin", "passeport")
                                       if ids[k]), None) or f"nom:{ids['name_key']}"
-        if key in seen_teacher or (t is None and key in new_keys):
-            plan["duplicates"].append({"reason": "même identité sur deux lignes du fichier", "row": rn,
-                                       "teacher_a": t["id"] if t else None, "nom": nom, "prenom": prenom,
-                                       "details": {"première ligne": seen_teacher.get(key) or new_keys.get(key)}})
-            plan["skipped"].append({"row": rn, "reason": "identité déjà présente plus haut dans le fichier"})
+        first = seen_teacher.get(key) if t else new_keys.get(key)
+        if first:                                # noms identiques ou très proches : rien à confirmer (D-151)
+            plan["skipped"].append({"row": rn, "reason": f"« {nom} {prenom} » : même personne que la ligne {first[0]}"})
             continue
-        if t is not None:
-            seen_teacher[key] = rn
-        else:
-            new_keys[key] = rn
+        (seen_teacher if t else new_keys)[key] = (rn, ids["name_key"])
         entry = {"row": rn, "raw": raw, "mapped": mapped, "ids": ids, "teacher": t, "match": kind,
                  "nom": nom, "prenom": prenom}
         if t is None:
@@ -518,6 +570,7 @@ def preview(db, iid):
                     for t in plan["absent"]][:500],
         "doublons": plan["duplicates"][:500],
         "ignorées": plan["skipped"][:500],
+        "partagés": plan["shared"][:200],
     }
 
 
@@ -541,6 +594,8 @@ def commit(db, iid):
     from . import si_extract
     # question restée sans réponse : les deux fiches existent, à confirmer dans « Doublons probables »
     known = {(x["row"], x.get("teacher_a")) for x in plan["duplicates"]}
+    cols = dict(ID_FIELDS)
+    shared = {(cols[k], v) for k, v in plan["shared_keys"]}
     plan["duplicates"] += [{"reason": "nom très proche", "row": e["row"], "teacher_a": t["id"], "nom": e["nom"],
                             "prenom": e["prenom"], "details": {"ancien": f"{t['nom']} {t['prenom']}",
                                                                "nouveau": f"{e['nom']} {e['prenom']}"}}
@@ -577,8 +632,8 @@ def commit(db, iid):
             else:
                 tid = t["id"]
                 undo["updated"].append(dict(t))
-                for k in ("cin_si", "passeport", "matricule"):       # un identifiant n'est jamais effacé
-                    if f[k] is None:
+                for k in ("cin_si", "passeport", "matricule"):       # un identifiant n'est jamais effacé, sauf s'il
+                    if f[k] is None and not is_filler(t[k]) and (k, t[k]) not in shared:   # n'est à personne (D-151)
                         f[k] = t[k]
                 if t.get("name_manual"):                              # nom / prénom saisis à la main (3.5) : gardés
                     f.pop("nom")
@@ -622,7 +677,35 @@ def commit(db, iid):
     from .ocr_queue import _snapshot
     _snapshot(db, "Import SI")
     return dict(db.one("SELECT * FROM si_import WHERE id=?", (iid,)), linked=linked,
-                skipped=[{"row": x["row"], "reason": x["reason"]} for x in plan["skipped"]])
+                shared=plan["shared"], skipped=[{"row": x["row"], "reason": x["reason"]} for x in plan["skipped"]])
+
+
+def pending_duplicates(db):
+    """Doublons à confirmer, triés par ce qu'il y a à faire (3.34.3, D-151) :
+    « fusion » (deux fiches), « renommé » (une fiche passée d'un nom à un tout autre), « écarté » (ligne du dernier import
+    non importée alors que la personne n'a aucune fiche). Les autres lignes n'appellent aucune décision."""
+    last = db.val("SELECT max(id) FROM si_import WHERE state='validé'")
+    keys = {t["name_key"] for t in db.q("SELECT name_key FROM teacher WHERE status<>'fusionné'")}
+    out, seen = [], set()
+    for r in db.q("SELECT d.*, a.nom AS a_nom, a.prenom AS a_prenom, b.nom AS b_nom, b.prenom AS b_prenom "
+                  "FROM duplicate_candidate d LEFT JOIN teacher a ON a.id=d.teacher_a "
+                  "LEFT JOIN teacher b ON b.id=d.teacher_b ORDER BY d.state='à confirmer' DESC, d.id DESC"):
+        det = loads(r.pop("details_json"), {}) or {}
+        r["details"] = det.get("details")
+        a, b = r["teacher_a"], r["teacher_b"]
+        if r["state"] != "à confirmer" or (a and b and a != b):
+            r["todo"] = "fusion"
+        elif a and a == b:
+            r["todo"] = "renommé"
+        else:
+            r["nom"], r["prenom"] = det.get("nom", ""), det.get("prenom", "")
+            k = name_key(r["nom"], r["prenom"])
+            if r["import_id"] != last or not k or k in keys or k in seen:
+                continue
+            seen.add(k)
+            r["todo"] = "écarté"
+        out.append(r)
+    return out
 
 
 def exited(db):

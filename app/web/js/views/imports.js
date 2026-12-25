@@ -5,7 +5,7 @@ import { cards, renderUnassigned, renderReserve, stopReserveTimer } from "./impo
 import { renderWatch, leaveWatch } from "./watch.js";
 import { renderImportReport } from "./import_report.js";
 import { renderNewProfiles } from "./new_profiles.js";
-import { extractNotice, questionsBox, renderSiReport } from "./si_extract.js";
+import { extractNotice, questionsBox, sharedBox, renderSiReport } from "./si_extract.js";
 
 let ctx, pollTimer;
 
@@ -126,6 +126,7 @@ function renderPreview(card, info, pv) {
     pv.alerte_absents ? h("div.notice.warn#si-alert", h("b", `${c.absents} enseignants sur ${pv.n_actifs} sont absents de cet extrait. `),
       "Il est peut-être incomplet (filtre dans le SI, un seul département…). Ils restent actifs dans l'application, mais les autres informations de l'extrait méritent une vérification.") : null,
     same.el,
+    sharedBox(pv.partagés, true),
     list("Profils créés à la main, reconnus dans l'extrait", pv.reliés || [], (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", `profil « ${r.profil} »`))),
     pv.n_exclues ? h("div.notice", `${pv.n_exclues} ligne(s) exclue(s) définitivement lors d'un import précédent : ignorée(s) automatiquement.`) : null,
     list("Nouveaux", pv.nouveaux, (r) => h("tr", h("td", `${r.nom} ${r.prenom}`), h("td.muted", r.departement))),
@@ -207,8 +208,17 @@ async function renderHistory(card) {
 }
 
 async function renderDuplicates(card) {
-  const rows = (await api("/duplicates")).filter((d) => d.state === "à confirmer");
-  fill(card, h("h2", "Doublons probables à confirmer"));
+  const all = (await api("/duplicates")).filter((d) => d.state === "à confirmer");
+  const rows = all.filter((d) => d.todo === "fusion"), lost = all.filter((d) => d.todo === "écarté"), renamed = all.filter((d) => d.todo === "renommé");
+  fill(card, h("h2", "Doublons probables à confirmer"),
+    lost.length ? h("div.notice.warn#dup-lost", h("b", `${lost.length} personne(s) du dernier extrait n'ont pas été importées. `),
+      "Leur numéro est aussi celui d'une autre personne. ", h("b", "Importez de nouveau le même fichier"), " (carte 1, « Choisir le fichier ») : elles auront chacune leur fiche.",
+      h("ul.small", lost.map((d) => h("li", `${d.nom} ${d.prenom}`)))) : null,
+    renamed.length ? h("div.notice#dup-renamed", h("b", `${renamed.length} fiche(s) ont changé complètement de nom lors d'un import. `),
+      "Ouvrez-les et vérifiez que les pièces et vos corrections sont bien celles de la personne affichée.",
+      h("ul.small", renamed.map((d) => h("li", h("a", { href: `#/fiche?id=${d.teacher_a}` }, `${d.a_nom} ${d.a_prenom}`),
+        d.details ? ` : ${d.details.ancien} → ${d.details.nouveau} ` : " ",
+        h("button.small", { onclick: () => decide(d.id, "personnes différentes") }, "Vérifié"))))) : null);
   if (!rows.length) return put(card, h("p.muted", "Aucun doublon à confirmer."));
   put(card, h("p", "Ces fiches n'ont pas été fusionnées automatiquement. « Même personne » fusionne les deux fiches (pièces, périodes, corrections et validation sont regroupées sur la fiche présente dans le SI ; l'autre est archivée)."),
     h("div.scroll", h("table.simple", h("tbody", rows.map((d) => h("tr",

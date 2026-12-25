@@ -51,6 +51,16 @@ export function questionsBox(questions) {
   return { el, read: () => answers, missing: () => questions.filter((q) => !(q.row in answers)).length };
 }
 
+/** Même numéro pour plusieurs personnes : toutes importées, à corriger dans le SI (3.34.3, D-151). */
+export function sharedBox(groups, open = false) {
+  if (!groups || !groups.length) return null;
+  const n = groups.reduce((s, g) => s + g.personnes.length, 0);
+  return h("details.notice.sx-shared", { open }, h("summary", h("b", `${n} personnes partagent un même numéro avec quelqu'un d'autre : à corriger dans le SI`)),
+    h("p.small", "Chaque personne garde sa propre fiche, reconnue par son nom. Le numéro en commun n'est pas utilisé."),
+    h("ul", groups.map((g) => h("li", h("b", `${g.champ} ${g.valeur}`), g.remplissage ? " (valeur de remplissage)" : "", " : ",
+      g.personnes.map((p) => `${p.nom} ${p.prenom} (ligne ${p.row})`).join(", ")))));
+}
+
 // ------------------------------------------------------------------ compte rendu
 const KINDS = {
   nouveau: ["ok", "Nouveau"], relié: ["ok", "Profil relié au SI"], réintégré: ["ok", "Réintégré"],
@@ -128,6 +138,7 @@ export async function renderSiReport(card, want) {
       } }, "Les remettre tous actifs"))) : null,
     rep.detailed ? null : h("p.small.muted", "Import antérieur à la version 3.34 : les profils reliés et les fichiers rattachés n'avaient pas été notés."),
     rep.n_twins ? twinsBox(rep, card) : null,
+    sharedBox(rep.shared),
     h("ul.sx-next",
       rep.with_files ? h("li", `${rep.with_files} enseignant(s) ont reçu des fichiers déjà importés`,
         rd && rd.job_id ? [" ; la lecture de leurs dossiers a été lancée : ", h("a", { href: "#/traitement" }, "voir Traitement OCR")] : "",

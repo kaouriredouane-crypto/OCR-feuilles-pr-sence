@@ -1,5 +1,12 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.34.3 — plusieurs personnes avec le même numéro dans l'extrait
+- **Correction** : quand plusieurs personnes portaient le même n° de CIN, matricule ou passeport dans le fichier du SI, une seule était
+  gardée et les autres n'étaient pas importées. Chacune a maintenant sa fiche, reconnue par son nom.
+- **À faire une fois** : importez de nouveau le même extrait. La carte « Doublons probables » nomme les personnes qui manquent.
+- **Numéros à corriger dans le SI** : listés avant l'import, dans le compte rendu et dans son export Excel.
+- **« Doublons probables »** ne contient plus que de vraies questions ; les fiches passées d'un nom à un tout autre sont à vérifier.
+
 ## 3.34.2 — même personne à la fois « nouvelle » et « absente »
 - **Correction** : quand le n° de CIN (ou le matricule) d'un enseignant change dans l'extrait, il apparaissait deux fois : une fiche
   « nouvelle » et l'ancienne, « absente ». La question « Même personne ? » est maintenant posée avant l'import, avec ce qui diffère.

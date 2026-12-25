@@ -963,3 +963,4 @@ button.chip.active { background: var(--primary); color: var(--surface); }
 [data-theme="sombre"] .sx-diff { color: #f5c26b; }
 .sx-tw { max-height: 45vh; }
 .sx-tw td { vertical-align: top; }
+.sx-shared summary { cursor: pointer; }
