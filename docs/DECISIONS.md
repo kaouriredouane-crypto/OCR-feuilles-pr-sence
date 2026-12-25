@@ -1527,3 +1527,9 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   et si le nouveau nom n'a pas déjà une fiche. Il est alors signalé « à vérifier ».
 - **Même personne sur deux lignes** : ligne ignorée, avec le numéro de la première ; plus de question.
 - **Rattrapage** : réimporter le même fichier. Rien n'est corrigé d'office dans les fiches existantes.
+
+### D-152 — Garder sa place dans les listes (3.34.4, demande du 25/12/2026)
+- **Une seule règle, au centre** : toute zone redessinée par `fill()` garde le défilement de la page et de ses listes
+  (`app/web/js/scrollkeep.js`), au lieu d'une correction liste par liste.
+- **Repère** : la première ligne visible, reconnue par son contenu ; disparue, c'est la suivante. Autre filtre : la liste repart du haut.
+- **Un geste de l'utilisateur passe toujours avant** ; changer d'onglet repart du haut, sauf au retour d'une fiche.

@@ -36,7 +36,7 @@ function drawActive(box, d, main) {
       : h("button.primary", { id: "share-on", onclick: () => toggle(true) }, "Activer le partage"))));
 }
 
-function clearEl(el) { el.replaceChildren(); return el; }
+function clearEl(el) { return fill(el); }
 
 function drawCreate(box, d, kpis, main) {
   const recipient = h("input", { id: "sh-recipient", placeholder: "ex. Chef du département de Pharmacie", maxlength: 120 });

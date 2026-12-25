@@ -1,4 +1,6 @@
 // Outils communs : appels API (avec jeton CSRF), création d'éléments, messages, fenêtres, formats français.
+import { keepPlace } from "./scrollkeep.js";
+
 export const S = { csrf: null, session: null, onAuthLost: null };
 
 export async function api(path, opts = {}) {
@@ -95,7 +97,8 @@ export function put(el, ...kids) {
   for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) el.append(c instanceof Node ? c : String(c));
   return el;
 }
-export const fill = (el, ...kids) => put(clear(el), ...kids);
+// redessine une zone en gardant la place de l'utilisateur dans la page et dans les listes (3.34.4, D-152)
+export const fill = (el, ...kids) => { keepPlace(el); return put(clear(el), ...kids); };
 
 export function toast(msg, kind = "") {
   const t = h("div.toast" + (kind ? "." + kind : ""), msg);

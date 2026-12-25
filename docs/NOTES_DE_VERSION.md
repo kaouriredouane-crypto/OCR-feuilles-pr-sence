@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.34.4 — les listes restent où vous étiez
+- **Après une action** (traiter, valider, corriger, annuler, réunir…), la liste ne remonte plus en haut : les lignes restent à leur place,
+  et le texte tapé dans son champ de recherche est gardé. Vaut pour toutes les listes.
+- **Retour depuis une fiche** : vous retrouvez la même ligne, avec les filtres, le tri et la recherche de l'onglet Enseignants.
+- **« Valider la sélection »** ne recharge plus toute la page.
+
 ## 3.34.3 — plusieurs personnes avec le même numéro dans l'extrait
 - **Correction** : quand plusieurs personnes portaient le même n° de CIN, matricule ou passeport dans le fichier du SI, une seule était
   gardée et les autres n'étaient pas importées. Chacune a maintenant sa fiche, reconnue par son nom.
