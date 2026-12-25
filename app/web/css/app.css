@@ -955,7 +955,11 @@ button.chip.active { background: var(--primary); color: var(--surface); }
 #si-report { scroll-margin-top: 90px; }
 .sx-q td { vertical-align: top; }
 .sx-cand + .sx-cand { margin-top: .5rem; }
-.sx-opt { display: block; margin: .15rem 0; }
+.sx-opt { display: flex; gap: .2rem; align-items: baseline; margin: .15rem 0; }
 .sx-next { margin: .6rem 0; }
 .sx-rows { max-height: 60vh; }
 .sx-out { max-height: 14rem; overflow: auto; }
+.sx-diff { color: var(--av-text); }
+[data-theme="sombre"] .sx-diff { color: #f5c26b; }
+.sx-tw { max-height: 45vh; }
+.sx-tw td { vertical-align: top; }

@@ -193,6 +193,42 @@ def duplicates():
     return rows
 
 
+class BulkDecision(BaseModel):
+    ids: list[int]
+    state: str
+
+
+@router.post("/duplicates/decide")
+def decide_many(body: BulkDecision):
+    """Même réponse pour plusieurs doublons : une seule opération annulable (3.34.2, D-150)."""
+    from ..services import anomalies, merge
+    st = get_state()
+    if body.state not in ("même personne", "personnes différentes"):
+        raise ValueError("Décision inconnue.")
+    kept, n = [], 0
+    with OPS.operation(st.db, "fusion" if body.state == "même personne" else "doublon", "Doublons") as op:
+        for did in dict.fromkeys(body.ids):
+            d = st.db.one("SELECT * FROM duplicate_candidate WHERE id=? AND state='à confirmer'", (did,))
+            if not d:
+                continue
+            a, b = d["teacher_a"], d["teacher_b"]
+            if body.state == "même personne" and a and b and a != b:
+                gone = st.db.val("SELECT count(*) FROM teacher WHERE id IN (?,?) AND "
+                                 "status IN ('fusionné','supprimé','exclu')", (a, b))
+                if gone:                                  # déjà réglé par une autre ligne : rien à fusionner
+                    continue
+                kept.append(merge.merge(st.db, a, b)[0])
+            S.decide_duplicate(st.db, did, body.state)
+            n += 1
+        op["label"] = (f"{len(kept)} fusion(s) de fiches en double" if body.state == "même personne"
+                       else f"{n} doublon(s) : personnes différentes")
+        if kept:
+            B.rematch(st.db)
+            anomalies.compute(st.db, kept)
+    audit(st.db, "doublons : décision groupée", "duplicate", None, {"décision": body.state, "nombre": n})
+    return {"ok": True, "n": n, "merged": len(kept)}
+
+
 @router.patch("/duplicates/{did}")
 def decide(did: int, body: Decision):
     st = get_state()

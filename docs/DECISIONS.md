@@ -1508,3 +1508,11 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Pour écarter quelqu'un** : supprimer le profil, ou le déclarer inactif pour une période.
 - **Conservation (D-136)** : inchangée. Un absent du dernier extrait reste proposé à l'échéance (10 ans), un présent jamais.
 - **Extrait incomplet probable** : l'avertissement reste, sans confirmation supplémentaire.
+
+### D-150 — Même nom, numéro différent : question avant l'import, réunion groupée (3.34.2, anomalie signalée le 25/12/2026)
+- **Constat** : un numéro corrigé dans le SI (CIN, matricule, passeport) créait une seconde fiche ; l'ancienne restait, « absente ». Le cas
+  n'était signalé que dans « Doublons probables », au milieu des autres.
+- **Avant l'import** : si le nom est identique et que l'ancien profil manque dans l'extrait, « Même personne ? » est demandé, avec les
+  numéros masqués et la mention « à 1 ou 2 caractères près ». Toujours pas de fusion d'office (D-041) : deux homonymes existent.
+- **Cas déjà importés** : le compte rendu rapproche les « nouveaux » et les « absents » de même nom ; décision groupée, rien de coché
+  d'avance, une seule opération annulable. Après réunion, la personne compte comme « profil relié ».
