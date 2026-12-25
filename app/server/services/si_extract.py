@@ -159,7 +159,7 @@ ID_COLS = (("matricule", "matricule", "matricule"), ("cin", "cin_si", "CIN"), ("
 
 def conflict(ids, t):
     """Identifiants renseignés des deux côtés et différents : ce ne sont pas les mêmes papiers."""
-    return any(ids[k] and t[col] and t[col] != ids[k] for k, col, _lab in ID_COLS)
+    return any(ids[k] and t[col] and t[col] != ids[k] and not S.is_filler(t[col]) for k, col, _lab in ID_COLS)
 
 
 def differs(ids, t):
@@ -329,12 +329,14 @@ def report(db, iid):
              "score": score.get(tid), "twin": pairs.get(tid)} for tid, x in by.items() if tid in ts]
     rows.sort(key=lambda r: (order.get(r["kind"], 9), r["nom"], r["prenom"]))
     counts = {k: sum(r["kind"] == k for r in rows) for k in KINDS}
-    dups = db.val("SELECT count(*) FROM duplicate_candidate WHERE import_id=? AND state='à confirmer'", (iid,)) or 0
+    dups = db.val("SELECT count(*) FROM duplicate_candidate WHERE import_id=? AND state='à confirmer' "
+                  "AND teacher_b IS NOT NULL AND teacher_a<>teacher_b", (iid,)) or 0
     return {"import": imp, "rows": rows, "n_twins": len(pairs) // 2, "counts": counts,
             "with_files": sum(1 for r in rows if r["files"]),
             "n_files": sum(files.values()), "detailed": bool(det), "reading": det.get("reading"),
             "no_files": sum(1 for r in rows if r["kind"] in ("nouveau", "relié") and not r["pieces"]),
-            "duplicates": dups, "skipped": det.get("skipped", []), "near_files": _near_files(db, {
+            "duplicates": dups, "skipped": det.get("skipped", []), "shared": det.get("shared", []),
+            "near_files": _near_files(db, {
                 r["teacher_id"] for r in rows if r["kind"] in ("nouveau", "relié", "réintégré")})}
 
 
@@ -380,6 +382,14 @@ def to_xlsx(rep, out_path):
         for s in rep["skipped"]:
             ws2.append([s["row"], _safe(s["reason"])])
         ws2.column_dimensions["B"].width = 80
+    if rep["shared"]:
+        ws3 = wb.create_sheet("Numéros à corriger dans le SI")
+        ws3.append(["Ligne", "Nom", "Prénom", "Champ", "Valeur"])
+        for g in rep["shared"]:
+            for p in g["personnes"]:
+                ws3.append([p["row"], _safe(p["nom"]), _safe(p["prenom"]), g["champ"], _safe(g["valeur"])])
+        for col, w in zip("ABCDE", (8, 24, 24, 18, 16), strict=True):
+            ws3.column_dimensions[col].width = w
     wb.save(out_path)
 
 

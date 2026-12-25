@@ -170,6 +170,7 @@ Pôle / Statut / Nouveaux depuis… » conservé d'un onglet à l'autre. Badges 
   Inchangés**, récapitulatif avant validation de l'import, historique des imports consultable, possibilité
   d'annuler le dernier import tant qu'aucun traitement n'a été lancé dessus.
 - Détection de **doublons probables** (même nom, CIN différente ; même CIN, noms différents) à confirmer.
+  Un numéro porté par plusieurs personnes du même fichier n'identifie personne : aucune ligne n'est écartée (D-151).
 - **ZIP OneDrive** (ou dossier) : proposé automatiquement depuis « Téléchargements » (dernier ZIP), rattachement
   des fichiers aux enseignants (règles du moteur : nom + prénom dans le nom de fichier ou de dossier), liste des
   fichiers non attribués avec rattachement manuel par glisser-déposer ou liste déroulante.

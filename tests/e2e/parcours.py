@@ -127,6 +127,8 @@ def extrait_telecharge(page, work, si2, shot, seen):
     ws.cell(4, heads.index("N CNIE") + 1).value = "ZZ777777"
     twin = f"{corr[heads.index('Nom')]} {corr[heads.index('Prenom')]}"
     ws.delete_rows(3)                                            # 3.34.1 (D-149) : absent de l'extrait → reste actif
+    for nom, prenom in (("PARTAGE", "Lina"), ("COMMUN", "Hamid")):   # 3.34.3 (D-151) : même numéro, deux personnes
+        ws.append([{"Nom": nom, "Prenom": prenom, "Status": "Vacataire", "N CNIE": "XXXX"}.get(h, "") for h in heads])
     path = os.path.join(dl, "BDD professeurs (fictif).xlsx")
     wb.save(path)
     os.utime(path, (time.time() - 30, time.time() - 30))
@@ -146,6 +148,7 @@ def extrait_telecharge(page, work, si2, shot, seen):
     expect(q).to_contain_text("NOUVELLE Samira", timeout=60_000)
     expect(q.locator("tr", has_text=twin)).to_contain_text("CIN différente (•••")
     q.locator("tr", has_text="NOUVELLE Samira").locator("label", has_text="Même personne").click()
+    expect(page.locator(".sx-shared").first).to_contain_text("PARTAGE Lina")
     q.scroll_into_view_if_needed()
     shot(page, "68_meme_personne")
     page.click("#si-commit")
@@ -153,6 +156,8 @@ def extrait_telecharge(page, work, si2, shot, seen):
     rep = page.locator("#si-report")
     expect(rep.locator("tr", has_text="NOUVELE Samira")).to_contain_text("profil « NOUVELLE Samira »", timeout=120_000)
     expect(rep.locator("tr", has_text="TOUTNEUF Aya")).to_contain_text("+ 1 fichier(s) rattaché(s)")
+    for nom in ("PARTAGE Lina", "COMMUN Hamid"):
+        expect(rep.locator("tr", has_text=nom)).to_contain_text("Nouveau")
     expect(rep.locator("tr", has_text=gone)).to_contain_text("Absent de l'extrait (reste actif)")
     etats = page.evaluate("async () => (await (await fetch('/api/teachers/lookup?q=')).json()).map((t) => t.status)")
     assert "sorti" not in etats, etats
