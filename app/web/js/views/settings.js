@@ -120,7 +120,11 @@ async function renderReferentials(body) {
       "Chaque enregistrement crée une nouvelle version ; vous pouvez toujours revenir à une version précédente ou aux valeurs d'origine."),
     h("label.field", "Référentiel", sel)), box);
   const draw = async () => {
-    try { const d = await api(`/referentials/${refKind}`); EDITORS[refKind](box, d, () => renderReferentials(body)); }
+    const kind = refKind;
+    try {
+      const d = await api(`/referentials/${kind}`);
+      if (kind === refKind) EDITORS[kind](box, d, () => renderReferentials(body));       // réponse tardive d'un autre choix : ignorée
+    }
     catch (e) { showError(e); }
   };
   await draw();
@@ -131,8 +135,8 @@ function saveBar(kind, getContent, redraw, extra) {
   return h("div.ref-tools", comment, extra || null, h("button.primary", { id: "ref-save", onclick: async () => {
     try {
       await api(`/referentials/${kind}`, { method: "PUT", body: { content: getContent(), comment: comment.value } });
+      await redraw();                                    // message une fois la page à jour : rien de saisi ensuite n'est effacé
       toast("Nouvelle version enregistrée.", "ok");
-      await redraw();
       recalcNotice();
     } catch (e) { showError(e); }
   } }, "Enregistrer une nouvelle version"));
@@ -156,7 +160,7 @@ function historyCard(kind, d, redraw) {
         h("td", v.created_at ? dateTimeFR(v.created_at) : "—"), h("td", v.comment || ""), h("td", String(v.size)),
         h("td", v.current ? null : h("button", { onclick: async () => {
           if (!await confirmBox("Revenir à cette version", "Une nouvelle version identique à celle-ci sera créée (rien n'est effacé de l'historique).", "Revenir")) return;
-          try { await api(`/referentials/${kind}/restore`, { method: "POST", body: { version_id: v.id } }); toast("Version rétablie.", "ok"); await redraw(); recalcNotice(); }
+          try { await api(`/referentials/${kind}/restore`, { method: "POST", body: { version_id: v.id } }); await redraw(); toast("Version rétablie.", "ok"); recalcNotice(); }
           catch (e) { showError(e); }
         } }, "Revenir à cette version")))))));
 }

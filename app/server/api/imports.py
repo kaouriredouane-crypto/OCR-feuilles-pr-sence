@@ -187,40 +187,43 @@ def duplicates():
     return S.pending_duplicates(get_state().db)
 
 
+@router.get("/duplicate-pairs")
+def duplicate_pairs():
+    """Fiches en double probables, cherchées parmi toutes les fiches (3.35, D-153)."""
+    from ..services import duplicates as DU
+    return DU.listing(get_state().db)
+
+
 class BulkDecision(BaseModel):
-    ids: list[int]
+    ids: list[int] = []                          # doublons signalés par un import
+    pairs: list[tuple[int, int]] = []            # paires de fiches
     state: str
+    read: bool = False                           # relire les dossiers réunis (pièces des deux fiches)
 
 
 @router.post("/duplicates/decide")
 def decide_many(body: BulkDecision):
-    """Même réponse pour plusieurs doublons : une seule opération annulable (3.34.2, D-150)."""
-    from ..services import anomalies, merge
+    """Même réponse pour plusieurs doublons : une seule opération annulable (3.34.2, D-150 ; 3.35, D-153)."""
+    from ..services import anomalies, si_extract
+    from ..services import duplicates as DU
     st = get_state()
-    if body.state not in ("même personne", "personnes différentes"):
-        raise ValueError("Décision inconnue.")
-    kept, n = [], 0
-    with OPS.operation(st.db, "fusion" if body.state == "même personne" else "doublon", "Doublons") as op:
-        for did in dict.fromkeys(body.ids):
-            d = st.db.one("SELECT * FROM duplicate_candidate WHERE id=? AND state='à confirmer'", (did,))
-            if not d:
-                continue
-            a, b = d["teacher_a"], d["teacher_b"]
-            if body.state == "même personne" and a and b and a != b:
-                gone = st.db.val("SELECT count(*) FROM teacher WHERE id IN (?,?) AND "
-                                 "status IN ('fusionné','supprimé','exclu')", (a, b))
-                if gone:                                  # déjà réglé par une autre ligne : rien à fusionner
-                    continue
-                kept.append(merge.merge(st.db, a, b)[0])
-            S.decide_duplicate(st.db, did, body.state)
-            n += 1
-        op["label"] = (f"{len(kept)} fusion(s) de fiches en double" if body.state == "même personne"
-                       else f"{n} doublon(s) : personnes différentes")
+    couples = list(body.pairs)
+    for did in body.ids:
+        d = st.db.one("SELECT teacher_a, teacher_b FROM duplicate_candidate WHERE id=? AND state='à confirmer'", (did,))
+        if d and d["teacher_a"] and d["teacher_b"] and d["teacher_a"] != d["teacher_b"]:
+            couples.append((d["teacher_a"], d["teacher_b"]))
+    if any(a == b for a, b in couples):
+        raise ValueError("Une fiche ne peut pas être comparée à elle-même.")
+    same = body.state == "même personne"
+    with OPS.operation(st.db, "fusion" if same else "doublon", "Doublons") as op:
+        kept, n, merged = DU.decide(st.db, list(dict.fromkeys(couples)), body.state)
+        op["label"] = (f"{merged} fusion(s) de fiches en double" if same else f"{n} doublon(s) : {body.state}")
         if kept:
             B.rematch(st.db)
             anomalies.compute(st.db, kept)
+    reading = si_extract.read_touched(st, kept) if body.read and kept else None
     audit(st.db, "doublons : décision groupée", "duplicate", None, {"décision": body.state, "nombre": n})
-    return {"ok": True, "n": n, "merged": len(kept)}
+    return {"ok": True, "n": n, "merged": merged, "kept": kept, "reading": reading}
 
 
 @router.patch("/duplicates/{did}")

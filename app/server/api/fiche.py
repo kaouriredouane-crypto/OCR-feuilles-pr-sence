@@ -109,6 +109,8 @@ def fiche(db, tid):
     from ..services import carryover  # 3.29 (D-140) : pièces reprises d'une année sur l'autre
     out["pieces_reprises"] = carryover.card(db, tdocs, vals, out["notes"], hist, ae,
                                             loads(res.get("extra_json"), {}) if res else {})
+    from ..services import duplicates
+    out["doublons"] = duplicates.listing(db, tid)["pairs"] if t["status"] in ("actif", "sorti") else []      # 3.35 (D-153)
     from ..services import relances as RL  # 3.18 : pièces à demander et relances déjà faites
     todo = RL.items_of_fiche(out)
     out["relances"] = {"a_fournir": todo, "labels": RL.labels(db),

@@ -1533,3 +1533,14 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   (`app/web/js/scrollkeep.js`), au lieu d'une correction liste par liste.
 - **Repère** : la première ligne visible, reconnue par son contenu ; disparue, c'est la suivante. Autre filtre : la liste repart du haut.
 - **Un geste de l'utilisateur passe toujours avant** ; changer d'onglet repart du haut, sauf au retour d'une fiche.
+
+### D-153 — Fiches en double cherchées en permanence (3.35.0, anomalie signalée le 25/12/2026)
+- **Constat** : deux fiches de même nom restaient côte à côte sans être signalées : la recherche (D-150) ne portait que sur les
+  « nouveaux » et les « absents » du dernier import.
+- **Règle** : l'état des fiches fait foi (`services/duplicates.py`), calculé à la demande, sans table nouvelle. Même nom ; nom très
+  proche si l'une manque dans le dernier extrait ou est créée à la main ; même numéro et noms proches.
+- **Homonymes** : deux fiches présentes dans le dernier extrait avec des numéros sans rapport sont « à vérifier », jamais cochées par « Tout ».
+- **Toujours pas de fusion d'office** (D-041). « Personnes différentes » est mémorisé pour la paire et peut être revu.
+- **Relecture** : une fiche réunie reçoit les pièces des deux ; son résultat est recalculé aussitôt (lectures en cache).
+- Badge absent des partages et des exports : c'est une information de travail interne.
+- **Deux lignes, même numéro, orthographe voisine** : une seule fiche (D-151), et désormais aucun avertissement « non importée ».

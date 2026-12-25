@@ -491,12 +491,6 @@ def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
                     continue
                 t, kind = cand, "nom"
                 break
-        if t is not None and kind in ("cin", "matricule", "passeport") and t["name_key"] != ids["name_key"]:
-            if not set(ids["name_key"].split()) & set((t["name_key"] or "").split()):
-                plan["duplicates"].append({"reason": f"même {'CIN' if kind == 'cin' else kind}, noms différents",
-                                           "row": rn, "teacher_a": t["id"], "nom": nom, "prenom": prenom,
-                                           "details": {"ancien": f"{t['nom']} {t['prenom']}",
-                                                       "nouveau": f"{nom} {prenom}"}})
         # même identité deux fois dans le fichier
         key = t["id"] if t else next((ids[k] and f"{k}:{ids[k]}" for k in ("matricule", "cin", "passeport")
                                       if ids[k]), None) or f"nom:{ids['name_key']}"
@@ -505,6 +499,12 @@ def _resolve(db, headers, rows, row_numbers, mapping, decisions=None):
             plan["skipped"].append({"row": rn, "reason": f"« {nom} {prenom} » : même personne que la ligne {first[0]}"})
             continue
         (seen_teacher if t else new_keys)[key] = (rn, ids["name_key"])
+        # après l'examen des lignes en double : une ligne écartée comme « même personne » n'appelle aucune décision (D-153)
+        if t is not None and kind in ("cin", "matricule", "passeport") and not close_names(t["name_key"], ids["name_key"]) \
+                and not set(ids["name_key"].split()) & set((t["name_key"] or "").split()):
+            plan["duplicates"].append({"reason": f"même {'CIN' if kind == 'cin' else kind}, noms différents",
+                                       "row": rn, "teacher_a": t["id"], "nom": nom, "prenom": prenom,
+                                       "details": {"ancien": f"{t['nom']} {t['prenom']}", "nouveau": f"{nom} {prenom}"}})
         entry = {"row": rn, "raw": raw, "mapped": mapped, "ids": ids, "teacher": t, "match": kind,
                  "nom": nom, "prenom": prenom}
         if t is None:
@@ -700,7 +700,8 @@ def pending_duplicates(db):
         else:
             r["nom"], r["prenom"] = det.get("nom", ""), det.get("prenom", "")
             k = name_key(r["nom"], r["prenom"])
-            if r["import_id"] != last or not k or k in keys or k in seen:
+            if r["import_id"] != last or not k or k in keys or k in seen \
+                    or close_names(k, name_key(r["a_nom"], r["a_prenom"])):
                 continue
             seen.add(k)
             r["todo"] = "écarté"

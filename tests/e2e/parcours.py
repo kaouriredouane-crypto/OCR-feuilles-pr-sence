@@ -206,14 +206,24 @@ def extrait_telecharge(page, work, si2, shot, seen):
     with page.expect_download() as d:
         rep.locator("a", has_text="Exporter (Excel)").click()
     assert d.value.suggested_filename.startswith("Compte_rendu_SI_"), d.value.suggested_filename
-    tw = page.locator("#sx-twins")
-    expect(tw.locator("tbody tr")).to_have_count(1)
-    expect(tw).to_contain_text(twin)
-    tw.locator("#sx-tw-all").check()
-    page.click("#sx-tw-same")
+    page.goto(page.url.split("#")[0] + "#/enseignants")          # 3.35 (D-153) : badge, bandeau de la fiche, carte
+    expect(page.locator("#grid .badge.doublon").first).to_be_attached(timeout=60_000)
+    page.goto(page.url.split("#")[0] + "#/imports?doublons=1")
+    tw = page.locator("#dup-card")
+    line = tw.locator("tbody tr", has_text=twin)
+    expect(line).to_have_count(1, timeout=60_000)
+    expect(line).to_contain_text("CIN différente (•••")
+    shot(page, "70_fiches_en_double")
+    line.locator("a").first.click()
+    expect(page.locator("#twin-banner")).to_contain_text(twin)
+    shot(page, "71_fiche_en_double")
+    page.go_back()
+    line.locator("input").check()
+    page.click("#dup-same")
     page.locator(".modal .actions button", has_text="Réunir").click()
     expect(page.locator(".toast.ok", has_text="1 personne(s) réunie(s)")).to_be_visible(timeout=60_000)
-    expect(tw).to_have_count(0)
+    expect(line).to_have_count(0)
+    expect(rep.locator("tr", has_text=twin)).to_have_count(1, timeout=60_000)      # deux lignes tant que la réponse n'est pas là
     expect(rep.locator("tr", has_text=twin)).to_contain_text("Profil relié au SI")
     os.remove(path)
     for _ in range(300):                                        # lecture terminée avant la suite

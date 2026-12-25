@@ -93,7 +93,7 @@ def home():
     job = Q.job_status(st)
     last_si = db.one("SELECT committed_at FROM si_import WHERE state='validé' ORDER BY id DESC LIMIT 1")
     from ..services import diagnostic as DG
-    from ..services import newprofiles, verification
+    from ..services import duplicates, newprofiles, verification
     diag = DG.last() or {"items": []}
     problems = [i for i in diag["items"] if i["status"] in ("attention", "erreur")]
     todo = [
@@ -103,6 +103,8 @@ def home():
         *verification.todo(db),                    # 3.32 (D-145)
         {"key": "non_attribues", "n": len(B.unassigned(db)), "label": "fichier(s) non attribué(s)", "href": "#/imports",
          "action": "Rattacher ou mettre en réserve"},
+        {"key": "doublons", "n": sum(1 for p in duplicates.pairs(db) if p["probable"]),        # 3.35 (D-153)
+         "label": "fiche(s) en double probable(s)", "href": "#/imports?doublons=1", "action": "Comparer et réunir"},
         {"key": "profils", "n": sum(1 for g in newprofiles.groups(db, near=False)[0]
                                     if not all(f["reserve"] for f in g["files"])),
          "label": "enseignant(s) sans profil dans les fichiers importés", "href": "#/imports?profils=1",

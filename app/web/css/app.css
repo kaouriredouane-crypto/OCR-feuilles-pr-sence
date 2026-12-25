@@ -952,7 +952,7 @@ button.chip.active { background: var(--primary); color: var(--surface); }
 .pg-gone { margin-top: .9rem; }
 
 /* 3.34 (D-148) : extrait SI repéré, noms proches, compte rendu */
-#si-report { scroll-margin-top: 90px; }
+#si-report, #dup-card { scroll-margin-top: 90px; }
 .sx-q td { vertical-align: top; }
 .sx-cand + .sx-cand { margin-top: .5rem; }
 .sx-opt { display: flex; gap: .2rem; align-items: baseline; margin: .15rem 0; }
@@ -961,6 +961,7 @@ button.chip.active { background: var(--primary); color: var(--surface); }
 .sx-out { max-height: 14rem; overflow: auto; }
 .sx-diff { color: var(--av-text); }
 [data-theme="sombre"] .sx-diff { color: #f5c26b; }
-.sx-tw { max-height: 45vh; }
-.sx-tw td { vertical-align: top; }
+.dup-list { max-height: 60vh; }
+.dup-list td { vertical-align: top; }
+.badge.doublon { background: #fdecc8; color: #7a3e00; border-color: #e0a24a; font-weight: 700; }
 .sx-shared summary { cursor: pointer; }
