@@ -94,6 +94,41 @@ def fixtures_reserve(work):
     return z2, si2
 
 
+def place_gardee(page, url):
+    """3.34.4 (D-152) : la liste ne remonte pas après une action, ni au retour d'une fiche."""
+    from playwright.sync_api import expect
+    top = """() => { const b = document.querySelector('.ops-scroll'), t = b.getBoundingClientRect().top + b.querySelector('thead').offsetHeight;
+        const r = [...b.querySelectorAll('tbody tr')].find((x) => x.getBoundingClientRect().bottom > t + 4);
+        return [r.dataset.op, Math.round(r.getBoundingClientRect().top - t), Math.round(b.scrollTop)]; }"""
+    page.goto(url + "/#/operations")
+    expect(page.locator(".ops-scroll tbody tr").nth(30)).to_be_attached()
+    page.evaluate("() => { document.querySelector('.ops-scroll').scrollTop = 700; }")
+    page.wait_for_timeout(300)
+    before = page.evaluate(top)
+    assert before[2] >= 600, before
+    first = page.locator(".ops-scroll tbody tr button[data-act=undo]").first
+    for label in ("annulée(s)", "rétablie(s)"):              # la plus récente, puis son annulation : toutes deux hors de vue
+        first.evaluate("e => e.click()")
+        page.locator(".modal .actions button.primary").click()
+        expect(page.locator(".toast.ok", has_text=label).last).to_be_visible(timeout=60_000)
+        page.wait_for_timeout(500)
+        after = page.evaluate(top)
+        assert after[0] == before[0] and abs(after[1] - before[1]) <= 3, (label, before, after)
+    page.goto(url + "/#/enseignants")                         # tri inversé et recherche retrouvés au retour d'une fiche
+    page.locator("#grid .tabulator-row").first.wait_for()
+    page.locator("#grid .tabulator-col[tabulator-field=nom] .tabulator-col-title").click()
+    page.locator("input[aria-label='Recherche plein texte']").fill("e")
+    page.wait_for_timeout(500)
+    names = "() => [...document.querySelectorAll('#grid .tabulator-row [tabulator-field=nom]')].map((x) => x.textContent)"
+    seen = page.evaluate(names)
+    page.locator("#grid .tabulator-row").nth(2).locator("[tabulator-field=nom]").click()
+    page.locator(".fiche-left h1").wait_for()
+    page.go_back()
+    page.locator("#grid .tabulator-row").first.wait_for()
+    page.wait_for_timeout(500)
+    assert page.evaluate(names) == seen and page.input_value("input[aria-label='Recherche plein texte']") == "e", seen
+
+
 def extrait_telecharge(page, work, si2, shot, seen):
     """3.34 (D-148) : dernier extrait SI de « Téléchargements » repéré, nom proche d'un profil créé à la main tranché,
     pièces déjà reçues rattachées et lues, compte rendu. Dossier : celui du serveur (E2E_DOWNLOADS, ou Windows)."""
@@ -1369,6 +1404,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         shot(page, "56_conservation")
         page.goto(url + "/#/parametres?onglet=referentiels")
         extrait_telecharge(page, work, si2, shot, seen)
+        place_gardee(page, url)
 
         # 3.15 (D-123) : place occupée + déplacement du dossier des données (dossier à accents), puis diagnostic au
         # nouvel endroit (vrai processus de lecture), puis retour au dossier par défaut

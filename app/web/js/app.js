@@ -1,4 +1,5 @@
 // Démarrage : création du compte / connexion, puis interface à onglets.
+import { snapshot, restorePlace } from "./scrollkeep.js";
 import { S, api, h, clear, toast, showError, modal, getFilters, setFilters, confirmBox, fill, applyAppearance, icon, restoreLook, installErrorCapture } from "./core.js";
 import * as imports from "./views/imports.js";
 import * as ocr from "./views/ocr.js";
@@ -250,24 +251,29 @@ async function renderFilters() {
 }
 export const refreshFilters = () => renderFilters();
 
-let current = null;
+let current = null, place = null, lastHash = "";
 async function route() {
   const id = (location.hash.replace(/^#\//, "") || "accueil").split("?")[0];
   const tab = TABS.find((t) => t.id === id) || TABS[0];
   document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.tab === tab.id));
-  if (current && current.leave) current.leave();
-  current = tab.view;
   document.title = `${tab.label} – Contrôle des dossiers vacataires`;
   closeNav();
   if (filtersBar) filtersBar.classList.toggle("hidden", tab.id === "accueil");   // l'accueil n'est pas filtré
   const from = document.body.dataset.view;
+  // liste → fiche → liste : on retrouve la même ligne (3.34.4, D-152)
+  if (tab.id === "fiche" && from && from !== "fiche") place = { hash: lastHash, snap: snapshot(main) };
+  const back = from === "fiche" && place && place.hash === location.hash ? place.snap : null;
+  lastHash = location.hash;
+  if (current && current.leave) current.leave();
+  current = tab.view;
   // A1 (3.7) : liste → fiche et dossier suivant / précédent animés par les View Transitions du navigateur
   const kind = tab.id === "fiche" && ["enseignants", "a-traiter", "tableau-de-bord", "fiche"].includes(from) ? (from === "fiche" ? null : "open") : null;
   await viewTransition(async () => {
     document.body.dataset.view = tab.id;
     clear(main);
     window.scrollTo(0, 0);
-    try { await tab.view.render(main, { refreshFilters }); } catch (e) { showError(e); }
+    try { await tab.view.render(main, { refreshFilters, back: !!back }); } catch (e) { showError(e); }
+    if (back && tab.view === current) restorePlace(main, back);
   }, kind);
 }
 
@@ -276,7 +282,7 @@ async function logout() {
   stopUpdateBadge();
   stopEcheancesBadge();
   try { await api("/auth/logout", { method: "POST" }); } catch { /* ignoré */ }
-  recherche.forget();
+  recherche.forget(); place = null;
   S.csrf = null; boot();
 }
 

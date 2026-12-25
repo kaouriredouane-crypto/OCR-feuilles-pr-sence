@@ -6,9 +6,18 @@ import { markShared } from "../motion.js";
 const COLS_KEY = "cd-colonnes";
 const DEFAULT_VISIBLE = ["nom", "prenom", "departement", "grade_si", "badges", "grade_check", "contrat", "cin", "rib_score",
   "banque", "score", "obs"];
-let table;
+let table, searchEl;
+let reloadGrid = async () => { /* grille pas encore affichée */ };
+let place = null;                    // retour depuis une fiche (3.34.4, D-152) : filtres, tri et ligne du haut
 
-export function leave() { if (table) { table.destroy(); table = null; } }
+function remember() {
+  const box = table.element.querySelector(".tabulator-tableholder"), top = box.getBoundingClientRect().top;
+  const row = [...box.querySelectorAll(".tabulator-row")].find((r) => r.getBoundingClientRect().bottom > top + 4);
+  const r = row && table.getRows("active").find((x) => x.getElement() === row);
+  place = { q: searchEl.value, filters: table.getHeaderFilters().map((f) => [f.field, f.value]),
+    sort: table.getSorters().map((s) => ({ column: s.field, dir: s.dir })), id: box.scrollTop > 0 && r ? r.getData().id : null, left: box.scrollLeft };
+}
+export function leave() { if (table) { try { remember(); } catch { place = null; } table.destroy(); table = null; } }
 
 function visibleSet(cols) {
   try { const v = JSON.parse(localStorage.getItem(COLS_KEY)); if (Array.isArray(v)) return new Set(v); } catch { /* défaut */ }
@@ -30,10 +39,12 @@ function fmtCell(cell) {
   return st ? pill(st, txt) : txt;
 }
 
-export async function render(main) {
+export async function render(main, ctx = {}) {
+  const was = ctx.back ? place : null;
   const cols = await api("/teachers/columns");
   const vis = visibleSet(cols);
-  const search = h("input", { type: "search", placeholder: "Rechercher (nom, observation, établissement…)", "aria-label": "Recherche plein texte" });
+  const search = h("input", { type: "search", placeholder: "Rechercher (nom, observation, établissement…)", "aria-label": "Recherche plein texte", value: was ? was.q : "" });
+  searchEl = search;
   const count = h("span.muted");
   const gridEl = h("div#grid");
   put(main, h("h1", "Enseignants"),
@@ -65,7 +76,8 @@ export async function render(main) {
       headerFilterParams: c.field === "badges" ? undefined : { elementAttributes: { "aria-label": `Filtrer : ${c.title}` } },
     })),
     rowFormatter: (row) => { const r = row.getData()._row; row.getElement().tabIndex = 0; row.getElement().classList.toggle("row-jaune", r === "jaune"); row.getElement().classList.toggle("row-bleu", r === "bleu"); },
-    initialSort: [{ column: "nom", dir: "asc" }],
+    initialSort: was && was.sort.length ? was.sort : [{ column: "nom", dir: "asc" }],
+    initialHeaderFilter: was ? was.filters.map(([field, value]) => ({ field, value })) : [],
   });
   const upd = () => { count.textContent = `${table.getDataCount("active")} enseignant(s) affiché(s) sur ${data.length}`; };
   table.on("dataFiltered", upd); table.on("tableBuilt", upd);
@@ -85,13 +97,19 @@ export async function render(main) {
     }
   });
   let t;
-  search.addEventListener("input", () => {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      const q = search.value.trim().toLowerCase();
-      if (!q) return table.clearFilter();
-      table.setFilter((d) => JSON.stringify(d).toLowerCase().includes(q));
-    }, 200);
+  const applySearch = () => {
+    const q = search.value.trim().toLowerCase();
+    if (!q) return table.clearFilter();
+    table.setFilter((d) => JSON.stringify(d).toLowerCase().includes(q));
+  };
+  search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(applySearch, 200); });
+  reloadGrid = async () => {
+    const rows = await api("/teachers?" + filterQuery({ ...getFilters(), kpi }));
+    if (table) { await table.replaceData(rows); saveOrder(); }          // garde le défilement, le tri et les filtres
+  };
+  if (was) table.on("tableBuilt", () => {
+    if (was.q) applySearch();
+    if (was.id !== null) table.scrollToRow(was.id, "top", true).then(() => { if (table) table.element.querySelector(".tabulator-tableholder").scrollLeft = was.left; }).catch(() => { /* la personne n'est plus dans la liste */ });
   });
 }
 
@@ -130,7 +148,7 @@ async function validateSelection() {
   const c = h("input", { placeholder: "Commentaire (facultatif)", style: "width:100%" });
   if (!await modal(`Valider ${ids.length} dossier(s)`, h("div", h("p", "Les valeurs actuelles seront figées pour ces dossiers."), c),
     [{ label: "Annuler", value: false }, { label: "Valider", value: true, primary: true }])) return;
-  try { await api("/teachers/actions", { method: "POST", body: { action: "valider", ids, comment: c.value } }); toast(`${ids.length} dossier(s) validé(s).`, "ok"); location.reload(); }
+  try { await api("/teachers/actions", { method: "POST", body: { action: "valider", ids, comment: c.value } }); toast(`${ids.length} dossier(s) validé(s).`, "ok"); await reloadGrid(); }
   catch (e) { showError(e); }
 }
 

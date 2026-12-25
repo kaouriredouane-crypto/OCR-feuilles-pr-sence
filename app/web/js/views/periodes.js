@@ -14,7 +14,7 @@ export async function render(main, context) {
     h("p.muted", "Les listes d'activité sont facultatives : si vous n'en importez pas, l'application fonctionne comme avant."),
     cards.conf, h("div.grid2", cards.suivi, cards.aut), h("div.grid2", cards.imp, cards.params), cards.hist, cards.unm, cards.clo);
   renderConflicts();
-  renderCloture(cards.clo, () => { main.replaceChildren(); return render(main, context); }).catch(showError);
+  renderCloture(cards.clo, () => { fill(main); return render(main, context); }).catch(showError);
   renderParams(); renderImportStart(); renderHistory(); renderUnmatched(); renderSuivi(S.annee_courante);
   renderAut(S.annee_courante, "actifs_si");
 }
