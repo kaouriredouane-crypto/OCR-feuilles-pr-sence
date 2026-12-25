@@ -1,5 +1,5 @@
 // Extrait SI repéré dans « Téléchargements », noms proches à trancher, compte rendu de l'import SI (3.34, D-148).
-import { api, h, fill, showError, toast, confirmBox, dateTimeFR, sizeFR, pill } from "../core.js";
+import { api, h, fill, showError, toast, dateTimeFR, sizeFR, pill } from "../core.js";
 
 /** Bandeau « nouvel extrait repéré » de la carte 1 ; open(info) ouvre la suite de l'import. */
 export async function extractNotice(box, open) {
@@ -71,40 +71,9 @@ const FILTERS = [["tous", "Tous"], ["nouveau", "Nouveaux"], ["relié", "Profils 
 const MAX_ROWS = 300;
 let current = { id: null, filter: "tous" };
 
-/** Même nom, à la fois « nouveau » et « absent » : le numéro a sans doute été corrigé dans le SI (3.34.2, D-150). */
-function twinsBox(rep, card) {
-  const pairs = rep.rows.filter((r) => r.twin && r.kind === "nouveau");
-  const boxes = pairs.map((r) => h("input", { type: "checkbox", value: r.twin.duplicate_id, "aria-label": `Choisir ${r.nom} ${r.prenom}` }));
-  const all = h("input#sx-tw-all", { type: "checkbox", onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) });
-  const old = (r) => rep.rows.find((x) => x.teacher_id === r.twin.other);
-  const send = async (state) => {
-    const ids = boxes.filter((b) => b.checked).map((b) => Number(b.value));
-    if (!ids.length) return toast("Cochez d'abord les personnes concernées.", "error");
-    const same = state === "même personne";
-    if (same && !await confirmBox("Réunir les fiches", `${ids.length} personne(s) : l'ancienne fiche et la nouvelle deviennent une seule, avec le numéro ` +
-      "du nouvel extrait, toutes les pièces et vos corrections. Une seule opération, annulable dans « Opérations ».", "Réunir")) return;
-    try {
-      const r = await api("/duplicates/decide", { method: "POST", body: { ids, state } });
-      toast(same ? `${r.merged} personne(s) réunie(s) en une seule fiche.` : `${r.n} réponse(s) enregistrée(s).`, "ok");
-      document.dispatchEvent(new CustomEvent("doublons-decides"));
-    } catch (e) { showError(e); }
-    renderSiReport(card);
-  };
-  return h("div.notice.warn#sx-twins", h("h3", `Même nom, à la fois « nouveau » et « absent » (${pairs.length})`),
-    h("p", "Leur numéro a changé dans l'extrait (souvent une correction de saisie) : l'application a donc créé une seconde fiche. ",
-      "Vérifiez les noms, cochez, puis répondez."),
-    h("div.scroll.sx-tw", { tabindex: "0", role: "region", "aria-label": "Fiches en double probables" }, h("table.simple",
-      h("thead", h("tr", h("th", h("label", all, " Tout")), ["Enseignant", "Ce qui diffère", "Pièces", "Fiches"].map((t) => h("th", t)))),
-      h("tbody", pairs.map((r, i) => h("tr", h("td", boxes[i]), h("td", h("b", `${r.nom} ${r.prenom}`), h("div.small.muted", r.departement)),
-        h("td.small", r.twin.differs.map((x) => h("div", x))),
-        h("td.small", `ancienne : ${(old(r) || {}).pieces || 0} · nouvelle : ${r.pieces}`),
-        h("td.small", h("a", { href: `#/fiche?id=${r.twin.other}` }, "ancienne"), " · ", h("a", { href: `#/fiche?id=${r.teacher_id}` }, "nouvelle"))))))),
-    h("div.row", { style: "margin-top:.6rem" },
-      h("button.primary#sx-tw-same", { onclick: () => send("même personne") }, "Même personne : réunir les cochés"),
-      h("button", { onclick: () => send("personnes différentes") }, "Personnes différentes")));
-}
-
+let reportTurn = 0;
 export async function renderSiReport(card, want) {
+  const turn = ++reportTurn;                   // une réponse demandée avant une décision ne remplace jamais la suivante
   let list, rep, out;
   try {
     out = await api("/si-exited");
@@ -114,6 +83,7 @@ export async function renderSiReport(card, want) {
     if (!list.some((x) => x.id === current.id)) current = { id: list[0].id, filter: "tous" };
     rep = await api(`/si-reports/${current.id}`);
   } catch (e) { return showError(e); }
+  if (turn !== reportTurn) return;
   card.hidden = false;
   const keep = (r, f) => f === "tous" || (f === "avec" ? r.files > 0 : r.kind === f);
   const count = (f) => rep.rows.filter((r) => keep(r, f)).length;
@@ -137,7 +107,8 @@ export async function renderSiReport(card, want) {
         renderSiReport(card);
       } }, "Les remettre tous actifs"))) : null,
     rep.detailed ? null : h("p.small.muted", "Import antérieur à la version 3.34 : les profils reliés et les fichiers rattachés n'avaient pas été notés."),
-    rep.n_twins ? twinsBox(rep, card) : null,
+    rep.duplicates ? h("div.notice.warn#sx-dups", h("b", `${rep.duplicates} paire(s) de fiches semblent désigner la même personne. `),
+      h("button.primary", { onclick: () => document.getElementById("dup-card").scrollIntoView({ block: "start" }) }, "Comparer et réunir")) : null,
     sharedBox(rep.shared),
     h("ul.sx-next",
       rep.with_files ? h("li", `${rep.with_files} enseignant(s) ont reçu des fichiers déjà importés`,
@@ -146,7 +117,6 @@ export async function renderSiReport(card, want) {
       rep.no_files ? h("li", `${rep.no_files} nouvel(s) enseignant(s) ou profil(s) relié(s) n'ont encore aucune pièce.`) : null,
       rep.near_files ? h("li", h("b", `${rep.near_files} personne(s) dans « Profils à créer »`), " ressemblent à un enseignant de cet import : ",
         h("a", { href: "#/imports?profils=1", onclick: (e) => { e.preventDefault(); document.getElementById("new-profiles").scrollIntoView({ block: "start" }); } }, "à rattacher")) : null,
-      rep.duplicates ? h("li", h("b", `${rep.duplicates} doublon(s) probable(s) à confirmer`), " : carte « Doublons probables à confirmer » plus bas.") : null,
       rep.skipped.length ? h("li", h("details", h("summary", `${rep.skipped.length} ligne(s) de l'extrait ignorée(s)`),
         h("ul.small", rep.skipped.map((s) => h("li", `Ligne ${s.row} : ${s.reason}`))))) : null),
     h("div.row.ir-filters", { role: "group", "aria-label": "Filtrer le compte rendu" }, FILTERS.filter(([k]) => k === "tous" || count(k)).map(([k, lab]) =>

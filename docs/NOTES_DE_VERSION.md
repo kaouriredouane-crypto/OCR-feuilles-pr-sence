@@ -1,5 +1,16 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.35.0 — les fiches en double sont cherchées en permanence
+- **Toutes les fiches sont comparées entre elles**, à tout moment, et plus seulement les « nouveaux » d'un import : même nom, nom très
+  proche, même numéro. Les doublons créés par d'anciens imports apparaissent donc aussi.
+- **Où les voir** : badge « Doublon probable » dans Enseignants, bandeau sur la fiche, rappel sur l'Accueil, et carte « Fiches en
+  double probables » dans Imports, pour les réunir en une fois.
+- **Après la réunion**, le dossier est relu avec les pièces des deux fiches. Annulable dans « Opérations ».
+- **Paires déclarées différentes** : consultables, avec un bouton « Revoir ».
+- **« Personne non importée »** : plus d'avertissement pour une personne inscrite sur deux lignes de l'extrait avec le même numéro et
+  une orthographe un peu différente. Elle a bien sa fiche ; aucun nouvel import n'est nécessaire.
+- **Référentiels** : un texte saisi juste après « Revenir à cette version » n'est plus effacé.
+
 ## 3.34.4 — les listes restent où vous étiez
 - **Après une action** (traiter, valider, corriger, annuler, réunir…), la liste ne remonte plus en haut : les lignes restent à leur place,
   et le texte tapé dans son champ de recherche est gardé. Vaut pour toutes les listes.

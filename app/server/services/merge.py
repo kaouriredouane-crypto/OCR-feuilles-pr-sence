@@ -7,14 +7,19 @@ quand celle-ci n'en a pas déjà.
 from ..db import now_iso
 
 
+def rank(t, last):
+    """Ordre de préférence de la fiche à garder : présente dans le dernier extrait SI (une fiche absente reste active,
+    D-149), puis active, puis la plus ancienne."""
+    return (t["last_seen_import_id"] != last, t["status"] != "actif", t["id"])
+
+
 def merge(db, a, b):
     ta = db.one("SELECT * FROM teacher WHERE id=?", (a,))
     tb = db.one("SELECT * FROM teacher WHERE id=?", (b,))
     if not ta or not tb:
         raise ValueError("Fiche introuvable.")
-    # la fiche présente dans le dernier extrait SI (une fiche absente reste active, D-149), puis l'active, puis l'ancienne
     last = db.val("SELECT max(id) FROM si_import WHERE state='validé'") or 0
-    keep, drop = sorted((ta, tb), key=lambda t: (t["last_seen_import_id"] != last, t["status"] != "actif", t["id"]))
+    keep, drop = sorted((ta, tb), key=lambda t: rank(t, last))
     if "fusionné" in (ta["status"], tb["status"]):
         raise ValueError("Une de ces fiches a déjà été fusionnée.")
     k, d = keep["id"], drop["id"]

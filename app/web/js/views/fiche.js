@@ -1,6 +1,7 @@
 // Fiche enseignant : valeurs (corrections historisées), validation, anomalies, autorisations, historique,
 // et visionneuse des pièces avec zones surlignées. Raccourcis : J / K (suivant / précédent), Ctrl+Entrée (valider).
 import { api, h, fill, put, toast, showError, modal, confirmBox, dateFR, dateTimeFR, badge, pill, teacherPicker, sizeFR } from "../core.js";
+import { twinBanner } from "./duplicates.js";
 import { profileForm } from "./profile_form.js";
 import { makeViewer } from "./fiche_viewer.js";
 import { pagesDialog } from "../pages_dialog.js";
@@ -75,6 +76,7 @@ function renderLeft(left) {
       h("div", (F.validation ? [F.validation.hours_only ? "Validé – heures à confirmer" : F.validation.changes.length ? "Validé puis modifié" : "Validé"] : []).concat(F.corrected.length ? ["Corrigé"] : []).map(badge)),
       h("p.small.muted", F.computed_at ? `Pièces analysées le ${dateTimeFR(F.computed_at)} · score de fiabilité ${F.score ?? "—"} %` : "Pas encore traité par l'OCR."),
       validationBox(),
+      twinBanner(F.doublons, tid, (id) => { if (id === tid) return reloadFiche(); location.hash = `#/fiche?id=${id}`; }),
       qualityBanner(),
       (F.doubtful || []).length ? h("div.notice.warn.small.doubt-banner", h("b", `Rattachement(s) automatique(s) à vérifier (${F.doubtful.length})`),
         h("ul.doubt-list", F.doubtful.map((x) => h("li",

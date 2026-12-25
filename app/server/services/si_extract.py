@@ -329,8 +329,8 @@ def report(db, iid):
              "score": score.get(tid), "twin": pairs.get(tid)} for tid, x in by.items() if tid in ts]
     rows.sort(key=lambda r: (order.get(r["kind"], 9), r["nom"], r["prenom"]))
     counts = {k: sum(r["kind"] == k for r in rows) for k in KINDS}
-    dups = db.val("SELECT count(*) FROM duplicate_candidate WHERE import_id=? AND state='à confirmer' "
-                  "AND teacher_b IS NOT NULL AND teacher_a<>teacher_b", (iid,)) or 0
+    from . import duplicates
+    dups = len(duplicates.pairs(db))
     return {"import": imp, "rows": rows, "n_twins": len(pairs) // 2, "counts": counts,
             "with_files": sum(1 for r in rows if r["files"]),
             "n_files": sum(files.values()), "detailed": bool(det), "reading": det.get("reading"),

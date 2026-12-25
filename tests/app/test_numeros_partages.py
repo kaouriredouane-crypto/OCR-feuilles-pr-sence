@@ -87,3 +87,20 @@ def test_personnes_perdues_par_un_ancien_import(unlocked, web, tmp_path):
     assert web.get(f"/api/si-reports/{imp['id']}").json()["duplicates"] == 0
     _import(db, make_si_xlsx(tmp_path / "b.xlsx", [si_row("FICTIF", "Youssef", "ZZ100009"), si_row("EXEMPLE", "Salma", "ZZ100009")]))
     assert [d["todo"] for d in web.get("/api/duplicates").json()] == ["renommé"] and _names(db) == ["EXEMPLE", "FICTIF"]
+
+
+def test_meme_personne_sur_deux_lignes_orthographe_differente(unlocked, web, tmp_path):
+    """3.35 : nom ET prénom écrits un peu autrement, même numéro : une fiche, aucune « personne non importée »."""
+    db = unlocked.db
+    path = make_si_xlsx(tmp_path / "a.xlsx", [si_row("FICTIFADI", "Abdelhakim", "ZZ100001"), si_row("FICTIFFADI", "Abdelhakime", "ZZ100001"),
+                                              si_row("EXEMPLE", "Salma", "ZZ100002")])
+    for _ in range(3):
+        imp = _import(db, path)
+        assert web.get("/api/duplicates").json() == []
+        assert _names(db) == ["EXEMPLE", "FICTIFADI"]
+    # avertissement déjà enregistré par une version antérieure : masqué sans nouvel import
+    with db.tx() as c:
+        c.execute("INSERT INTO duplicate_candidate(import_id, teacher_a, reason, details_json) VALUES (?,?,?,?)",
+                  (imp["id"], db.val("SELECT id FROM teacher WHERE nom='FICTIFADI'"), "même CIN, noms différents",
+                   json.dumps({"nom": "FICTIFFADI", "prenom": "Abdelhakime", "details": {}})))
+    assert web.get("/api/duplicates").json() == []

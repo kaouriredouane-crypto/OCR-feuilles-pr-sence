@@ -4,6 +4,7 @@ import { closePreview } from "../preview.js";
 import { cards, renderUnassigned, renderReserve, stopReserveTimer } from "./imports_files.js";
 import { renderWatch, leaveWatch } from "./watch.js";
 import { renderImportReport } from "./import_report.js";
+import { renderDuplicates } from "./duplicates.js";
 import { renderNewProfiles } from "./new_profiles.js";
 import { extractNotice, questionsBox, sharedBox, renderSiReport } from "./si_extract.js";
 
@@ -15,10 +16,10 @@ document.addEventListener("pieces-importees", (e) => {
   renderNewProfiles(cards.np); renderUnassigned(cards.un); renderImportReport(cards.rep, e.detail);
 });
 
-// fiches en double réunies depuis le compte rendu (3.34.2) : les autres cartes suivent
+// fiches en double réunies ou séparées : les autres cartes suivent
 document.addEventListener("doublons-decides", () => {
   if (!cards.dup || !cards.dup.isConnected) return;
-  renderDuplicates(cards.dup); renderUnassigned(cards.un); renderNewProfiles(cards.np); ctx.refreshFilters();
+  renderDuplicates(cards.dup); renderSiReport(cards.sr); renderUnassigned(cards.un); renderNewProfiles(cards.np); ctx.refreshFilters();
 });
 
 export function leave() { clearTimeout(pollTimer); stopReserveTimer(); closePreview(); leaveWatch(); }
@@ -31,10 +32,11 @@ export async function render(main, context) {
   const srCard = h("div.card#si-report", { hidden: true });
   const npCard = h("div.card#new-profiles", { hidden: true });
   put(main, h("div.grid2", siCard, zipCard), watchCard, srCard, repCard, npCard);
-  const histCard = h("div.card"), dupCard = h("div.card"), unCard = h("div.card"), migCard = h("div.card"), qCard = h("div.card");
+  const histCard = h("div.card"), dupCard = h("div.card#dup-card"), unCard = h("div.card"), migCard = h("div.card"), qCard = h("div.card");
   const resCard = h("div.card");
   Object.assign(cards, { rep: repCard, hist: histCard, dup: dupCard, un: unCard, zip: zipCard, mig: migCard, q: qCard, res: resCard, np: npCard, sr: srCard, watch: watchCard });
-  put(main, histCard, qCard, dupCard, unCard, resCard, migCard);
+  srCard.after(dupCard);
+  put(main, histCard, qCard, unCard, resCard, migCard);
   renderSiStart(siCard);
   renderZip(zipCard);
   renderWatch(watchCard);
@@ -46,7 +48,7 @@ export async function render(main, context) {
   renderSiReport(srCard, wantSi).then(() => { if (wantSi) srCard.scrollIntoView({ block: "start" }); });
   renderHistory(histCard);
   renderQuality(qCard);
-  renderDuplicates(dupCard);
+  renderDuplicates(dupCard).then(() => { if (params.get("doublons")) dupCard.scrollIntoView({ block: "start" }); });
   renderUnassigned(unCard);
   renderReserve(resCard);
   renderMigration(migCard);
@@ -145,7 +147,7 @@ function renderPreview(card, info, pv) {
         onclick: async () => {
           const later = same.missing();
           if (later && !await confirmBox("Réponses manquantes", `${later} personne(s) ressemblent à un profil existant et vous n'avez pas répondu. ` +
-            "Une nouvelle fiche sera créée pour chacune, à confirmer ensuite dans « Doublons probables ».", "Importer quand même")) return;
+            "Une nouvelle fiche sera créée pour chacune, à comparer ensuite dans « Fiches en double probables ».", "Importer quand même")) return;
           const btn = card.querySelector("#si-commit");
           btn.disabled = true;
           try {
@@ -205,32 +207,6 @@ async function renderHistory(card) {
             catch (e) { showError(e); }
           },
         }, "Annuler") : null)))))) : h("p.muted", "Aucun import pour l'instant."));
-}
-
-async function renderDuplicates(card) {
-  const all = (await api("/duplicates")).filter((d) => d.state === "à confirmer");
-  const rows = all.filter((d) => d.todo === "fusion"), lost = all.filter((d) => d.todo === "écarté"), renamed = all.filter((d) => d.todo === "renommé");
-  fill(card, h("h2", "Doublons probables à confirmer"),
-    lost.length ? h("div.notice.warn#dup-lost", h("b", `${lost.length} personne(s) du dernier extrait n'ont pas été importées. `),
-      "Leur numéro est aussi celui d'une autre personne. ", h("b", "Importez de nouveau le même fichier"), " (carte 1, « Choisir le fichier ») : elles auront chacune leur fiche.",
-      h("ul.small", lost.map((d) => h("li", `${d.nom} ${d.prenom}`)))) : null,
-    renamed.length ? h("div.notice#dup-renamed", h("b", `${renamed.length} fiche(s) ont changé complètement de nom lors d'un import. `),
-      "Ouvrez-les et vérifiez que les pièces et vos corrections sont bien celles de la personne affichée.",
-      h("ul.small", renamed.map((d) => h("li", h("a", { href: `#/fiche?id=${d.teacher_a}` }, `${d.a_nom} ${d.a_prenom}`),
-        d.details ? ` : ${d.details.ancien} → ${d.details.nouveau} ` : " ",
-        h("button.small", { onclick: () => decide(d.id, "personnes différentes") }, "Vérifié"))))) : null);
-  if (!rows.length) return put(card, h("p.muted", "Aucun doublon à confirmer."));
-  put(card, h("p", "Ces fiches n'ont pas été fusionnées automatiquement. « Même personne » fusionne les deux fiches (pièces, périodes, corrections et validation sont regroupées sur la fiche présente dans le SI ; l'autre est archivée)."),
-    h("div.scroll", h("table.simple", h("tbody", rows.map((d) => h("tr",
-      h("td", d.reason), h("td", [d.a_nom, d.a_prenom].filter(Boolean).join(" ")), h("td", [d.b_nom, d.b_prenom].filter(Boolean).join(" ")),
-      h("td.small.muted", d.details ? Object.entries(d.details).map(([k, v]) => `${k} : ${v}`).join(" · ") : ""),
-      h("td", h("div.row",
-        h("button", { onclick: () => decide(d.id, "même personne") }, "Même personne"),
-        h("button", { onclick: () => decide(d.id, "personnes différentes") }, "Personnes différentes")))))))));
-  async function decide(id, state) {
-    try { await api(`/duplicates/${id}`, { method: "PATCH", body: { state } }); renderDuplicates(card); renderSiReport(cards.sr); }
-    catch (e) { showError(e); }
-  }
 }
 
 // ------------------------------------------------------------------ ZIP de pièces

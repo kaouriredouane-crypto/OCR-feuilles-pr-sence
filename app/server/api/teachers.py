@@ -25,6 +25,11 @@ def teachers(request: Request):
     if kpi:
         from ..services import dashboard
         rows = dashboard.filter_rows(db, rows, kpi)
+    from ..services import duplicates
+    twins = duplicates.same_name_ids(db)         # 3.35 (D-153) : visible aussi dans la grille
+    for r in rows:
+        if r["id"] in twins:
+            r["badges"].insert(0, duplicates.BADGE)
     return rows
 
 
