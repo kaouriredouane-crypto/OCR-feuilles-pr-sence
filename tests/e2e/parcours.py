@@ -123,6 +123,9 @@ def extrait_telecharge(page, work, si2, shot, seen):
     for nom, prenom in (("NOUVELE", "Samira"), ("TOUTNEUF", "Aya")):
         ws.append([{"Nom": nom, "Prenom": prenom, "Status": "Vacataire", "Grade": "Médecin"}.get(h, "") for h in heads])
     gone = f"{ws.cell(3, heads.index('Nom') + 1).value} {ws.cell(3, heads.index('Prenom') + 1).value}"
+    corr = [c.value for c in ws[4]]                              # 3.34.2 (D-150) : même nom, CIN corrigée dans le SI
+    ws.cell(4, heads.index("N CNIE") + 1).value = "ZZ777777"
+    twin = f"{corr[heads.index('Nom')]} {corr[heads.index('Prenom')]}"
     ws.delete_rows(3)                                            # 3.34.1 (D-149) : absent de l'extrait → reste actif
     path = os.path.join(dl, "BDD professeurs (fictif).xlsx")
     wb.save(path)
@@ -141,10 +144,12 @@ def extrait_telecharge(page, work, si2, shot, seen):
     page.click("#sx-open")
     q = page.locator("#sx-questions")
     expect(q).to_contain_text("NOUVELLE Samira", timeout=60_000)
-    q.locator("label", has_text="Même personne").first.click()
+    expect(q.locator("tr", has_text=twin)).to_contain_text("CIN différente (•••")
+    q.locator("tr", has_text="NOUVELLE Samira").locator("label", has_text="Même personne").click()
     q.scroll_into_view_if_needed()
     shot(page, "68_meme_personne")
     page.click("#si-commit")
+    page.locator(".modal .actions button", has_text="Importer quand même").click()
     rep = page.locator("#si-report")
     expect(rep.locator("tr", has_text="NOUVELE Samira")).to_contain_text("profil « NOUVELLE Samira »", timeout=120_000)
     expect(rep.locator("tr", has_text="TOUTNEUF Aya")).to_contain_text("+ 1 fichier(s) rattaché(s)")
@@ -161,6 +166,15 @@ def extrait_telecharge(page, work, si2, shot, seen):
     with page.expect_download() as d:
         rep.locator("a", has_text="Exporter (Excel)").click()
     assert d.value.suggested_filename.startswith("Compte_rendu_SI_"), d.value.suggested_filename
+    tw = page.locator("#sx-twins")
+    expect(tw.locator("tbody tr")).to_have_count(1)
+    expect(tw).to_contain_text(twin)
+    tw.locator("#sx-tw-all").check()
+    page.click("#sx-tw-same")
+    page.locator(".modal .actions button", has_text="Réunir").click()
+    expect(page.locator(".toast.ok", has_text="1 personne(s) réunie(s)")).to_be_visible(timeout=60_000)
+    expect(tw).to_have_count(0)
+    expect(rep.locator("tr", has_text=twin)).to_contain_text("Profil relié au SI")
     os.remove(path)
     for _ in range(300):                                        # lecture terminée avant la suite
         j = page.evaluate("async () => (await (await fetch('/api/jobs/current')).json())")

@@ -1,5 +1,11 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.34.2 — même personne à la fois « nouvelle » et « absente »
+- **Correction** : quand le n° de CIN (ou le matricule) d'un enseignant change dans l'extrait, il apparaissait deux fois : une fiche
+  « nouvelle » et l'ancienne, « absente ». La question « Même personne ? » est maintenant posée avant l'import, avec ce qui diffère.
+- **Cas déjà importés** : listés en haut du compte rendu de l'import. Cochez, puis « Même personne : réunir les cochés ». Pièces,
+  corrections et validation sont regroupées sur une seule fiche, avec le nouveau numéro. Annulable en une fois.
+
 ## 3.34.1 — un enseignant absent de l'extrait reste actif
 - **Aucun profil ne sort plus** quand il manque dans un extrait du SI : il garde ses pièces, ses contrôles et sa place partout. Il
   porte seulement le badge « Absent du SI » et figure dans le compte rendu.

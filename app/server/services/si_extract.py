@@ -154,10 +154,24 @@ class Near:
         return [self.t[i] for i in sorted(score, key=lambda i: -score[i])[:limit]]
 
 
+ID_COLS = (("matricule", "matricule", "matricule"), ("cin", "cin_si", "CIN"), ("passeport", "passeport", "passeport"))
+
+
 def conflict(ids, t):
     """Identifiants renseignés des deux côtés et différents : ce ne sont pas les mêmes papiers."""
-    return any(ids[k] and t[col] and t[col] != ids[k]
-               for k, col in (("matricule", "matricule"), ("cin", "cin_si"), ("passeport", "passeport")))
+    return any(ids[k] and t[col] and t[col] != ids[k] for k, col, _lab in ID_COLS)
+
+
+def differs(ids, t):
+    """Ce qui distingue deux fiches au même nom, en clair et sans numéro complet (3.34.2, D-150)."""
+    from rapidfuzz.distance import Levenshtein
+    out = []
+    for k, col, lab in ID_COLS:
+        if ids[k] and t[col] and t[col] != ids[k]:
+            near = Levenshtein.distance(ids[k], t[col]) <= 2 and len(ids[k]) >= 5
+            out.append(f"{lab} différent{'e' if k == 'cin' else ''} ({tail(t[col])} → {tail(ids[k])})"
+                       + (", à 1 ou 2 caractères près" if near else ""))
+    return out
 
 
 def questions(rows, teachers, decisions):
@@ -170,9 +184,9 @@ def questions(rows, teachers, decisions):
     for e in rows:
         if e["kind"] != "nouveau" or str(e["row"]) in decisions:
             continue
-        # profil créé à la main au même nom : la CIN saisie ou lue peut être fausse, l'utilisateur tranche
+        # même nom, et le profil manque dans l'extrait : numéro sans doute corrigé dans le SI, l'utilisateur tranche (D-150)
         cands = [t for t in near.of(e["nom"], e["prenom"]) if not conflict(e["ids"], t)
-                 or (t.get("origin") == "manuel" and t["name_key"] == e["ids"]["name_key"])]
+                 or t["name_key"] == e["ids"]["name_key"]]
         if cands:
             out.append((e, cands))
     return out
@@ -193,6 +207,7 @@ def ask(db, pairs):
              "candidates": [{"id": t["id"], "nom": t["nom"], "prenom": t["prenom"], "departement": t["departement"] or "",
                              "cin": tail(t["cin_si"]), "manuel": t.get("origin") == "manuel",
                              "sorti": t["status"] == "sorti",
+                             "differs": differs(e["ids"], t),
                              "pieces": n.get(t["id"], 0)} for t in cands]} for e, cands in pairs]
 
 
@@ -238,6 +253,26 @@ KINDS = {"nouveau": "Nouveau", "relié": "Profil relié au SI", "réintégré": 
          "absent": "Absent de l'extrait (reste actif)", "sorti": "Sorti (ancienne règle)", "fichiers": "Fichiers rattachés"}
 
 
+def twins(db, iid):
+    """Même personne probable, à la fois « nouvelle » et « absente » dans cet import (même nom, autre numéro) :
+    {enseignant: {duplicate_id, other, differs}} pour les doublons encore à confirmer (3.34.2, D-150)."""
+    kinds = {r["teacher_id"]: r["kind"] for r in db.q("SELECT teacher_id, kind FROM si_change WHERE import_id=? AND "
+                                                      "kind IN ('nouveau','absent','sorti')", (iid,))}
+    out = {}
+    for d in db.q("SELECT id, teacher_a, teacher_b FROM duplicate_candidate WHERE import_id=? AND state='à confirmer' "
+                  "AND teacher_a IS NOT NULL AND teacher_b IS NOT NULL ORDER BY id", (iid,)):
+        a, b = d["teacher_a"], d["teacher_b"]
+        if a in out or b in out or kinds.get(b) != "nouveau" or kinds.get(a) not in ("absent", "sorti"):
+            continue
+        ta, tb = (db.one("SELECT * FROM teacher WHERE id=?", (x,)) for x in (a, b))
+        if not ta or not tb or ta["name_key"] != tb["name_key"] or {ta["status"], tb["status"]} - {"actif", "sorti"}:
+            continue
+        diff = differs({"matricule": tb["matricule"], "cin": tb["cin_si"], "passeport": tb["passeport"]}, ta)
+        out[a] = {"duplicate_id": d["id"], "other": b, "differs": diff}
+        out[b] = {"duplicate_id": d["id"], "other": a, "differs": diff}
+    return out
+
+
 def imports(db):
     return db.q("SELECT id, committed_at, filename, n_rows, n_new, n_modified, n_exited, n_unchanged FROM si_import "
                 "WHERE state='validé' ORDER BY id DESC")
@@ -273,7 +308,16 @@ def report(db, iid):
         by.setdefault(tid, {"kind": "", "changes": []})["kind"] = "relié"
     for tid in files:
         by.setdefault(tid, {"kind": "fichiers", "changes": []})
+    # fiche fusionnée depuis : la ligne « absent » n'a plus lieu d'être, sa fiche gardée est « reliée »
+    merged = {r["id"]: r["merged_into"]
+              for r in db.q("SELECT id, merged_into FROM teacher WHERE merged_into IS NOT NULL")}
     ts = {t["id"]: t for t in db.q("SELECT id, nom, prenom, departement FROM teacher")}
+    for tid in [t for t in by if t in merged]:
+        x, keep = by.pop(tid), merged[tid]
+        if keep in by and {x["kind"], by[keep]["kind"]} in ({"nouveau", "absent"}, {"nouveau", "sorti"}):
+            by[keep]["kind"] = "relié"
+            linked[keep] = {"ancien": f"{ts[tid]['nom']} {ts[tid]['prenom']}"}
+    pairs = twins(db, iid)
     score = {r["teacher_id"]: r["score"] for r in db.q("SELECT teacher_id, score FROM result WHERE is_current=1")}
     pieces = {}
     for _d, t in links(db):
@@ -282,11 +326,12 @@ def report(db, iid):
     rows = [{"teacher_id": tid, "nom": ts[tid]["nom"] or "", "prenom": ts[tid]["prenom"] or "",
              "departement": ts[tid]["departement"] or "", "kind": x["kind"], "changes": x["changes"],
              "profil": linked.get(tid, {}).get("ancien", ""), "files": files.get(tid, 0), "pieces": pieces.get(tid, 0),
-             "score": score.get(tid)} for tid, x in by.items() if tid in ts]
+             "score": score.get(tid), "twin": pairs.get(tid)} for tid, x in by.items() if tid in ts]
     rows.sort(key=lambda r: (order.get(r["kind"], 9), r["nom"], r["prenom"]))
     counts = {k: sum(r["kind"] == k for r in rows) for k in KINDS}
     dups = db.val("SELECT count(*) FROM duplicate_candidate WHERE import_id=? AND state='à confirmer'", (iid,)) or 0
-    return {"import": imp, "rows": rows, "counts": counts, "with_files": sum(1 for r in rows if r["files"]),
+    return {"import": imp, "rows": rows, "n_twins": len(pairs) // 2, "counts": counts,
+            "with_files": sum(1 for r in rows if r["files"]),
             "n_files": sum(files.values()), "detailed": bool(det), "reading": det.get("reading"),
             "no_files": sum(1 for r in rows if r["kind"] in ("nouveau", "relié") and not r["pieces"]),
             "duplicates": dups, "skipped": det.get("skipped", []), "near_files": _near_files(db, {

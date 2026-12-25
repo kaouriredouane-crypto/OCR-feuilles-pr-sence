@@ -1,5 +1,5 @@
 // Extrait SI repéré dans « Téléchargements », noms proches à trancher, compte rendu de l'import SI (3.34, D-148).
-import { api, h, fill, showError, toast, dateTimeFR, sizeFR, pill } from "../core.js";
+import { api, h, fill, showError, toast, confirmBox, dateTimeFR, sizeFR, pill } from "../core.js";
 
 /** Bandeau « nouvel extrait repéré » de la carte 1 ; open(info) ouvre la suite de l'import. */
 export async function extractNotice(box, open) {
@@ -42,7 +42,8 @@ export function questionsBox(questions) {
         const pick = (v, lab) => h("label.sx-opt", h("input", { type: "radio", name: `sx-${q.row}`, value: v, onchange: () => { answers[q.row] = v; } }), " ", lab);
         return h("tr", h("td", who(q)),
           h("td", q.candidates.map((c) => h("div.sx-cand", who(c),
-            h("div.small", c.manuel ? "créé à la main" : c.sorti ? "sorti du SI" : "absent de ce nouvel extrait", ` · ${c.pieces} pièce(s)`)))),
+            h("div.small", c.manuel ? "créé à la main" : c.sorti ? "sorti du SI" : "absent de ce nouvel extrait", ` · ${c.pieces} pièce(s)`),
+            (c.differs || []).map((x) => h("div.small.sx-diff", x))))),
           h("td", { role: "radiogroup", "aria-label": `Réponse pour ${q.nom} ${q.prenom}` },
             q.candidates.map((c) => pick(c.id, q.candidates.length > 1 ? `Même personne que ${c.nom} ${c.prenom}` : "Même personne")),
             pick(0, "Deux personnes")));
@@ -59,6 +60,39 @@ const FILTERS = [["tous", "Tous"], ["nouveau", "Nouveaux"], ["relié", "Profils 
   ["modifié", "Modifiés"], ["absent", "Absents"], ["sorti", "Sortis"]];
 const MAX_ROWS = 300;
 let current = { id: null, filter: "tous" };
+
+/** Même nom, à la fois « nouveau » et « absent » : le numéro a sans doute été corrigé dans le SI (3.34.2, D-150). */
+function twinsBox(rep, card) {
+  const pairs = rep.rows.filter((r) => r.twin && r.kind === "nouveau");
+  const boxes = pairs.map((r) => h("input", { type: "checkbox", value: r.twin.duplicate_id, "aria-label": `Choisir ${r.nom} ${r.prenom}` }));
+  const all = h("input#sx-tw-all", { type: "checkbox", onchange: (e) => boxes.forEach((b) => { b.checked = e.target.checked; }) });
+  const old = (r) => rep.rows.find((x) => x.teacher_id === r.twin.other);
+  const send = async (state) => {
+    const ids = boxes.filter((b) => b.checked).map((b) => Number(b.value));
+    if (!ids.length) return toast("Cochez d'abord les personnes concernées.", "error");
+    const same = state === "même personne";
+    if (same && !await confirmBox("Réunir les fiches", `${ids.length} personne(s) : l'ancienne fiche et la nouvelle deviennent une seule, avec le numéro ` +
+      "du nouvel extrait, toutes les pièces et vos corrections. Une seule opération, annulable dans « Opérations ».", "Réunir")) return;
+    try {
+      const r = await api("/duplicates/decide", { method: "POST", body: { ids, state } });
+      toast(same ? `${r.merged} personne(s) réunie(s) en une seule fiche.` : `${r.n} réponse(s) enregistrée(s).`, "ok");
+      document.dispatchEvent(new CustomEvent("doublons-decides"));
+    } catch (e) { showError(e); }
+    renderSiReport(card);
+  };
+  return h("div.notice.warn#sx-twins", h("h3", `Même nom, à la fois « nouveau » et « absent » (${pairs.length})`),
+    h("p", "Leur numéro a changé dans l'extrait (souvent une correction de saisie) : l'application a donc créé une seconde fiche. ",
+      "Vérifiez les noms, cochez, puis répondez."),
+    h("div.scroll.sx-tw", { tabindex: "0", role: "region", "aria-label": "Fiches en double probables" }, h("table.simple",
+      h("thead", h("tr", h("th", h("label", all, " Tout")), ["Enseignant", "Ce qui diffère", "Pièces", "Fiches"].map((t) => h("th", t)))),
+      h("tbody", pairs.map((r, i) => h("tr", h("td", boxes[i]), h("td", h("b", `${r.nom} ${r.prenom}`), h("div.small.muted", r.departement)),
+        h("td.small", r.twin.differs.map((x) => h("div", x))),
+        h("td.small", `ancienne : ${(old(r) || {}).pieces || 0} · nouvelle : ${r.pieces}`),
+        h("td.small", h("a", { href: `#/fiche?id=${r.twin.other}` }, "ancienne"), " · ", h("a", { href: `#/fiche?id=${r.teacher_id}` }, "nouvelle"))))))),
+    h("div.row", { style: "margin-top:.6rem" },
+      h("button.primary#sx-tw-same", { onclick: () => send("même personne") }, "Même personne : réunir les cochés"),
+      h("button", { onclick: () => send("personnes différentes") }, "Personnes différentes")));
+}
 
 export async function renderSiReport(card, want) {
   let list, rep, out;
@@ -93,6 +127,7 @@ export async function renderSiReport(card, want) {
         renderSiReport(card);
       } }, "Les remettre tous actifs"))) : null,
     rep.detailed ? null : h("p.small.muted", "Import antérieur à la version 3.34 : les profils reliés et les fichiers rattachés n'avaient pas été notés."),
+    rep.n_twins ? twinsBox(rep, card) : null,
     h("ul.sx-next",
       rep.with_files ? h("li", `${rep.with_files} enseignant(s) ont reçu des fichiers déjà importés`,
         rd && rd.job_id ? [" ; la lecture de leurs dossiers a été lancée : ", h("a", { href: "#/traitement" }, "voir Traitement OCR")] : "",
@@ -110,7 +145,8 @@ export async function renderSiReport(card, want) {
       h("thead", h("tr", ["Enseignant", "Situation", "Pièces", "Changements dans le SI"].map((t) => h("th", t)))),
       h("tbody", rows.slice(0, MAX_ROWS).map((r) => h("tr", { "data-tid": r.teacher_id },
         h("td", h("a", { href: `#/fiche?id=${r.teacher_id}` }, `${r.nom} ${r.prenom}`), h("div.small.muted", r.departement)),
-        h("td", pill(...(KINDS[r.kind] || [null, r.kind])), r.profil ? h("div.small", `profil « ${r.profil} »`) : null),
+        h("td", pill(...(KINDS[r.kind] || [null, r.kind])), r.profil ? h("div.small", `profil « ${r.profil} »`) : null,
+          r.twin ? h("div.small.sx-diff", r.kind === "nouveau" ? "même nom qu'un profil absent : probablement la même personne" : "un nouveau porte le même nom : probablement la même personne") : null),
         h("td", r.files ? h("b", `+ ${r.files} fichier(s) rattaché(s)`) : null, h("div.small", `${r.pieces} pièce(s)`,
           r.score === null ? "" : ` · complet à ${Math.round(r.score)} %`)),
         h("td.small", r.changes.map(change))))))) : h("p.muted", "Rien pour ce filtre."),

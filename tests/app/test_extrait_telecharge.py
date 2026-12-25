@@ -224,3 +224,47 @@ def test_anciens_sortis_remis_actifs_et_annulable(unlocked, web, tmp_path):
     assert op["kind"] == "reactivation" and op["reversible"]
     assert web.post(f"/api/operations/{op['id']}/undo", json={"ids": [op["id"]]}).status_code == 200
     assert db.val("SELECT status FROM teacher WHERE nom='EXEMPLE'") == "sorti"
+
+
+def test_meme_nom_numero_corrige_question_avant_import(unlocked, tmp_path):
+    """3.34.2 (D-150) : CIN corrigée dans le SI → question posée ; « même personne » garde une seule fiche."""
+    from server.services import si_import as S
+    db = unlocked.db
+    _import(db, make_si_xlsx(tmp_path / "a.xlsx", OLD))
+    tid = db.val("SELECT id FROM teacher WHERE nom='EXEMPLE'")
+    with open(make_si_xlsx(tmp_path / "b.xlsx", [OLD[0], si_row("EXEMPLE", "Salma", "ZZ100020")]), "rb") as fh:
+        iid = S.create_draft(db, "b.xlsx", fh.read())
+    q = S.preview(db, iid)["questions"]
+    assert len(q) == 1 and q[0]["candidates"][0]["id"] == tid
+    assert q[0]["candidates"][0]["differs"] == ["CIN différente (•••0002 → •••0020), à 1 ou 2 caractères près"]
+    S.set_decisions(db, iid, {q[0]["row"]: tid})
+    S.commit(db, iid)
+    assert db.val("SELECT count(*) FROM teacher WHERE status='actif'") == 2
+    assert db.val("SELECT cin_si FROM teacher WHERE id=?", (tid,)) == "ZZ100020"
+    assert not db.q("SELECT 1 FROM duplicate_candidate") and not db.q("SELECT 1 FROM si_change WHERE kind IN ('absent','nouveau')"
+                                                                       " AND import_id=?", (iid,))
+
+
+def test_nouveau_et_absent_reunis_apres_coup(unlocked, web, tmp_path):
+    db = unlocked.db
+    a = OLD + [si_row("TESTEUR", "Karim", "ZZ100003")]
+    _import(db, make_si_xlsx(tmp_path / "a.xlsx", a))
+    old = {r["nom"]: r["id"] for r in db.q("SELECT id, nom FROM teacher")}
+    imp = _import(db, make_si_xlsx(tmp_path / "b.xlsx", [OLD[0], si_row("EXEMPLE", "Salma", "ZZ900002"),
+                                                         si_row("TESTEUR", "Karim", "ZZ900003")]))
+    rep = web.get(f"/api/si-reports/{imp['id']}").json()
+    assert rep["n_twins"] == 2 and rep["counts"]["nouveau"] == rep["counts"]["absent"] == 2
+    assert "ZZ900002" not in json.dumps(rep) and "ZZ100002" not in json.dumps(rep)
+    ids = [r["twin"]["duplicate_id"] for r in rep["rows"] if r["twin"] and r["kind"] == "nouveau"]
+    r = web.post("/api/duplicates/decide", json={"ids": ids, "state": "même personne"}).json()
+    assert r["merged"] == 2
+    assert db.val("SELECT count(*) FROM teacher WHERE status='actif'") == 3
+    assert db.val("SELECT status FROM teacher WHERE id=?", (old["EXEMPLE"],)) == "fusionné"      # fiche du dernier extrait gardée
+    rep = web.get(f"/api/si-reports/{imp['id']}").json()
+    assert rep["n_twins"] == 0 and rep["counts"]["relié"] == 2 and rep["counts"]["absent"] == 0
+    op = web.get("/api/operations").json()["rows"][0]
+    assert op["label"].startswith("2 fusion(s)") and op["reversible"]
+    assert web.post(f"/api/operations/{op['id']}/undo", json={"ids": [op["id"]]}).status_code == 200
+    assert db.val("SELECT count(*) FROM teacher WHERE status='actif'") == 5
+    assert web.post("/api/duplicates/decide", json={"ids": ids[:1], "state": "personnes différentes"}).json()["n"] == 1
+    assert web.get(f"/api/si-reports/{imp['id']}").json()["n_twins"] == 1

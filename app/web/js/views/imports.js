@@ -15,6 +15,12 @@ document.addEventListener("pieces-importees", (e) => {
   renderNewProfiles(cards.np); renderUnassigned(cards.un); renderImportReport(cards.rep, e.detail);
 });
 
+// fiches en double réunies depuis le compte rendu (3.34.2) : les autres cartes suivent
+document.addEventListener("doublons-decides", () => {
+  if (!cards.dup || !cards.dup.isConnected) return;
+  renderDuplicates(cards.dup); renderUnassigned(cards.un); renderNewProfiles(cards.np); ctx.refreshFilters();
+});
+
 export function leave() { clearTimeout(pollTimer); stopReserveTimer(); closePreview(); leaveWatch(); }
 
 export async function render(main, context) {
@@ -212,7 +218,7 @@ async function renderDuplicates(card) {
         h("button", { onclick: () => decide(d.id, "même personne") }, "Même personne"),
         h("button", { onclick: () => decide(d.id, "personnes différentes") }, "Personnes différentes")))))))));
   async function decide(id, state) {
-    try { await api(`/duplicates/${id}`, { method: "PATCH", body: { state } }); renderDuplicates(card); }
+    try { await api(`/duplicates/${id}`, { method: "PATCH", body: { state } }); renderDuplicates(card); renderSiReport(cards.sr); }
     catch (e) { showError(e); }
   }
 }
