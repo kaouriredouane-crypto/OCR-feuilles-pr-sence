@@ -1544,3 +1544,19 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Relecture** : une fiche réunie reçoit les pièces des deux ; son résultat est recalculé aussitôt (lectures en cache).
 - Badge absent des partages et des exports : c'est une information de travail interne.
 - **Deux lignes, même numéro, orthographe voisine** : une seule fiche (D-151), et désormais aucun avertissement « non importée ».
+
+### D-154 — Éclairage inégal corrigé avant lecture (3.36.0, accord de l'utilisateur du 26/12/2026)
+- **Origine** : essai demandé d'autres moteurs d'OCR. Unlimited OCR (Baidu) écarté : IA générative (exclue par le cahier des
+  charges), carte graphique, arabe non garanti. PaddleOCR (PP-OCRv5, processeur seul) essayé hors dépôt sur documents fictifs :
+  meilleur sur les photos à l'ombre et les fax, moins bon sur l'arabe net ; ≈ 1,7 fois plus lent, jusqu'à 250 Mo de plus, exige
+  numpy. **Non retenu** : l'essentiel de l'écart venait de l'ombre, corrigeable sans nouveau moteur. À rouvrir si des fax ou des
+  photos en arabe restent mal lus.
+- **Correction** (`reader.even_light`, sans numpy) : fond de la feuille estimé en petit, page divisée par ce fond, zones sombres
+  touchant le bord (table) blanchies. Déclenchée seulement si l'éclairage est inégal.
+- **Deux lectures, la meilleure gardée** : un bandeau foncé à texte blanc ressemble à une ombre et serait effacé. Coût : le double de
+  temps, sur ces pages seulement.
+- **Contre-lecture du RIB** : seuil noir / blanc 210 au lieu de 165 sur ces seules pages (encre pâle) : 3 → 12 RIB justes sur 12.
+- **Pièces déjà lues** : la confiance de l'OCR ne les trahit pas (page lue à moitié à 95 %) ; l'image est donc regardée en petit
+  (≈ 10 à 25 ms), une seule fois, au prochain traitement du dossier (`engine.light_stale`, marque `lightv` dans le cache). Schéma inchangé.
+- **Mesure** : niveau « photo_ombre » ajouté au banc (contrôlé sur Windows) : 39 % → 100 %, 6 valeurs fausses → 0 ; autres niveaux
+  inchangés. Limite : l'arabe photographié à l'ombre passe de 0 à environ 50 % de mots exacts ; il reste à vérifier à l'œil.

@@ -1,5 +1,14 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.36.0 — les photos prises à l'ombre sont mieux lues
+- **Photos de téléphone avec une ombre** : l'éclairage est corrigé avant la lecture, et la table autour de la feuille est ignorée.
+  Vaut aussi pour les cartes très teintées et les pages à colonne de couleur.
+- **Sans risque pour les autres pages** : un scan normal est lu exactement comme avant. Une page concernée est lue des deux façons ;
+  la nouvelle lecture n'est gardée que si elle donne plus de texte sûr.
+- **Pièces déjà importées** : celles qui ont une ombre sont repérées et relues une fois quand leur dossier est retraité. Vos
+  corrections et validations sont gardées. Pour en profiter partout, utilisez « Tout relancer » dans Traitement OCR.
+- **La pièce affichée ne change pas** : la correction sert seulement à la lecture.
+
 ## 3.35.0 — les fiches en double sont cherchées en permanence
 - **Toutes les fiches sont comparées entre elles**, à tout moment, et plus seulement les « nouveaux » d'un import : même nom, nom très
   proche, même numéro. Les doublons créés par d'anciens imports apparaissent donc aussi.

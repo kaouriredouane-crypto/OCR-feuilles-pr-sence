@@ -144,6 +144,24 @@ def text_layer_stale(pages, name, data):
     return False
 
 
+def light_stale(pages, name, data):
+    """3.36 (D-154) : pages lues par l'OCR avant la correction de l'éclairage. L'image est regardée en petit (sans OCR) :
+    True si une page a une ombre → le fichier est relu ; sinon les pages sont marquées à jour (lightv) et False.
+    La confiance de l'OCR ne suffit pas : une page à moitié dans l'ombre est lue à moitié, avec 95 % de confiance."""
+    from .reader import LIGHT_VERSION, shaded
+    old = [p for p in pages if isinstance(p, dict) and p.get("method") == "ocr" and p.get("lightv") != LIGHT_VERSION]
+    if not old:
+        return False
+    try:
+        if shaded(name, data, [p.get("page") or 0 for p in old]):
+            return True
+    except Exception:
+        pass                                   # image illisible ici : on garde la lecture existante
+    for p in old:
+        p["lightv"] = LIGHT_VERSION
+    return False
+
+
 def _worker_init(tessdata):
     from . import reader
     reader.set_tessdata(tessdata)
@@ -179,7 +197,7 @@ def read_all(source, keys_names, tessdata, progress=None, workers=None):
             try:
                 with open(cpath, encoding="utf-8") as fh:
                     cached = json.load(fh)
-                if not _needs_sig(cached) and not text_layer_stale(cached, name, data):
+                if not (_needs_sig(cached) or text_layer_stale(cached, name, data) or light_stale(cached, name, data)):
                     results[key] = cached
                     continue
             except Exception:

@@ -4,6 +4,7 @@ Tout fonctionne hors ligne. Chaque page produit un dict :
   {"text", "method" ("texte"|"ocr"), "conf" (0-100), "page", "rot", "skew", "script", "lines", "zones"}
 "skew" = inclinaison corrigée avant lecture, en degrés (3.9, D-115) : la page lue = _rotate(_straighten(_prepare(image),
 skew), rot) ; la visionneuse refait le même calcul pour que les zones surlignées tombent au bon endroit.
+"light" = éclairage inégal corrigé avant lecture (3.36, D-154) ; l'image gardée ("image") reste l'originale, en couleur.
 "lines" = liste de lignes OCR avec boîtes de mots (pour lire les zones manuscrites).
 """
 import io
@@ -11,7 +12,7 @@ import os
 import re
 import statistics
 
-from PIL import Image, ImageFilter, ImageOps, ImageStat
+from PIL import Image, ImageDraw, ImageFilter, ImageMath, ImageOps, ImageStat
 
 DPI = 300
 MIN_TEXT_CHARS = 40          # en dessous : la page PDF est considérée comme scannée
@@ -84,6 +85,77 @@ def _straighten(img, skew):
     return img.rotate(skew, resample=Image.BICUBIC, expand=True, fillcolor="white" if img.mode == "RGB" else 255)
 
 
+# Éclairage inégal (3.36, D-154 ; accord de l'utilisateur du 26/12/2026) : photo de téléphone avec une ombre. Tesseract
+# sépare l'encre du papier avec un seuil unique pour toute la page : côté sombre, tout devient noir. On estime le papier
+# (le plus clair autour de chaque point, lissé) et on divise la page par ce fond. Sans numpy. Une page éclairée
+# normalement n'est pas touchée : sa lecture reste identique.
+LIGHT_VERSION = 1
+LIGHT_RATIO = 0.75           # papier sombre / papier clair (10 % et 90 % de la page) : au-dessus, rien à corriger
+
+
+def even_light(img):
+    """Page en gris à l'éclairage uniforme, même taille ; None si l'éclairage est déjà régulier."""
+    g = img.convert("L")
+    k = max(g.size) / 220                      # même calcul quelle que soit la résolution (contrôle rapide : shaded)
+    small = g.resize((max(1, round(g.width / k)), max(1, round(g.height / k))), Image.BOX)
+    paper = small.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(6))
+    hist, n = paper.histogram(), paper.width * paper.height
+    dark = light = None
+    seen = 0
+    for level, count in enumerate(hist):
+        seen += count
+        if dark is None and seen >= n * 0.1:
+            dark = level
+        if seen >= n * 0.9:
+            light = level
+            break
+    if not light or dark / light >= LIGHT_RATIO:
+        return None
+    flat = ImageMath.lambda_eval(lambda a: a["convert"](a["min"](a["g"] * 255 / a["max"](a["p"], 1), 255), "L"),
+                                 g=g, p=paper.resize(g.size, Image.BILINEAR))
+    return _erase_table(flat, small.size)
+
+
+def _erase_table(flat, size):
+    """Blanchit ce qui entoure la feuille (table, sol) : les zones sombres qui touchent le bord de la photo. Sinon ce
+    cadre fait prendre toute la page pour une illustration, et rien n'est lu."""
+    m = flat.resize(size, Image.BOX).filter(ImageFilter.MaxFilter(5))        # les lignes de texte disparaissent, pas la table
+    m = m.point(lambda p: 0 if p < 225 else 255).filter(ImageFilter.MinFilter(7))
+    w, h = m.size
+    px = m.load()
+    for x, y in [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]:
+        if px[x, y] == 0:
+            ImageDraw.floodfill(m, (x, y), 128)
+    table = m.point(lambda p: 255 if p == 128 else 0).resize(flat.size, Image.NEAREST)
+    flat.paste(255, (0, 0), table)
+    return flat
+
+
+def shaded(name, data, pages):
+    """Vrai si une des pages (lues par l'OCR avant la 3.36) a un éclairage inégal : regardée en petit, sans OCR."""
+    ext = os.path.splitext(name)[1].lower()
+    if ext == ".pdf":
+        import fitz
+        doc = fitz.open(stream=data, filetype="pdf")
+        for n in pages:
+            if 0 < n <= len(doc):
+                pix = doc[n - 1].get_pixmap(dpi=40, colorspace=fitz.csGRAY)
+                if even_light(Image.frombytes("L", (pix.width, pix.height), pix.samples, "raw", "L", pix.stride)):
+                    return True
+        return False
+    if ext == ".docx":
+        import docx
+        blobs = [rel.target_part.blob for rel in docx.Document(io.BytesIO(data)).part.rels.values() if "image" in rel.reltype]
+    else:
+        blobs = [data]
+    for blob in blobs:
+        img = Image.open(io.BytesIO(blob))
+        img.draft("L", (440, 440))             # JPEG : décodage réduit, bien plus rapide
+        if even_light(img):
+            return True
+    return False
+
+
 def _osd(img):
     """Orientation + écriture (Latin/Arabic). Renvoie (rotation_a_appliquer, script, conf)."""
     import tesserocr
@@ -103,7 +175,7 @@ def _osd(img):
 def _rotate(img, deg):
     # orient_deg = angle dont la page est tournée (sens antihoraire) : on corrige
     if deg in (90, 180, 270):
-        return img.rotate(deg, expand=True, fillcolor="white")
+        return img.rotate(deg, expand=True, fillcolor="white" if img.mode == "RGB" else 255)
     return img
 
 
@@ -180,10 +252,9 @@ def ocr_digits(img):
     return out
 
 
-def ocr_image(img):
-    """OCR complet d'une image. Essaie la page telle quelle, puis la rotation proposée par
-    l'OSD, puis (si la lecture reste mauvaise) les autres rotations ; garde la meilleure."""
-    img = _prepare(img)
+def _read_best(img):
+    """Redresse puis lit une image : essaie la page telle quelle, puis la rotation proposée par l'OSD, puis (si la
+    lecture reste mauvaise) les autres rotations ; garde la meilleure."""
     skew = skew_angle(img)
     img = _straighten(img, skew)
     osd_rot, script, osd_conf = _osd(img)
@@ -209,8 +280,26 @@ def ocr_image(img):
             if best[0] >= 80:
                 break
     conf, text, lines, im = best
-    return {"text": text, "conf": round(conf, 1), "method": "ocr", "rot": best_rot, "skew": skew, "img_size": list(im.size),
-            "script": script, "lines": lines, "image": im}
+    return {"text": text, "conf": round(conf, 1), "rot": best_rot, "skew": skew, "script": script, "lines": lines, "image": im}
+
+
+def _sure_text(r):
+    """Quantité de texte lu avec assurance (caractères des mots d'au moins 2 lettres, confiance ≥ 60)."""
+    return sum(len(w["t"]) for ln in r["lines"] for w in ln["words"] if w["c"] >= 60 and len(w["t"]) >= 2)
+
+
+def ocr_image(img):
+    """OCR complet d'une image. Page à l'éclairage inégal (3.36) : lue telle quelle ET corrigée ; la lecture corrigée
+    n'est gardée que si elle donne plus de texte sûr (un en-tête blanc sur bandeau foncé, lui, se lit sans correction)."""
+    img = _prepare(img)
+    r = _read_best(img)
+    flat = even_light(img)
+    if flat:
+        c = _read_best(flat)
+        if _sure_text(c) > _sure_text(r):
+            # "image" : l'originale en couleur (encre, signatures) ; "flat" : l'image lue, pour la contre-lecture du RIB
+            r = {**c, "light": True, "flat": c["image"], "image": _rotate(_straighten(img, c["skew"]), c["rot"])}
+    return {**r, "method": "ocr", "img_size": list(r["image"].size), "lightv": LIGHT_VERSION}
 
 
 # ---------------------------------------------------------------- fichiers ---
@@ -305,14 +394,16 @@ def _add_rib(r):
     import tesserocr
     from .rib import has_hint
     r["ribv"] = RIB_VERSION
-    img = r.get("image")
+    flat = r.pop("flat", None)                           # page à l'ombre : la contre-lecture aussi sur l'image corrigée
+    img = flat or r.get("image")
+    ink = 210 if flat else 165                         # encre plus pâle sur une photo ; papier déjà blanchi
     if img is None or not has_hint(r.get("text", "")):
         return
     try:
         g = img.convert("L")
         if max(g.size) < 3000:
             g = g.resize((g.size[0] * 3 // 2, g.size[1] * 3 // 2), Image.LANCZOS)
-        g = g.point(lambda p: 255 if p > 165 else 0)
+        g = g.point(lambda p: 255 if p > ink else 0)
         api = _api("eng", tesserocr.PSM.SINGLE_BLOCK)
         api.SetImage(g)
         r["alt_text"] = api.GetUTF8Text() or ""
