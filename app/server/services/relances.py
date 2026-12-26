@@ -16,7 +16,13 @@ from .overrides import CONTRAT_CHOICES
 LANGS = ("fr", "ar", "en")
 LANG_LABELS = {"fr": "Français", "ar": "العربية", "en": "English"}
 DEFAULTS = {"signataire": "Le Service des ressources humaines", "entete": "", "ville": "", "delai": 8,
-            "langs": ["fr"], "escalade": 2}
+            "langs": ["fr"], "escalade": 2,
+            # 3.37 (D-155) : relance à la scolarité (état des pièces manquantes), qui relance elle-même les enseignants
+            "scolarite_nom": "Service de la scolarité", "scolarite_email": "", "delai_scolarite": 8,
+            "organisation": "departement"}
+SCOLARITE = "scolarite"                       # canal d'une relance passée par la scolarité
+ORGANISATIONS = {"departement": "Un état, par département", "fichiers": "Un fichier par département",
+                 "alpha": "Une seule liste de A à Z"}
 EMPTY = ("", "Non", None)
 
 # libellés des pièces demandées ({annee} = année universitaire en cours)
@@ -100,17 +106,23 @@ def settings(db):
 
 def save_settings(db, body):
     s = settings(db)
-    for k in ("signataire", "entete", "ville"):
+    for k in ("signataire", "entete", "ville", "scolarite_nom", "scolarite_email"):
         if k in body:
             s[k] = str(body[k] or "").strip()[:500]
-    if "delai" in body:
-        try:
-            d = int(body["delai"])
-        except (TypeError, ValueError):
-            raise ValueError("Délai de réponse : un nombre de jours est attendu.") from None
-        if not 1 <= d <= 90:
-            raise ValueError("Délai de réponse : entre 1 et 90 jours.")
-        s["delai"] = d
+    s["scolarite_nom"] = s["scolarite_nom"] or DEFAULTS["scolarite_nom"]
+    for k, what in (("delai", "Délai de réponse"), ("delai_scolarite", "Délai de réponse de la scolarité")):
+        if k in body:
+            try:
+                d = int(body[k])
+            except (TypeError, ValueError):
+                raise ValueError(f"{what} : un nombre de jours est attendu.") from None
+            if not 1 <= d <= 90:
+                raise ValueError(f"{what} : entre 1 et 90 jours.")
+            s[k] = d
+    if "organisation" in body:
+        if body["organisation"] not in ORGANISATIONS:
+            raise ValueError("Organisation de l'état inconnue.")
+        s["organisation"] = body["organisation"]
     if "escalade" in body:                    # 3.25 (D-134) : « sans réponse » après n relances (0 = jamais)
         try:
             n = int(body["escalade"])
@@ -133,8 +145,13 @@ def check_langs(langs):
 
 
 # ----------------------------------------------------------------------- pièces à fournir
+ALL_PIECES = ["CIN", "CV", "Diplôme", "Contrat", "Attestation Ordre/travail", "RIB"]
+
+
 def _missing(notes):
     for n in notes or []:
+        if n.startswith("AUCUN FICHIER"):         # 3.37 (D-155) : dossier vide, tout est à fournir
+            return list(ALL_PIECES)
         if n.startswith("Pièces manquantes : "):
             return [x.strip() for x in n.split(" : ", 1)[1].split(",") if x.strip()]
     return []
@@ -206,6 +223,7 @@ def history(db, tid, current):
     for r in db.q("SELECT * FROM relance WHERE teacher_id=? ORDER BY created_at DESC, id DESC", (tid,)):
         st, left = state_of(r, current)
         out.append({"id": r["id"], "at": r["created_at"], "le": _fr(r["created_at"]), "channel": r["channel"],
+                    "ref": etat_ref(r)[0],
                     "langs": r["langs"].split(","), "items": loads(r["items_json"], []), "left": left,
                     "due": _fr(r["due_date"]), "state": st, "n": ranks.get(r["id"], 1)})
     return out
@@ -220,6 +238,14 @@ STAGES = {
     "attente": "En attente",
     "sans_reponse": "Sans réponse",
 }
+
+
+def etat_ref(rel):
+    """(n° de l'état, année universitaire, périmètre) d'une relance passée par la scolarité ; vides pour les autres."""
+    if rel["channel"] != SCOLARITE:
+        return "", "", ""
+    num, annee, per = ((rel["comment"] or "").split(" | ", 2) + ["", ""])[:3]
+    return num, annee, per
 
 
 def _t(ts):
@@ -249,7 +275,8 @@ def _cycles(rels, c0, vals):
         if b != start:
             start, cur = b, []
         cur.append(r)
-        ranks[r["id"]] = len(cur)
+        # rang par destinataire (3.37) : l'enseignant ne lit pas « relance n° 2 » s'il n'a jamais été relancé directement
+        ranks[r["id"]] = sum(1 for x in cur if (x["channel"] == SCOLARITE) == (r["channel"] == SCOLARITE))
     last = _t(rels[-1]["created_at"]) if rels else ""
     if not rels or any(v >= last for v in marks) or (c0 and last <= c0):
         cur = []
@@ -306,7 +333,12 @@ def follow(db, rows, today=None):
             stage = "retard" if late else "attente"
         if stage in ("partielle", "retard") and esc and len(cyc) >= esc and late:
             stage = "sans_reponse"
+        direct = [r for r in cyc if r["channel"] != SCOLARITE]
+        scol = [r for r in cyc if r["channel"] == SCOLARITE]
         out[tid] = {"stage": stage, "label": STAGES[stage], "rang": len(cyc), "premiere": _fr(cyc[0]["created_at"]),
+                    "canal": rel["channel"], "etat": etat_ref(rel)[0],
+                    "rang_direct": len(direct), "premiere_direct": _fr(direct[0]["created_at"]) if direct else "",
+                    "rang_scolarite": len(scol), "premiere_scolarite": _fr(scol[0]["created_at"]) if scol else "",
                     "last": _fr(rel["created_at"]), "due": _fr(rel["due_date"]),
                     "due_iso": rel["due_date"], "asked": asked, "left": left,
                     "received": len(got)}
@@ -317,15 +349,16 @@ def priority_ids(db):
     """Dossiers relancés dont le cycle est en cours : lus avant les autres (D-134)."""
     c0, vals = _bounds(db)
     rels = {}
-    for r in db.q("SELECT id, teacher_id, created_at FROM relance ORDER BY created_at, id"):
+    for r in db.q("SELECT id, teacher_id, created_at, channel FROM relance ORDER BY created_at, id"):
         rels.setdefault(r["teacher_id"], []).append(r)
     return {tid for tid, lst in rels.items() if _cycles(lst, c0, vals.get(tid, []))[1]}
 
 
 def rank_info(db, rows):
-    """{enseignant: (rang de la prochaine relance, date de la première du cycle)} pour les lettres."""
+    """{enseignant: (rang de la prochaine relance directe, date de la première du cycle)} pour les lettres et courriels
+    (les relances passées par la scolarité n'y comptent pas : l'enseignant n'a pas reçu de lettre)."""
     f = follow(db, rows)
-    return {tid: (x["rang"] + 1, x["premiere"]) for tid, x in f.items()}
+    return {tid: (x["rang_direct"] + 1, x["premiere_direct"]) for tid, x in f.items()}
 
 
 def sans_reponse_found(db, tids=None):
@@ -354,19 +387,21 @@ def last_by_teacher(db):
 
 def summary_text(rel, current):
     st, _left = state_of(rel, current)
-    return f"Relancé le {_fr(rel['created_at'])} ({st})"
+    what = "Signalé à la scolarité" if rel["channel"] == SCOLARITE else "Relancé"
+    return f"{what} le {_fr(rel['created_at'])} ({st})"
 
 
-def record(db, tids, items_by_tid, langs, channel, today=None):
+def record(db, tids, items_by_tid, langs, channel, today=None, comment=None):
     """Une ligne par enseignant relancé. À appeler dans une opération du journal (annulable)."""
     s = settings(db)
     today = today or dt.date.today()
-    due = (today + dt.timedelta(days=int(s["delai"]))).isoformat()
+    due = (today + dt.timedelta(days=int(s["delai_scolarite" if channel == SCOLARITE else "delai"]))).isoformat()
     ts = now_iso()
     with db.tx() as c:
         for tid in tids:
-            c.execute("INSERT INTO relance(teacher_id, created_at, channel, langs, items_json, due_date) "
-                      "VALUES (?,?,?,?,?,?)", (tid, ts, channel, ",".join(langs), dumps(items_by_tid[tid]), due))
+            c.execute("INSERT INTO relance(teacher_id, created_at, channel, langs, items_json, due_date, comment) "
+                      "VALUES (?,?,?,?,?,?,?)",
+                      (tid, ts, channel, ",".join(langs), dumps(items_by_tid[tid]), due, comment))
     return due
 
 
@@ -462,7 +497,7 @@ def letters_pdf(db, batch, langs, today=None):
     """batch = [(teacher, items)] → un PDF (A4 portrait), une page par enseignant et par langue."""
     import fitz
 
-    from .pdf import CSS
+    from .pdf import CSS, place_page
     ctx = _ctx(db, today)
     parts = [_letter_html(t, items, lg, ctx) for t, items in batch for lg in langs]
     out = io.BytesIO()
@@ -474,7 +509,7 @@ def letters_pdf(db, batch, langs, today=None):
         more = 1
         while more:
             dev = w.begin_page(mb)
-            more, _ = story.place(where)
+            more = place_page(story, where)
             story.draw(dev)
             w.end_page()
     w.close()
@@ -565,13 +600,21 @@ def emails(db):
     return out
 
 
-def to_do(db, filters=None, today=None):
+def unread(row, arrivals):
+    """Pièces arrivées après la dernière lecture du dossier : « manquant » n'est pas encore certain."""
+    a = arrivals.get(row["id"])
+    return bool(a) and _t(row.get("traite_le")) < max(a)
+
+
+def to_do(db, filters=None, today=None, rows=None):
     """Dossiers traités, non validés (ou validés l'an dernier : D-132), avec au moins une pièce à fournir, ou dont la
     relance a reçu une réponse à revoir ; suivi du cycle de relances en cours (D-134)."""
     from .results import grid_rows
-    rows = grid_rows(db, dict(filters or {}, with_si=False))
+    if rows is None:
+        rows = grid_rows(db, dict(filters or {}, with_si=False))
     fol = follow(db, rows, today)
     mails = emails(db)
+    arr = _arrivals(db)
     from .year_close import current_closure
     clo = current_closure(db)
     out = []
@@ -592,5 +635,8 @@ def to_do(db, filters=None, today=None):
                     "due": f["due"] if f else None, "due_iso": f["due_iso"] if f else None,
                     "state": st, "stage": f["stage"] if f else None,
                     "stage_label": f["label"] if f else None, "rang": f["rang"] if f else 0,
-                    "premiere": f["premiere"] if f else None, "received": f["received"] if f else 0})
+                    "premiere": f["premiere"] if f else None, "received": f["received"] if f else 0,
+                    "canal": f["canal"] if f else None, "etat": f["etat"] if f else "",
+                    "rang_direct": f["rang_direct"] if f else 0, "rang_scolarite": f["rang_scolarite"] if f else 0,
+                    "non_lu": unread(r, arr)})
     return out

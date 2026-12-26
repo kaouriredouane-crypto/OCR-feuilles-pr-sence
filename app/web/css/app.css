@@ -965,3 +965,22 @@ button.chip.active { background: var(--primary); color: var(--surface); }
 .dup-list td { vertical-align: top; }
 .badge.doublon { background: #fdecc8; color: #7a3e00; border-color: #e0a24a; font-weight: 700; }
 .sx-shared summary { cursor: pointer; }
+
+/* 3.37 (D-155) : parcours de campagne, relance de la scolarité */
+.camp-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; }
+.camp-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .8rem; }
+.camp-step { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; padding: 1rem; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); }
+.camp-step.cur { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.camp-step h3 { margin: .2rem 0 0; font-size: 1.02rem; } .camp-step p { margin: 0; }
+.camp-left { font-weight: 600; } .camp-step.ok .camp-left { font-weight: 400; color: var(--muted); }
+.camp-num { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border-strong); font-weight: 700; }
+.camp-step.cur .camp-num { background: var(--primary); border-color: var(--primary); color: #fff; }
+.camp-step.ok .camp-num { background: var(--ok); border-color: transparent; color: var(--ok-text); }
+.camp-links { margin: 0; padding-left: 1.1rem; font-size: .88em; }
+.camp-step .btn { margin-top: auto; }
+.rl-dests { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: .7rem; margin-bottom: .8rem; }
+.rl-destopt { display: flex; gap: .6rem; align-items: flex-start; padding: .8rem 1rem; border: 1px solid var(--border-strong); border-radius: 12px; cursor: pointer; }
+.rl-destopt.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.rl-destopt b, .rl-destopt span.muted { display: block; }
+.rl-scope { max-width: 26rem; } .rl-tools { margin-top: .6rem; }
+.rl-etats td { vertical-align: top; } .rl-etats td.nowrap button + button { margin-left: .3rem; }

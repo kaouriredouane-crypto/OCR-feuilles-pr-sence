@@ -171,16 +171,18 @@ def reminders(db, relance_items=None, today=None, has_data=True):
     groups = {}
     for x in relance_items or []:
         if x.get("stage") in ("attente", "retard") and x.get("due_iso"):
-            groups.setdefault(x["due_iso"], []).append(x)
-    for due, lst in sorted(groups.items()):
+            groups.setdefault((x["due_iso"], x.get("canal") == "scolarite"), []).append(x)
+    for (due, scol), lst in sorted(groups.items()):
         days = (dt.date.fromisoformat(due) - today).days
         if days > s["lead"]:
             continue
         n = len(lst)
         names = ", ".join(f"{x['nom']} {x['prenom']}" for x in lst[:3]) + (f" et {n - 3} autre(s)" if n > 3 else "")
         out.append({"kind": "relance", "level": "ko" if days < 0 else "av", "date": due, "days": days,
-                    "title": f"Échéance de {n} relance(s)", "detail": names,
-                    "href": "#/relances?vue=suivante" if days < 0 else "#/relances"})
+                    "title": (f"Réponse de la scolarité attendue pour {n} enseignant(s)" if scol
+                              else f"Échéance de {n} relance(s)"), "detail": names,
+                    "href": ("#/relances?dest=scolarite" + ("&vue=suivante" if days < 0 else "")) if scol
+                    else ("#/relances?vue=suivante" if days < 0 else "#/relances")})
     if has_data:
         b = backup_state(db, today)
         if b["last"] is None:

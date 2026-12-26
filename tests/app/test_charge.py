@@ -110,3 +110,28 @@ def test_sauvegarde_automatique_rapide(charge):
     mo = os.path.getsize(p) / 1e6
     print(f"sauvegarde automatique : {mo:.1f} Mo en {t:.2f} s")
     assert t < 10 and st.db.changes == 0
+
+
+def test_parcours_et_etat_pour_la_scolarite(charge):
+    """3.37 (D-155) : parcours de l'Accueil et état de toute la base, au volume de production."""
+    from server.services import campaign, relance_scolarite
+    db = charge[0].db
+    c, t = _t(campaign.steps, db, {})
+    print("parcours", round(t, 2))
+    assert c["total"] >= 4000 and t < 5, t
+    num, t = _t(relance_scolarite.create, db, {})
+    print("état créé", round(t, 2))
+    assert t < 5, t
+    doc = relance_scolarite.load(db, num)
+    for fmt in ("xlsx", "pdf"):
+        d, t = _t(relance_scolarite.build_file, db, *doc, fmt, "departement")
+        print(fmt, len(doc[1]), "lignes", round(t, 2))
+        assert t < 60, t
+    import fitz
+    pdf = fitz.open(stream=d[0], filetype="pdf")
+    text = " ".join(" ".join(p.get_text() for p in pdf).split())
+    print("pages", pdf.page_count)
+    assert all(x["nom"] in text for x in doc[1])                    # aucun enseignant perdu entre deux pages
+    _h, t = _t(relance_scolarite.history, db)
+    print("historique", round(t, 2))
+    assert t < 5, t

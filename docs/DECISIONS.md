@@ -1560,3 +1560,24 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   (≈ 10 à 25 ms), une seule fois, au prochain traitement du dossier (`engine.light_stale`, marque `lightv` dans le cache). Schéma inchangé.
 - **Mesure** : niveau « photo_ombre » ajouté au banc (contrôlé sur Windows) : 39 % → 100 %, 6 valeurs fausses → 0 ; autres niveaux
   inchangés. Limite : l'arabe photographié à l'ombre passe de 0 à environ 50 % de mots exacts ; il reste à vérifier à l'œil.
+
+### D-155 — Parcours de campagne et relance de la scolarité (3.37.0, réponses de l'utilisateur du 26/12/2026)
+- **Demande** : l'utilisateur relance surtout la scolarité, qui relance les enseignants. La relance directe reste en option.
+- **Choix de l'utilisateur** : organisation de l'état au choix et réglable (par département, un fichier par département, A à Z) ;
+  aucune coordonnée d'enseignant ; délai de 8 jours, réglable à part (`delai_scolarite`) ; un nouvel état reprend tout ce qui manque.
+- **Aucun changement de schéma** : une ligne `relance` par enseignant cité, canal `scolarite`, `comment` = « n° | année | périmètre ».
+  Le cycle de D-134 s'applique tel quel (réception, lecture en priorité, partielle, retard, sans réponse, validation).
+- **Numéro** « ES-AAAA-NNN » : le compteur avance hors du journal ; le n° d'un état annulé n'est jamais repris, car il a pu circuler.
+  Un état est reproduit depuis ses lignes : même contenu, quels que soient le format et l'organisation demandés ensuite.
+- **Rang par destinataire** : une première lettre à un enseignant signalé seulement à la scolarité n'est pas « relance n° 2 ».
+  Le seuil « sans réponse » compte, lui, toutes les relances du cycle.
+- **Dossier sans aucun fichier** : le moteur note « AUCUN FICHIER » sans détailler les pièces, et le dossier manquait donc aux
+  relances. Toutes les pièces sont maintenant demandées, l'autorisation selon le verdict habituel. Règles du moteur inchangées.
+- **Pièces reçues non lues** : dossier écarté de l'état et compté à part (réclamer une pièce déjà arrivée serait une erreur).
+- **Parcours** (`services/campaign.py`) : six étapes comptées à l'instant, rien n'est enregistré. Son choix de période est celui du
+  filtre global : la liste ouverte contient les dossiers comptés. Nouvel indicateur « À vérifier puis valider » (`a_verifier`) :
+  dossier lu à qui rien ne manque, pas encore validé, ou à revalider.
+- **PDF : lignes perdues au changement de page** (défaut trouvé en testant l'état) : MuPDF 1.26 pose parfois deux pages de contenu
+  l'une sous l'autre quand les lignes d'un tableau ont des hauteurs différentes ; la seconde sort de la feuille, sans erreur. Le
+  débordement est détecté et la page reposée un peu moins haute (`pdf.place_page`, tous les PDF). Essais fictifs : environ la moitié
+  des documents touchés avant, 0 sur 3 058 après ; état de paiement (lignes courtes) : 0 sur 120 avant comme après.

@@ -3,6 +3,7 @@
 import { api, h, put, dateFR, dateTimeFR, duration, icon } from "../core.js";
 import { springCount, deltaChip, showDelta, emptyState } from "../motion.js";
 import { homeCard as deadlinesCard } from "./echeances.js";
+import { campaignSection } from "./campagne.js";
 
 let timer;
 export function leave() { clearTimeout(timer); }
@@ -52,7 +53,7 @@ const SHORTCUTS = [
   ["#/operations", "undo", "Journal des opérations", "Annuler, rétablir ou modifier une action"],
 ];
 
-export async function render(main) {
+export async function render(main, ctx = {}) {
   let d;
   try { d = await api("/home"); } catch (e) { put(main, h("div.card", h("p", e.message))); return; }
   const hi = hello();
@@ -114,8 +115,8 @@ export async function render(main) {
       h("span.tl-when", dateTimeFR(o.at)), h("span.tl-kind", o.kind), h("span.tl-label", o.label)))),
     h("a.home-more", { href: "#/operations" }, "Tout le journal des opérations →")) : null;
 
-  const deadlines = deadlinesCard(d.echeances, () => render(main));     // 3.26 (D-135) : échéances proches ou dépassées
-  put(main, h("div.home", heroEl, live, deadlines, rings, todoEl, h("div.home-split", insightsEl, recent), shortcuts,
+  const deadlines = deadlinesCard(d.echeances, () => render(main, ctx));     // 3.26 (D-135) : échéances proches ou dépassées
+  put(main, h("div.home", heroEl, live, deadlines, d.total ? campaignSection(d.todo, ctx.refreshFilters) : null, rings, todoEl, h("div.home-split", insightsEl, recent), shortcuts,
     h("p.home-foot", h("span", "100 % local"), h("span", "chiffré"), h("span", "réversible"))));
 
   // suivi en direct du traitement OCR (texte seulement : la page ne bouge pas)
