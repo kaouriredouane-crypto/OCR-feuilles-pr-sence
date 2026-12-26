@@ -1581,3 +1581,17 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   l'une sous l'autre quand les lignes d'un tableau ont des hauteurs différentes ; la seconde sort de la feuille, sans erreur. Le
   débordement est détecté et la page reposée un peu moins haute (`pdf.place_page`, tous les PDF). Essais fictifs : environ la moitié
   des documents touchés avant, 0 sur 3 058 après ; état de paiement (lignes courtes) : 0 sur 120 avant comme après.
+
+### D-156 — Lecture plus rapide et temps restant plus juste (3.38.0, accord de l'utilisateur du 26/12/2026)
+- **Mesure d'abord** (corpus fictif) : une page demande 1,6 à 2,6 s, dont environ la moitié dans Tesseract. Le rendu d'une page de PDF
+  passait par un fichier PNG écrit puis relu (≈ 0,2 s) : supprimé (`reader._page_image`). Image identique au point près ; lectures
+  identiques à l'octet près sur 24 documents (9 niveaux de qualité). Gain de temps processeur : ≈ 10 % sur un scan, non net sur une photo.
+- **Lectures en parallèle conseillées** (`ocr_speed.advised_workers`) : jamais moins qu'avant ; au-delà de 4 cœurs, cœurs − 2, 8 au plus,
+  environ 1 Go de mémoire par lecture (0,9 Go mesuré) après 4 Go gardés pour le PC. Le gain au-delà de 4 lectures n'a pas pu
+  être mesuré ici (machine d'essai à 4 cœurs). Un nombre choisi par l'utilisateur n'est jamais remplacé.
+- **Réglage appliqué à chaud** : les lectures en cours se terminent, puis la réserve de processus est reconstruite.
+- **Temps restant** (`ocr_speed.Speed`) : durée moyenne des fichiers comparables (type, taille à un facteur 4 près) de CE traitement,
+  divisée par le parallélisme observé. Pauses exclues ; un trou de plus de 30 s (veille) compte pour 30 s. Rien n'est enregistré.
+- **Fichiers à lire** : recomptés au démarrage du traitement, un contenu partagé par deux dossiers compte une fois.
+- **Écarté** : lire les cartes d'abord à l'endroit quand l'orientation détectée est douteuse. Gain estimé sous 10 %, mais cela
+  toucherait aux règles de lecture.

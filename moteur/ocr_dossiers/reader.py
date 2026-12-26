@@ -320,6 +320,15 @@ def invisible_layer(page):
         return False
 
 
+def _page_image(page, dpi):
+    """Page PDF en image. Les points passent directement de MuPDF à Pillow (3.38, D-156) : même image, au point près, que
+    par l'ancien détour (fichier PNG écrit puis relu), environ 0,2 s de moins par page."""
+    pix = page.get_pixmap(dpi=dpi)
+    if pix.n != 3 or pix.alpha:                          # cas imprévu : ancien chemin
+        return Image.open(io.BytesIO(pix.tobytes("png")))
+    return Image.frombytes("RGB", (pix.width, pix.height), pix.samples, "raw", "RGB", pix.stride)
+
+
 def read_pdf(data):
     import fitz
     pages = []
@@ -331,16 +340,14 @@ def read_pdf(data):
                   "rot": 0, "script": "", "lines": [], "sigv": SIG_VERSION, "ribv": RIB_VERSION}
             if _has_sig_hint(txt):
                 try:
-                    pix = page.get_pixmap(dpi=150)
-                    img = Image.open(io.BytesIO(pix.tobytes("png")))
+                    img = _page_image(page, 150)
                     pg["sig"] = signature_zones(img, _fitz_lines(page, 150 / 72))
                     pg["img_size"] = list(img.size)          # repère des coordonnées (rendu 150 dpi), D-019
                 except Exception:
                     pg["sig"] = []
             pages.append(pg)
             continue
-        pix = page.get_pixmap(dpi=DPI)
-        img = Image.open(io.BytesIO(pix.tobytes("png")))
+        img = _page_image(page, DPI)
         r = ocr_image(img)
         r["page"] = i + 1
         _add_sig(r)

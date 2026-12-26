@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.38.0 — lecture plus rapide et temps restant plus juste
+- **Davantage de lectures en même temps** sur les PC puissants : jusqu'à 8 au lieu de 4, selon les cœurs et la mémoire. Un PC à
+  4 cœurs garde le même réglage. Si vous aviez choisi un nombre vous-même, il est conservé : voyez la valeur conseillée dans
+  Paramètres › Général › « Lectures en parallèle ».
+- **Réglage pris en compte tout de suite**, même pendant un traitement : augmentez le soir, réduisez en journée.
+- **Pages scannées en PDF** : une conversion inutile a été supprimée. Les lectures obtenues sont exactement les mêmes.
+- **Temps restant** : il tient compte de la taille des fichiers qui restent. Les pauses, la veille du PC et les traitements
+  précédents ne le faussent plus. Il s'affiche aussi pendant un recalcul.
+- **« Fichiers à lire »** : un même fichier présent dans deux dossiers n'est plus compté deux fois.
+
 ## 3.37.0 — votre campagne en 6 étapes, et la relance de la scolarité
 - **Accueil, « Votre campagne »** : importer, régler les questions, lire, vérifier, relancer, exporter. Chaque étape montre ce qu'il
   reste et ouvre la bonne liste. Rien n'est bloquant. Périmètre au choix : toute la base, ou les actifs d'une période.

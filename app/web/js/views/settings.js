@@ -69,7 +69,7 @@ async function renderGeneral(body) {
       h("form.card", {
         onsubmit: async (e) => {
           e.preventDefault();
-          try { await api("/settings", { method: "PUT", body: { ocr_workers: Number(workers.value) } }); toast("Enregistré. Pris en compte au prochain lancement.", "ok"); }
+          try { await api("/settings", { method: "PUT", body: { ocr_workers: Number(workers.value) } }); toast("Enregistré. Pris en compte dès la fin des lectures en cours.", "ok"); }
           catch (err) { showError(err); }
         },
       }, h("h2", "Traitement OCR"),
