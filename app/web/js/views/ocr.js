@@ -68,7 +68,7 @@ function renderJob(j) {
     h("div.progress", { role: "progressbar", "aria-label": "Avancement de la lecture", "aria-valuenow": pcT, "aria-valuemin": 0, "aria-valuemax": 100 }, h("div", { style: `width:${pcT}%` })),
     h("p.small", `Fichiers à lire : ${j.files_done} / ${j.files_total} (les autres sont déjà en cache)`),
     h("div.progress", h("div", { style: `width:${pcF}%` })),
-    j.state === "en cours" ? h("p", "Temps restant estimé : ", h("b", duration(j.eta_seconds)), j.workers ? h("span.muted", ` – ${j.workers} lecture(s) en parallèle`) : null) : null,
+    j.state === "en cours" ? h("p", "Temps restant estimé : ", h("b", duration(j.eta_seconds)), j.workers ? h("span.muted", ` – ${j.workers} lecture(s) en parallèle`) : null, j.awake ? h("span.muted", " – mise en veille du PC empêchée") : null) : null,
     j.current && j.current.length ? h("p.small.muted", "En cours : " + j.current.map((c) => `${c.nom} ${c.prenom}`).join(", ")) : null,
     h("p.small.muted", `Lancé le ${dateTimeFR(j.created_at)}`, j.finished_at ? ` – terminé le ${dateTimeFR(j.finished_at)}` : ""),
     active ? h("div.row",

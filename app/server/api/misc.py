@@ -17,6 +17,7 @@ router = APIRouter()
 
 class SettingsIn(BaseModel):
     ocr_workers: int | None = None
+    ocr_sans_veille: bool | None = None
 
 
 def _audit_rows(action=None, q=None, du=None, au=None, limit=1000):
@@ -127,6 +128,7 @@ def migration_cancel():
 def settings():
     db = get_state().db
     return {"ocr_workers": db.get_setting("ocr_workers") or default_workers(), "default_workers": default_workers(),
+            "ocr_sans_veille": db.get_setting("ocr_sans_veille") is not False,
             "cpu_count": os.cpu_count(), "data_dir": paths.data_dir(), "version": paths.VERSION,
             "engine_version": C.VERSION, "min_password": MIN_PASSWORD}
 
@@ -143,6 +145,12 @@ def save(body: SettingsIn):
         if get_state().ocr:
             get_state().ocr.set_workers(body.ocr_workers)
         log_audit(db, "paramètre modifié", "settings", "ocr_workers", {"valeur": body.ocr_workers})
+    if body.ocr_sans_veille is not None:
+        from ..services import operations as OPS
+        with OPS.operation(db, "parametre", "Mise en veille pendant une lecture : "
+                           + ("empêchée" if body.ocr_sans_veille else "autorisée")):
+            db.set_setting("ocr_sans_veille", body.ocr_sans_veille)
+        log_audit(db, "paramètre modifié", "settings", "ocr_sans_veille", {"valeur": body.ocr_sans_veille})
     return settings()
 
 
