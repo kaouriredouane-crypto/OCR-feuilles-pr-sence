@@ -1,5 +1,12 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.39.0 — le PC ne se met plus en veille pendant une lecture
+- **Lecture en cours** : Windows ne met plus le PC en veille tout seul. À la fin, en pause ou si vous quittez l'application, la
+  veille redevient normale. L'écran peut s'éteindre comme d'habitude.
+- **Seulement quand le PC est branché**, pour ne pas vider la batterie. Fermer le capot d'un portable peut toujours le mettre en
+  veille : laissez-le ouvert.
+- **Au choix** : Paramètres › Général › Traitement OCR, case « Empêcher la mise en veille » (cochée au départ).
+
 ## 3.38.0 — lecture plus rapide et temps restant plus juste
 - **Davantage de lectures en même temps** sur les PC puissants : jusqu'à 8 au lieu de 4, selon les cœurs et la mémoire. Un PC à
   4 cœurs garde le même réglage. Si vous aviez choisi un nombre vous-même, il est conservé : voyez la valeur conseillée dans

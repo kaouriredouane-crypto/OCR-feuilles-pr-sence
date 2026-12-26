@@ -48,6 +48,10 @@ async function renderGeneral(body) {
   const n1 = h("input", { type: "password", id: "n1", autocomplete: "new-password" });
   const n2 = h("input", { type: "password", id: "n2", autocomplete: "new-password" });
   const workers = h("input", { type: "number", id: "wk", min: 1, max: 16, value: s.ocr_workers });
+  const awake = h("input", { type: "checkbox", id: "aw", checked: s.ocr_sans_veille, onchange: async () => {
+    try { await api("/settings", { method: "PUT", body: { ocr_sans_veille: awake.checked } }); toast("Enregistré.", "ok"); }
+    catch (err) { awake.checked = !awake.checked; showError(err); }
+  } });
   const portIn = h("input", { type: "number", id: "lp", min: 1024, max: 65535, value: port.configured, style: "width:8rem" });
   fill(body, h("div.grid2",
     h("form.card", {
@@ -75,7 +79,9 @@ async function renderGeneral(body) {
       }, h("h2", "Traitement OCR"),
         h("label.field", { for: "wk" }, "Lectures en parallèle",
           h("small", `Ce PC a ${s.cpu_count} cœurs ; conseillé : ${s.default_workers}. Plus = plus rapide mais PC plus chargé.`), workers),
-        h("button.primary", { type: "submit" }, "Enregistrer")),
+        h("button.primary", { type: "submit" }, "Enregistrer"),
+        h("label.check", { for: "aw", style: "margin-top:1rem" }, awake, " Empêcher la mise en veille du PC pendant une lecture"),
+        h("p.small.muted", "Seulement quand le PC est branché. L'écran peut s'éteindre. Fermer le capot d'un portable peut toujours le mettre en veille.")),
       h("form.card", {
         onsubmit: async (e) => {
           e.preventDefault();
