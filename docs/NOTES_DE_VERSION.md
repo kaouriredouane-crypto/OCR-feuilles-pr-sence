@@ -1,5 +1,20 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.37.0 — votre campagne en 6 étapes, et la relance de la scolarité
+- **Accueil, « Votre campagne »** : importer, régler les questions, lire, vérifier, relancer, exporter. Chaque étape montre ce qu'il
+  reste et ouvre la bonne liste. Rien n'est bloquant. Périmètre au choix : toute la base, ou les actifs d'une période.
+- **Relances, « Qui relancer ? »** : la scolarité (proposée d'abord) ou les enseignants directement, comme avant.
+- **État pour la scolarité** : un document numéroté avec chaque enseignant et ses pièces manquantes ou non conformes, en Excel ou PDF.
+  Organisation au choix : par département, un fichier par département, ou de A à Z. Ni CIN, ni RIB, ni coordonnées.
+- **Suivi adapté** : date limite propre à la scolarité (8 jours, réglable), réponses comptées pour chaque état, rappel sur l'Accueil.
+  L'état suivant reprend tout ce qui manque encore, avec le n° de relance et la date de la première demande.
+- **Dossiers sans aucun fichier** : ils apparaissent maintenant dans les relances, avec toutes les pièces à fournir. Avant, ils
+  n'y figuraient pas.
+- **Pièces reçues mais pas encore lues** : ces dossiers ne sont pas mis dans l'état ; l'application propose de lancer la lecture.
+- **Documents PDF de plusieurs pages** : dans certains tableaux aux lignes hautes, des lignes pouvaient disparaître au changement de
+  page. C'est corrigé pour tous les PDF. L'état de paiement n'a pas montré ce défaut dans nos essais (120 états fictifs).
+- **À régler une fois** : Paramètres › Relances, nom et adresse courriel de la scolarité, en-tête et signataire.
+
 ## 3.36.0 — les photos prises à l'ombre sont mieux lues
 - **Photos de téléphone avec une ombre** : l'éclairage est corrigé avant la lecture, et la table autour de la feuille est ignorée.
   Vaut aussi pour les cartes très teintées et les pages à colonne de couleur.

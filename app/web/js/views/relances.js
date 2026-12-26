@@ -2,20 +2,28 @@
 // lettres PDF / Word en français, arabe ou anglais (au choix à chaque relance), courriel prérempli, suivi à 8 jours.
 // Chaque relance est tracée (journal des opérations, annulable) ; elle ne modifie aucune valeur du dossier.
 // 3.25 (D-134) : boucle relance → réception → re-vérification (réponses à revoir, relance n° 2, sans réponse).
-import { api, h, fill, put, toast, showError, filterQuery, getFilters, modal, download, icon } from "../core.js";
+// 3.37 (D-155) : destinataire au choix — la scolarité (état des pièces manquantes, relance_scolarite.js) ou les enseignants.
+import { api, h, fill, put, toast, showError, filterQuery, getFilters, setFilters, modal, download, icon } from "../core.js";
 import { markShared, emptyState } from "../motion.js";
+import { etatTools, etatsCard } from "./relance_scolarite.js";
 
+const DEST = [["scolarite", "La scolarité", "Un état des pièces manquantes ; elle relance les enseignants"],
+  ["enseignants", "Les enseignants, directement", "Une lettre ou un courriel par enseignant"]];
+let dest = "scolarite";
+let periods = [];
+let refreshBar = null;     // met à jour le filtre global affiché en haut
 let data = null;
 let langs = null;          // langues choisies pour cette séance
-let show = "tous";         // tous | jamais | reponses | suivante | sans
+let show = "tous";         // tous | afaire | jamais | reponses | suivante | sans
 const picked = new Set();
-let listCard, toolCard;
+let listCard, toolCard, etats;
 
 const STATE_CLASS = { "en retard": "ko", "en attente": "av", "complète": "ok" };
 const STAGE_CLASS = { reponse: "ok", a_lire: "av", partielle: "av", retard: "ko", attente: "av", sans_reponse: "ko" };
-const VIEWS = [["tous", "Pièces à fournir"], ["jamais", "Jamais relancés"], ["reponses", "Réponses reçues – à revoir"],
+const VIEWS = [["tous", "Pièces à fournir"], ["afaire", "À relancer maintenant"], ["jamais", "Jamais relancés"], ["reponses", "Réponses reçues – à revoir"],
   ["suivante", "À relancer de nouveau"], ["sans", "Sans réponse"]];
-const inView = (x, v) => v === "tous" ? x.items.length > 0 : v === "jamais" ? !x.stage && x.items.length > 0
+const inView = (x, v) => v === "tous" ? x.items.length > 0
+  : v === "afaire" ? x.items.length > 0 && !x.non_lu && (!x.stage || ["partielle", "retard"].includes(x.stage)) : v === "jamais" ? !x.stage && x.items.length > 0
   : v === "reponses" ? ["reponse", "a_lire"].includes(x.stage)
     : v === "suivante" ? ["partielle", "retard"].includes(x.stage) : x.stage === "sans_reponse";
 
@@ -75,23 +83,27 @@ export async function mail(tid, lgs) {
 
 export const stateCell = (x) => x.stage
   ? h("span", h("span.rl-state." + STAGE_CLASS[x.stage], x.stage_label),
-    h("div.small.muted", (x.rang > 1 ? `Relance n° ${x.rang} le ${x.last} (1re le ${x.premiere})` : `Relancé le ${x.last}`) + `, échéance ${x.due}`),
+    h("div.small.muted", (x.canal === "scolarite" ? `Signalé à la scolarité le ${x.last} (état ${x.etat})` : `Relancé le ${x.last}`)
+      + (x.rang > 1 ? `, relance n° ${x.rang} (1re le ${x.premiere})` : "") + `, échéance ${x.due}`),
+    x.non_lu && x.stage !== "a_lire" ? h("div.small.muted", "Pièces reçues, pas encore lues") : null,
     x.received ? h("div.small.muted", `${x.received} pièce(s) reçue(s) depuis`) : null)
   : x.state
     ? h("span", h("span.rl-state." + STATE_CLASS[x.state], x.state), h("div.small.muted", `Relancé le ${x.last}, échéance ${x.due}`))
-    : h("span.muted", "Jamais relancé");
+    : h("span.muted", x.non_lu ? "Pièces reçues, pas encore lues" : "Jamais relancé");
 
-export async function render(main) {
-  const v = new URLSearchParams(location.hash.split("?")[1] || "").get("vue");     // lien depuis l'Accueil (3.25)
+export async function render(main, ctx = {}) {
+  const q = new URLSearchParams(location.hash.split("?")[1] || "");
+  const v = q.get("vue"), d = q.get("dest");                                       // liens depuis l'Accueil (3.25, 3.37)
   if (v && VIEWS.some(([k]) => k === v)) show = v;
-  toolCard = h("div.card"); listCard = h("div.card");
+  if (d && DEST.some(([k]) => k === d)) dest = d;
+  refreshBar = ctx.refreshFilters || null;
+  try { periods = (await api("/periods/settings")).annees; } catch { periods = []; }
+  toolCard = h("div.card"); listCard = h("div.card"); etats = h("div");
   put(main, h("h1", "Relances"),
-    h("p.muted", "Les dossiers non validés auxquels il manque une pièce, ou dont une pièce n'est pas conforme. Une lettre ou un ",
-      "courriel par enseignant, dans la ou les langues choisies ; l'échéance est fixée au délai réglé dans Paramètres. ",
-      "Une relance ne modifie jamais les valeurs du dossier. Les pièces reçues des dossiers relancés sont lues en premier ; ",
-      "dès qu'elles sont lues, le suivi indique si la réponse est complète (à revoir puis valider), partielle (relance n° 2 ",
-      "proposée, avec les seules pièces encore manquantes) ou absente. Le filtre global s'applique."),
-    toolCard, listCard);
+    h("p.muted", "Les dossiers non validés auxquels il manque une pièce, ou dont une pièce n'est pas conforme. Les pièces reçues des ",
+      "dossiers relancés sont lues en premier ; le suivi indique ensuite si la réponse est complète, partielle ou absente. ",
+      "Une relance ne modifie jamais les valeurs du dossier."),
+    toolCard, etats, listCard);
   await refresh();
 }
 
@@ -103,18 +115,32 @@ async function refresh() {
   const ids = new Set(data.items.map((x) => x.teacher_id));
   [...picked].forEach((id) => { if (!ids.has(id)) picked.delete(id); });
   const n = Object.fromEntries(VIEWS.map(([k]) => [k, data.items.filter((x) => inView(x, k)).length]));
-  fill(toolCard, h("h2", "Dossiers à relancer"),
+  const scope = h("select#rl-scope", { onchange: async (e) => {
+    setFilters({ ...getFilters(), periode: e.target.value }); picked.clear(); if (refreshBar) refreshBar(); await refresh(); } },
+  [["", "Toute la base"], ["courante", "Actifs de la période en cours"], ...periods.flatMap((y) =>
+    [[`A:${y}`, `Actifs de l'année ${y}`], [`S:${y}:S1`, `Actifs de ${y} – S1`], [`S:${y}:S2`, `Actifs de ${y} – S2`]])]
+    .map(([k, l]) => h("option", { value: k, selected: (f.periode || "") === k }, l)));
+  const extra = [f.departement && `département « ${f.departement} »`, f.pole && `pôle « ${f.pole} »`].filter(Boolean).join(", ");
+  fill(toolCard, h("div.rl-dest", { role: "radiogroup", "aria-label": "Qui relancer" }, h("h2", "Qui relancer ?"),
+    h("div.rl-dests", DEST.map(([k, t, sub]) => h("label.rl-destopt" + (dest === k ? ".on" : ""),
+      h("input", { type: "radio", name: "rl-dest", value: k, checked: dest === k, onchange: () => { dest = k; refresh(); } }),
+      h("span", h("b", t), h("span.small.muted", sub)))))),
+    h("label.field.rl-scope", { for: "rl-scope" }, "Périmètre", scope, extra ? h("small", `Filtre global : ${extra}`) : null),
     h("div.kpis", VIEWS.map(([k, label]) =>
       h("div.kpi.clic" + (show === k ? ".actif" : ""), { role: "button", tabindex: 0, "data-show": k,
         onclick: () => { show = k; refresh(); }, onkeydown: (e) => { if (e.key === "Enter") { show = k; refresh(); } } },
       h("b", n[k]), h("span", label)))),
-    langPicker(data.langs, langs));
+    dest === "scolarite" ? etatTools({ data, filters: f, picked, done: async () => { picked.clear(); await refresh(); } })
+      : langPicker(data.langs, langs));
+  fill(etats, dest === "scolarite" ? h("p.muted", "Chargement des états transmis…") : null);
   drawList();
+  if (dest === "scolarite") fill(etats, await etatsCard(data));
 }
 
 function drawList() {
   const rows = data.items.filter((x) => inView(x, show));
   const review = show === "reponses";
+  const scol = dest === "scolarite";
   const count = h("span.muted");
   const sync = () => { count.textContent = picked.size ? `${picked.size} sélectionné(s)` : "Aucun sélectionné"; };
   const all = h("input", { type: "checkbox", "aria-label": "Tout sélectionner",
@@ -134,22 +160,22 @@ function drawList() {
       h("td", cb),
       h("td", h("a", { href: `#/fiche?id=${x.teacher_id}`, onclick: (e) => markShared(e.currentTarget) }, `${x.nom} ${x.prenom}`),
         h("div.small.muted", x.departement || "")),
-      h("td", x.items.length ? h("ul.rl-items", x.items.map((c) => h("li", data.labels[c] || c)))
+      h("td", x.items.length ? h("ul.rl-items", x.items.map((c) => h("li", (scol ? data.labels_scolarite : data.labels)[c] || c)))
         : h("span.rl-state.ok", "Plus rien à fournir")),
       h("td", stateCell(x)),
       review || !x.items.length ? h("td.nowrap", h("button.small", { onclick: () => { location.hash = `#/fiche?id=${x.teacher_id}`; } },
-        x.stage === "a_lire" ? "Voir la fiche" : "Revoir et valider")) : h("td.nowrap",
+        x.stage === "a_lire" ? "Voir la fiche" : "Revoir et valider")) : scol ? h("td") : h("td.nowrap",
         h("button.small", { title: x.email ? `Courriel à ${x.email}` : "Aucune adresse dans le fichier SI : à saisir",
           onclick: async () => { if (await mail(x.teacher_id, langs)) refresh(); } }, icon("mail"), " Courriel"),
         h("button.small", { onclick: () => letters([x.teacher_id], langs, "pdf").then((ok) => ok && refresh()) },
-          x.stage ? `Lettre (relance n° ${x.rang + 1})` : "Lettre")));
+          x.rang_direct ? `Lettre (relance n° ${x.rang_direct + 1})` : "Lettre")));
   }));
   sync();
   fill(listCard,
     h("div.row", h("h2", { style: "flex:1;margin:0" }, Object.fromEntries(VIEWS)[show] + ` (${rows.length})`),
-      review ? null : [count,
+      review ? null : [count, scol ? h("span.small.muted", "Cochez pour limiter l'état à quelques enseignants.") : null, scol ? null :
         h("button.primary", { onclick: () => act("pdf") }, icon("down"), " Lettres PDF"),
-        h("button", { onclick: () => act("docx") }, icon("down"), " Lettres Word")]),
+        scol ? null : h("button", { onclick: () => act("docx") }, icon("down"), " Lettres Word")]),
     review ? h("p.small.muted", "Toutes les pièces demandées sont arrivées et ont été lues (ou sont en cours de lecture). Ouvrez la fiche, ",
       "vérifiez les pièces, puis validez le dossier : il sort alors de cette liste. Rien n'est validé automatiquement.") : null,
     show === "sans" ? h("p.small.muted", "Ces dossiers ont reçu le nombre de relances réglé dans Paramètres › Relances sans réponse complète, ",

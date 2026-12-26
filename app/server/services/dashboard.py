@@ -23,6 +23,15 @@ def pret_paiement(r):
     return _contrat_valide(r) and _num(r["rib_score"]) == 100 and r["_st"].get("aut_verdict") == "ok"
 
 
+def a_verifier(r):
+    """Dossier lu à qui il ne manque rien et pas encore validé, ou à revalider (modifié, heures de la nouvelle année)."""
+    b = r["badges"]
+    if "Validé puis modifié" in b or "Validé – heures à confirmer" in b:
+        return True
+    from .relances import items_of_row
+    return bool(r["traite_le"]) and "Validé" not in b and not items_of_row(r)
+
+
 KPIS = {
     "prets_paiement": ("Prêts pour paiement", "Synthèse", lambda r, c: pret_paiement(r)),
     "actifs": ("Enseignants", "Population", lambda r, c: True),
@@ -32,6 +41,7 @@ KPIS = {
     "non_traites": ("Pas encore traités", "Dossiers", lambda r, c: not r["traite_le"]),
     "complets": ("Dossiers complets", "Dossiers", lambda r, c: bool(r["traite_le"]) and not _missing(r)),
     "incomplets": ("Dossiers incomplets", "Dossiers", lambda r, c: bool(r["traite_le"]) and bool(_missing(r))),
+    "a_verifier": ("À vérifier puis valider", "Dossiers", lambda r, c: a_verifier(r)),        # 3.37 (D-155)
     "valides": ("Dossiers validés", "Dossiers", lambda r, c: any(b.startswith("Validé") for b in r["badges"])),
     "heures_a_confirmer": ("Heures à confirmer (nouvelle année)", "Dossiers",
                            lambda r, c: "Validé – heures à confirmer" in r["badges"]),

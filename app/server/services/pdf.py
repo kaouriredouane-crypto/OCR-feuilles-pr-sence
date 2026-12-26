@@ -21,6 +21,20 @@ def esc(v):
 PAGE_BREAK = "<!--saut-de-page-->"
 
 
+def place_page(story, where):
+    """Pose une page de la « Story ». MuPDF 1.26 se trompe parfois quand une ligne de tableau tombe pile en bas : il pose
+    deux pages de contenu l'une sous l'autre, et la seconde sort de la feuille, perdue sans erreur (3.37, D-155). Le
+    débordement se voit à la hauteur occupée : la page est alors reposée un peu moins haute."""
+    import fitz
+    box = fitz.Rect(where)
+    for _ in range(60):
+        more, filled = story.place(box)
+        if filled[3] <= where.y1 + 1:
+            return more
+        box.y1 -= 5
+    raise ValueError("Mise en page du PDF impossible : utilisez l'export Excel.")
+
+
 def html_to_pdf(body_html, images=None, landscape=True):
     import fitz
     arch = fitz.Archive()
@@ -37,7 +51,7 @@ def html_to_pdf(body_html, images=None, landscape=True):
         more = 1
         while more:
             dev = w.begin_page(mb)
-            more, _ = story.place(where)
+            more = place_page(story, where)
             story.draw(dev)
             w.end_page()
     w.close()

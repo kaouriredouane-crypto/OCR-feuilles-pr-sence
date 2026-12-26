@@ -68,6 +68,13 @@ def pdf(body: PdfIn):
     return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+@router.get("/campaign")
+def campaign(request: Request):
+    """Parcours de campagne (3.37, D-155), dans le périmètre du filtre global."""
+    from ..services import campaign as CP
+    return CP.steps(get_state().db, _filters(request))
+
+
 # ---- rubrique Accueil (3.5, D-098) : situation en un coup d'œil, ce qui reste à faire, activité récente
 @router.get("/home")
 def home():

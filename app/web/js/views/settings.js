@@ -521,12 +521,16 @@ async function renderDiagnostic(body) {
 
 // ------------------------------------------------------------------ relances (3.18, D-127)
 async function renderRelances(body) {
-  const [s, all] = await Promise.all([api("/relances/settings"), api("/relances").then((r) => r.langs)]);
+  const [s, { langs: all, organisations: orgs }] = await Promise.all([api("/relances/settings"), api("/relances")]);
   const sig = h("input", { id: "rl-sig", value: s.signataire });
   const ent = h("textarea", { id: "rl-ent", rows: 3 }, s.entete);
   const ville = h("input", { id: "rl-ville", value: s.ville });
   const delai = h("input", { id: "rl-delai", type: "number", min: 1, max: 90, value: s.delai, style: "width:6rem" });
   const esc = h("input", { id: "rl-esc", type: "number", min: 0, max: 10, value: s.escalade ?? 2, style: "width:6rem" });
+  const sNom = h("input", { id: "rl-snom", value: s.scolarite_nom });
+  const sMail = h("input", { id: "rl-smail", type: "email", value: s.scolarite_email, placeholder: "adresse@exemple.ma" });
+  const sDelai = h("input", { id: "rl-sdelai", type: "number", min: 1, max: 90, value: s.delai_scolarite, style: "width:6rem" });
+  const sOrg = h("select", { id: "rl-sorg" }, Object.entries(orgs).map(([k, l]) => h("option", { value: k, selected: k === s.organisation }, l)));
   const boxes = Object.entries(all).map(([k, l]) => h("label.rl-lang", h("input", { type: "checkbox", value: k, checked: s.langs.includes(k) }), " ", l));
   fill(body, h("form.card", {
     onsubmit: async (e) => {
@@ -535,17 +539,24 @@ async function renderRelances(body) {
       if (!langs.length) return toast("Choisissez au moins une langue.", "error");
       try {
         await api("/relances/settings", { method: "PUT",
-          body: { signataire: sig.value, entete: ent.value, ville: ville.value, delai: Number(delai.value), escalade: Number(esc.value), langs } });
+          body: { signataire: sig.value, entete: ent.value, ville: ville.value, delai: Number(delai.value), escalade: Number(esc.value), langs,
+            scolarite_nom: sNom.value, scolarite_email: sMail.value, delai_scolarite: Number(sDelai.value), organisation: sOrg.value } });
         toast("Réglages des relances enregistrés.", "ok");
       } catch (err) { showError(err); }
     },
-  }, h("h2", "Lettres et courriels de relance"),
-  h("p.small.muted", "Repris dans chaque lettre et chaque courriel. Les textes sont fixes et existent en français, en arabe et en anglais."),
+  }, h("h2", "Relance de la scolarité"),
+  h("p.small.muted", "L'état des pièces manquantes, que la scolarité utilise pour relancer les enseignants."),
+  h("label.field", { for: "rl-snom" }, "Destinataire", h("small", "Repris après « À l'attention de »."), sNom),
+  h("label.field", { for: "rl-smail" }, "Adresse courriel", h("small", "Facultatif : reprise dans le courriel d'accompagnement."), sMail),
+  h("label.field", { for: "rl-sdelai" }, "Délai de réponse de la scolarité (jours)", sDelai),
+  h("label.field", { for: "rl-sorg" }, "Organisation proposée", h("small", "Modifiable à chaque état."), sOrg),
+  h("h2", "En-tête, signature et suivi"),
+  h("p.small.muted", "Repris dans l'état pour la scolarité, les lettres et les courriels aux enseignants."),
   h("label.field", { for: "rl-ent" }, "En-tête", h("small", "Une ligne par ligne d'en-tête (ex. nom de l'établissement, service)."), ent),
   h("label.field", { for: "rl-ville" }, "Ville", h("small", "Pour « Fait à …, le … » ; vide : seulement la date."), ville),
   h("label.field", { for: "rl-sig" }, "Signataire", sig),
-  h("label.field", { for: "rl-delai" }, "Délai de réponse (jours)", h("small", "L'échéance de chaque relance ; passé ce délai, elle est « en retard »."), delai),
+  h("label.field", { for: "rl-delai" }, "Délai de réponse des enseignants (jours)", h("small", "L'échéance de chaque relance ; passé ce délai, elle est « en retard »."), delai),
   h("label.field", { for: "rl-esc" }, "« Sans réponse » après … relances", h("small", "Après ce nombre de relances sans réponse complète, échéance dépassée, le dossier passe « Sans réponse » et une anomalie est ouverte dans À traiter. 0 : jamais."), esc),
-  h("div.field", h("span", "Langue(s) proposée(s) par défaut"), h("div.rl-langs", boxes)),
+  h("div.field", h("span", "Langue(s) des lettres aux enseignants, par défaut"), h("div.rl-langs", boxes)),
   h("button.primary", { type: "submit" }, "Enregistrer")));
 }

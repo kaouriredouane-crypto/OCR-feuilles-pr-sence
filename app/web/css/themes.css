@@ -247,3 +247,4 @@ html[data-skin] table.valeurs { width: 100%; }
 html[data-skin] table.valeurs td.nowrap { width: 1%; white-space: nowrap; }
 /* phase 5 : bouton « clair » lisible en sombre (contraste 2,2 → au moins 4,5) */
 html[data-skin][data-theme="sombre"] button.primary-soft { color: var(--link); }
+html[data-skin][data-theme="sombre"] .camp-step a.btn.primary, html[data-skin][data-theme="sombre"] .camp-step a.btn.primary:hover { color: #fff; }

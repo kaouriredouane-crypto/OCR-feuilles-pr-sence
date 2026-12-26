@@ -751,6 +751,37 @@ def main(url, work, zip_for_server=None, legacy=False):
         rl = page.evaluate("async () => (await (await fetch('/api/relances')).json()).items")
         assert rl, "aucun dossier fictif à relancer"
         expect(page.locator("table.rl-table tbody tr").first).to_be_visible()     # filtre global appliqué à l'écran
+        # 3.37 (D-155) : la scolarité d'abord — état numéroté (aperçu, enregistrement, Excel et PDF), suivi, annulation
+        expect(page.locator("input[name=rl-dest][value=scolarite]")).to_be_checked()
+        page.click("#rl-prepare")
+        dlg = page.locator(".modal")
+        expect(dlg).to_contain_text("pièce(s) à fournir")
+        with page.expect_download(timeout=120_000) as dl:
+            dlg.locator("button", has_text="Aperçu PDF").click()
+        assert "PROJET" in dl.value.suggested_filename, dl.value.suggested_filename
+        shot(page, "73_etat_scolarite")
+        dlg.locator("button", has_text="Enregistrer l'état").click()
+        es = page.locator("#rl-etats tbody tr").first
+        expect(es).to_contain_text("ES-", timeout=30_000)
+        expect(es).to_contain_text("En attente")
+        for fmt, sig in (("Excel", b"PK"), ("PDF", b"%PDF")):
+            with page.expect_download(timeout=120_000) as dl:
+                es.locator("button", has_text=fmt).click()
+            out = os.path.join(work, "etat_scolarite." + fmt.lower())
+            dl.value.save_as(out)
+            with open(out, "rb") as fh:
+                assert fh.read(len(sig)) == sig
+        expect(page.locator("table.rl-table tbody tr").first).to_contain_text("Signalé à la scolarité")
+        shot(page, "74_etats_transmis")
+        page.evaluate("""async () => {
+            const tok = (await (await fetch('/api/session')).json()).csrf;
+            const hd = {'Content-Type': 'application/json', 'X-CSRF-Token': tok, 'X-Requested-With': 'cd'};
+            const op = (await (await fetch('/api/operations?kind=relance')).json()).rows[0];
+            await fetch(`/api/operations/${op.id}/undo`, {method: 'POST', headers: hd, body: JSON.stringify({ids: [op.id]})}); }""")
+        page.locator("input[name=rl-dest][value=enseignants]").check()
+        expect(page.locator("#rl-etats")).to_have_count(0)
+        expect(page.locator("button", has_text="Lettres PDF")).to_be_visible()
+        expect(page.locator("table.rl-table tbody tr").first).to_contain_text("Jamais relancé")
         shown = page.locator("table.rl-table tbody tr").count()
         assert page.locator(".kpi[data-show=tous] b").inner_text() == str(shown) and 0 < shown <= len(rl), (shown, len(rl))
         page.locator(".rl-lang", has_text="العربية").locator("input").check()
@@ -809,7 +840,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         lt = loop["x"]["teacher_id"]
         st = page.evaluate(f"async () => (await (await fetch('/api/relances')).json()).items.find((i) => i.teacher_id === {lt})")
         print("suivi après réception :", {k: st.get(k) for k in ("stage", "rang", "items")})
-        page.goto(url + "/#/relances?vue=suivante")
+        page.goto(url + "/#/relances?vue=suivante&dest=enseignants")
         r2 = page.locator(f"table.rl-table tr[data-id='{lt}']")
         expect(r2.locator(".rl-state")).to_have_text("Réponse partielle", timeout=30_000)
         expect(r2.locator("button", has_text="Lettre (relance n° 2)")).to_be_visible()
@@ -948,7 +979,17 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.click("a[data-tab=accueil]")
         expect(page.locator(".home-ring")).to_have_count(4)
         expect(page.locator(".home-section h2", has_text="À faire maintenant")).to_be_visible()
+        expect(page.locator(".camp-step")).to_have_count(6)          # 3.37 (D-155) : parcours de campagne
+        nv = page.locator(".camp-step[data-step='4'] .camp-left").inner_text()
+        print("parcours de campagne :", page.locator(".camp-step .camp-left").all_inner_texts())
         shot(page, "39_accueil")
+        page.locator(".camp-head").scroll_into_view_if_needed()
+        shot(page, "72_parcours_campagne")
+        page.locator(".camp-step[data-step='4'] a.btn").click()
+        expect(page.locator(".kpi-banner")).to_contain_text("À vérifier puis valider")
+        nk = page.evaluate("""async () => { const f = JSON.parse(sessionStorage.getItem('cd-filtres') || '{}');
+            return (await (await fetch('/api/teachers?kpi=a_verifier&periode=' + (f.periode || ''))).json()).length; }""")
+        assert nv.startswith(f"{nk} ") or (nk == 0 and nv == "Rien à vérifier"), (nv, nk)
         page.click("a[data-tab=enseignants]")
         page.click("#add-teacher")
         page.fill("#nt-nom", "NOUVEAU")
