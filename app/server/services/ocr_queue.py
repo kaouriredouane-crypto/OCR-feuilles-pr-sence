@@ -185,6 +185,8 @@ class OcrRunner:
         self.done_times = []              # instants des dernières lectures terminées de ce traitement
         self.speed = None                 # mesures du traitement en cours (temps restant, D-156)
         self._resize = False              # nombre de lectures changé : réserve de processus à reconstruire
+        from .awake import Awake
+        self.awake = Awake(lambda: state.db.get_setting("ocr_sans_veille") is not False)       # oui par défaut (D-157)
         self._reserve_read = set()        # fichiers en réserve déjà lus (évite de retester le cache)
 
     # -- cycle de vie
@@ -321,6 +323,7 @@ class OcrRunner:
             except Exception:
                 log.exception("file OCR")
                 time.sleep(2)
+            self.awake.update(False)
             self._evt.wait(2)
             self._evt.clear()
 
@@ -346,6 +349,7 @@ class OcrRunner:
             futs[self._get_pool().submit(ocr_worker.read_job, d["rel_path"], data)] = d
         read = []
         while futs and not self._stop:
+            self.awake.update(True)
             done, _ = cf.wait(list(futs), timeout=1, return_when=cf.FIRST_COMPLETED)
             for fut in done:
                 d = futs.pop(fut)
@@ -388,6 +392,7 @@ class OcrRunner:
         while not self._stop:
             st = self._job_state(jid)
             self.speed.tick(time.time(), st == "en cours")
+            self.awake.update(st == "en cours" or bool(inflight))
             if not inflight:
                 self._apply_resize()
             accepting = st == "en cours" and not self._resize
@@ -625,6 +630,7 @@ def job_status(state):
         "SELECT k.teacher_id, t.nom, t.prenom, k.n_files FROM ocr_task k JOIN teacher t ON t.id=k.teacher_id "
         "WHERE k.job_id=? AND k.state IN ('lecture','analyse') LIMIT 8", (job["id"],))]
     out["workers"] = state.ocr.workers if state.ocr else None
+    out["awake"] = bool(state.ocr and state.ocr.awake.held)
     return out
 
 

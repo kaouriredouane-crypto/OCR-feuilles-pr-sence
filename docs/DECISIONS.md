@@ -1595,3 +1595,10 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Fichiers à lire** : recomptés au démarrage du traitement, un contenu partagé par deux dossiers compte une fois.
 - **Écarté** : lire les cartes d'abord à l'endroit quand l'orientation détectée est douteuse. Gain estimé sous 10 %, mais cela
   toucherait aux règles de lecture.
+
+### D-157 — Pas de mise en veille pendant une lecture (3.39.0, accord de l'utilisateur du 26/12/2026)
+- **Moyen** : `SetThreadExecutionState` (veille du système seulement, l'écran peut s'éteindre), demandée par le fil de la file. Aucun
+  réglage de Windows modifié ; la demande disparaît avec le fil, même après un arrêt brutal. Vaut aussi pour la lecture de fond (réserve).
+- **Sur batterie** : jamais, et la demande est retirée si le PC est débranché (vérifié toutes les 20 s). En pause : retirée.
+- **Réglage** `ocr_sans_veille`, oui par défaut. Schéma inchangé. Limite : la fermeture du capot et la veille demandée à la main
+  restent décidées par Windows.
