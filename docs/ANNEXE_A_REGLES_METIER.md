@@ -28,6 +28,9 @@ Chaque règle a été demandée ou validée par l'utilisateur. Les tests corresp
   sinon `fra+ara`. Modèles `tessdata_best` pour fra/ara.
 - Avant l'OSD, une page légèrement de travers (inclinaison estimée entre 0,8° et 8°) est redressée (3.9,
   [tests/test_redressement.py]) ; l'angle est gardé par page (`skew`) pour la visionneuse.
+- Éclairage inégal (papier sombre < 75 % du papier clair ; 3.36, D-154 [tests/test_eclairage.py]) : la page est lue telle
+  quelle et avec l'éclairage corrigé (table autour de la feuille effacée) ; la lecture corrigée est gardée seulement si elle
+  donne plus de texte sûr. Une page déjà lue avant cette règle est vérifiée sans OCR, et relue seulement si elle a une ombre.
 - Cache des lectures par empreinte du fichier (+ version de lecture) : un fichier déjà lu n'est jamais relu ;
   seules les pages concernées par une nouvelle détection (signatures v3, RIB v2) sont relues ; en 3.28 (RIB v2)
   les fichiers qui contiennent une page bancaire sont relus une fois (3ᵉ lecture de la ligne du RIB).
@@ -357,3 +360,5 @@ comme une lettre corrigé, n° imprimé jamais cherché dans les lignes MRZ — 
 non requise pour le privé, et pour le public/militaire retraité ou dont la démission est acceptée ; engagement sur
 l'honneur ou attestation de l'Ordre seuls : dispense à confirmer. Nouveau type de pièce « Démission acceptée ».
 25 tests ajoutés ; banc de qualité OCR inchangé (100 % juste, 0 faux).
+3.36 (application, 26/12/2026, accord de l'utilisateur) : **règle A2 complétée** — éclairage inégal corrigé avant lecture ;
+aucun verdict modifié. Corpus fictif : photos à l'ombre lues justes à 100 % au lieu de 39 %, autres niveaux inchangés.

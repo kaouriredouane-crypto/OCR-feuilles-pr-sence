@@ -11,7 +11,7 @@ import io
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 POL = os.path.join(HERE, "polices")
@@ -157,6 +157,20 @@ def _photo(im, rnd):
     return im
 
 
+def _photo_ombre(im, rnd):
+    """Photo de téléphone (3.36, D-154) : feuille vue un peu de biais sur une table, ombre qui s'épaissit vers la droite."""
+    im = _photo(im, rnd)
+
+    def j(k):
+        return rnd.uniform(0, k)
+    # coins de la SOURCE vus aux quatre coins de la photo : au-delà de la feuille, la table (gris foncé)
+    quad = (-j(120), -j(120), -j(60), H + j(60), W + j(60), H + j(60), W + j(120), -j(120))
+    im = im.transform(im.size, Image.QUAD, quad, resample=Image.BICUBIC, fillcolor=(110, 105, 95))
+    ombre = Image.linear_gradient("L").rotate(-90).point(lambda p: 255 - p * 140 // 255).resize(im.size, Image.BILINEAR)
+    im = ImageChops.multiply(im, Image.merge("RGB", (ombre,) * 3))
+    return im.filter(ImageFilter.GaussianBlur(1.2))
+
+
 # niveau → (transformation, qualité JPEG). L'ordre va du plus facile au plus difficile.
 NIVEAUX = {
     "propre": (lambda im, r: im, 92),
@@ -167,6 +181,7 @@ NIVEAUX = {
     "basse_resolution": (lambda im, r: _scan(im, r).resize((W * 9 // 20, H * 9 // 20), Image.LANCZOS), 75),
     "flou": (lambda im, r: im.filter(ImageFilter.GaussianBlur(2.2)), 80),
     "photo_sombre": (_photo, 55),
+    "photo_ombre": (_photo_ombre, 55),
 }
 
 

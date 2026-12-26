@@ -49,3 +49,29 @@ def test_correction_sur_vrai_pdf_texte_recalcule_tout_de_suite(unlocked, tmp_pat
     assert RC.refresh(st, tid) == "recalculé"
     assert not st.db.q("SELECT id FROM ocr_job")
     assert cache_get(st, doc["cache_key"])[0]["txtv"] == TEXT_VERSION        # vérifiée une fois pour toutes
+
+
+def test_photo_a_l_ombre_lue_avant_la_3_36_est_relue(unlocked, tmp_path):
+    """3.36 (D-154) : une photo à l'ombre déjà lue (à moitié, mais avec 95 % de confiance) est relue au prochain
+    traitement ; un scan normal est seulement marqué à jour."""
+    import io
+
+    from ocr_dossiers.reader import LIGHT_VERSION
+    from PIL import Image
+    from server.services.ocr_queue import cache_get, cache_put, fresh_pages
+    from test_eclairage import _jpeg, _pdf
+    tid, doc = _dossier(unlocked, tmp_path, _pdf(_jpeg("photo_ombre")))
+    lu = [{"text": "RIB", "method": "ocr", "conf": 95, "page": 1, "zones": {}, "ribv": 2, "sigv": 3}]
+    cache_put(unlocked, doc["cache_key"], lu)
+    assert fresh_pages(unlocked, doc) is None
+    b = io.BytesIO()
+    Image.new("RGB", (900, 1200), "white").save(b, "JPEG")
+    (tmp_path / "b").mkdir()
+    from server.services import bundles as B
+    (tmp_path / "b" / "FICTIF_Youssef_scan2.pdf").write_bytes(_pdf(b.getvalue()))
+    _bid, th = B.start_import(unlocked, str(tmp_path / "b"))
+    th.join(60)
+    doc2 = next(d for d in B.teacher_documents(unlocked.db, tid) if d["rel_path"].endswith("scan2.pdf"))
+    cache_put(unlocked, doc2["cache_key"], lu)
+    assert fresh_pages(unlocked, doc2)[0]["text"] == "RIB"
+    assert cache_get(unlocked, doc2["cache_key"])[0]["lightv"] == LIGHT_VERSION

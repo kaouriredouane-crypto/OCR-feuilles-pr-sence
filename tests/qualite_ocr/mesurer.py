@@ -1,7 +1,7 @@
 """Banc de mesure de la qualité de la lecture (phase 4, D-115) — données FICTIVES uniquement.
 
     TESSDATA_DIR=... python tests/qualite_ocr/mesurer.py [rapport.json] [--niveaux propre,scan] [--processus N]
-        [--sans-redressement] [--exiger-juste 95] [--exiger-faux 0] [--github]
+        [--sans-redressement] [--sans-eclairage] [--exiger-juste 95] [--exiger-faux 0] [--github]
 
 --exiger-* : code de sortie 1 si le taux global « juste » est inférieur ou si les erreurs silencieuses dépassent.
 --github   : résumé en annotations GitHub Actions (::notice:: / ::error::).
@@ -59,11 +59,13 @@ def _tessdata_ascii(src):
     return dst
 
 
-def _init(tessdata, sans_redressement=False):
+def _init(tessdata, sans_redressement=False, sans_eclairage=False):
     from ocr_dossiers import reader
     reader.set_tessdata(tessdata)
     if sans_redressement:                # comparaison avec le moteur d'avant la 3.9 (pages de travers non redressées)
         reader.skew_angle = lambda img: 0.0
+    if sans_eclairage:                   # comparaison avec le moteur d'avant la 3.36 (ombres non corrigées)
+        reader.even_light = lambda img: None
 
 
 def _lire(args):
@@ -116,7 +118,7 @@ def main(argv):
                 taches.append((ident, n, f, corpus.image(lg, m, n, graine=1000 * i + 10 * j + niveaux.index(n))))
     t0 = time.perf_counter()
     sans = "--sans-redressement" in argv
-    with ProcessPoolExecutor(nproc, initializer=_init, initargs=(tessdata, sans)) as ex:
+    with ProcessPoolExecutor(nproc, initializer=_init, initargs=(tessdata, sans, "--sans-eclairage" in argv)) as ex:
         lus = list(ex.map(_lire, [(f, data) for _, _, f, data in taches]))
     duree = time.perf_counter() - t0
 
@@ -138,7 +140,7 @@ def main(argv):
                            "issue": "juste" if types.get(f) == ref_types.get(f) else "prudent"})
 
     rapport = {"genere_le": dt.datetime.now().isoformat(timespec="seconds"), "plateforme": sys.platform,
-               "sans_redressement": sans,
+               "sans_redressement": sans, "sans_eclairage": "--sans-eclairage" in argv,
                "niveaux": niveaux, "dossiers": len(corpus.IDENTITES), "pieces_lues": len(taches),
                "duree_lecture_s": round(duree, 1), "processus": nproc, "lignes": lignes,
                "references": {k: r[0] for k, r in refs.items()}}
