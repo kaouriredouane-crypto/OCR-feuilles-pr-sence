@@ -4,6 +4,8 @@ Identique à `engine._read_job` (même lecture, mêmes zones), avec en plus les 
 `hl_lines` (boîte + texte) pour surligner les valeurs dans la visionneuse (D-019). Aucune fonction d'analyse du moteur
 ne lit cette clé : les résultats sont identiques (test tests/app/test_visionneuse.py).
 """
+import time
+
 from ocr_dossiers import engine
 
 
@@ -33,6 +35,13 @@ def read_job(name, data):
             p["hl_lines"] = compact_lines(p.get("lines"))
         out.append({k: v for k, v in p.items() if k not in ("image", "lines")})
     return out
+
+
+def timed_read(name, data):
+    """read_job + durée de la lecture en secondes, attente dans la file non comprise (temps restant, D-156)."""
+    t = time.perf_counter()
+    pages = read_job(name, data)
+    return {"pages": pages, "secs": time.perf_counter() - t}
 
 
 def selftest():

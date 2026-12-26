@@ -140,6 +140,8 @@ def save(body: SettingsIn):
         from ..services import operations as OPS
         with OPS.operation(db, "parametre", f"Lectures OCR en parallèle : {body.ocr_workers}"):
             db.set_setting("ocr_workers", body.ocr_workers)
+        if get_state().ocr:
+            get_state().ocr.set_workers(body.ocr_workers)
         log_audit(db, "paramètre modifié", "settings", "ocr_workers", {"valeur": body.ocr_workers})
     return settings()
 

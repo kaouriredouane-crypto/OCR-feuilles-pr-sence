@@ -88,7 +88,8 @@ def _clear_read_error(db, ck):
 
 # ----------------------------------------------------------------------- périmètre
 def default_workers():
-    return max(1, min(4, (os.cpu_count() or 2) - 1))
+    from .ocr_speed import advised_workers
+    return advised_workers()
 
 
 def eligible_teachers(db):
@@ -181,7 +182,9 @@ class OcrRunner:
         self._stop = False
         self._thread = None
         self._pool = None
-        self.done_times = []              # instants des dernières lectures terminées (débit réel)
+        self.done_times = []              # instants des dernières lectures terminées de ce traitement
+        self.speed = None                 # mesures du traitement en cours (temps restant, D-156)
+        self._resize = False              # nombre de lectures changé : réserve de processus à reconstruire
         self._reserve_read = set()        # fichiers en réserve déjà lus (évite de retester le cache)
 
     # -- cycle de vie
@@ -214,6 +217,39 @@ class OcrRunner:
 
     def wake(self):
         self._evt.set()
+
+    def set_workers(self, n):
+        """Nouveau nombre de lectures en parallèle, pris en compte tout de suite : les lectures en cours se terminent, puis
+        la réserve de processus est reconstruite (3.38). Appelé depuis l'interface ; appliqué par le fil de la file."""
+        if n != self.workers:
+            self.workers = n
+            self._resize = True
+            self.wake()
+
+    def _apply_resize(self):
+        """Seulement quand aucune lecture n'est en cours."""
+        if self._resize:
+            self._resize = False
+            pool, self._pool = self._pool, None
+            if pool:
+                pool.shutdown(wait=False)
+
+    def _plan(self, jid):
+        """Fichiers que ce traitement doit encore lire. Un même contenu présent dans deux dossiers n'est lu qu'une fois."""
+        from .ocr_speed import Speed
+        db, left = self.state.db, {}
+        for t in db.q("SELECT teacher_id FROM ocr_task WHERE job_id=? AND state='en attente'", (jid,)):
+            for d in bundles.teacher_documents(db, t["teacher_id"]):
+                if d["cache_key"] not in left and not os.path.exists(cache_path(d["cache_key"])):
+                    left[d["cache_key"]] = (d["ext"], d["size"])
+        self.done_times = []
+        self.speed = Speed(jid, left)
+        with db.tx() as c:
+            c.execute("UPDATE ocr_job SET files_total=files_done+? WHERE id=?", (len(left), jid))
+
+    def _files_total(self, jid, delta):
+        with self.state.db.tx() as c:
+            c.execute("UPDATE ocr_job SET files_total=files_total+? WHERE id=?", (delta, jid))
 
     def _get_pool(self):
         if self._pool is None:
@@ -295,6 +331,7 @@ class OcrRunner:
         from . import operations as OPS
         if not self.state.keys:
             return False
+        self._apply_resize()
         docs = reserve.backlog(self.state, limit=self.workers, known_read=self._reserve_read)
         if not docs:
             return False
@@ -341,6 +378,7 @@ class OcrRunner:
         if not db.val("SELECT started_at FROM ocr_job WHERE id=?", (jid,)):
             with db.tx() as c:
                 c.execute("UPDATE ocr_job SET started_at=? WHERE id=?", (now_iso(), jid))
+        self._plan(jid)
         retried = {}          # cache_key -> relectures après arrêt d'un processus (3.5.3)
         open_tasks = {}       # task_id -> {"teacher", "docs", "pages": {doc_id: pages}}
         inflight = {}         # future -> (cache_key, doc_name, t0)
@@ -349,7 +387,10 @@ class OcrRunner:
                                          (jid,))]
         while not self._stop:
             st = self._job_state(jid)
-            accepting = st == "en cours"
+            self.speed.tick(time.time(), st == "en cours")
+            if not inflight:
+                self._apply_resize()
+            accepting = st == "en cours" and not self._resize
             if st == "annulé":
                 for f in inflight:
                     f.cancel()
@@ -384,7 +425,7 @@ class OcrRunner:
                 doc = db.one("SELECT * FROM document WHERE cache_key=? AND replaced_by IS NULL LIMIT 1", (ck,))
                 try:
                     from . import ocr_worker
-                    nf = self._get_pool().submit(ocr_worker.read_job, name, bundles.read_piece(self.state, doc))
+                    nf = self._get_pool().submit(ocr_worker.timed_read, name, bundles.read_piece(self.state, doc))
                     nf._cd_pool = self._pool
                     inflight.pop(fut)
                     inflight[nf] = (ck, name, time.time())
@@ -394,8 +435,11 @@ class OcrRunner:
                 if fut not in inflight:
                     continue
                 ck, name, t0 = inflight.pop(fut)
+                secs = None
                 try:
                     pages = fut.result()
+                    if isinstance(pages, dict):
+                        pages, secs = pages["pages"], pages["secs"]
                     cache_put(self.state, ck, pages)
                     self.done_times = (self.done_times + [time.time()])[-40:]
                     _clear_read_error(db, ck)
@@ -410,6 +454,7 @@ class OcrRunner:
                     _set_read_error(db, ck, why)
                     if isinstance(e, BrokenProcessPool) and getattr(fut, "_cd_pool", None) is self._pool:
                         self._reset_pool()
+                self.speed.read(ck, secs)
                 for task_id, doc_id in waiting.pop(ck, []):
                     if task_id in open_tasks:
                         open_tasks[task_id]["pages"][doc_id] = pages
@@ -440,6 +485,8 @@ class OcrRunner:
             pages = fresh_pages(self.state, d)          # 3.13 : relit aussi les scans à couche invisible
             if pages is not None:
                 ot["pages"][d["id"]] = pages
+                if self.speed.skip(d["cache_key"]):            # lu entre-temps
+                    self._files_total(jid, -1)
                 continue
             ck = d["cache_key"]
             if ck in waiting:                         # même fichier déjà en lecture pour un autre dossier
@@ -450,16 +497,22 @@ class OcrRunner:
             except Exception as e:
                 log.warning("pièce %s introuvable dans les données (%s)", d["id"], type(e).__name__)
                 ot["pages"][d["id"]] = {"erreur": "pièce introuvable dans les données (réimportez le ZIP)"}
+                if self.speed.skip(ck):
+                    self._files_total(jid, -1)
                 continue
+            if ck not in self.speed.left:                      # déjà lu, mais à relire (règles de lecture plus récentes)
+                self.speed.left[ck] = (d["ext"], d["size"])
+                self._files_total(jid, 1)
             waiting[ck] = [(task_id, d["id"])]
             from . import ocr_worker
-            fut = self._get_pool().submit(ocr_worker.read_job, d["rel_path"], data)
+            fut = self._get_pool().submit(ocr_worker.timed_read, d["rel_path"], data)
             fut._cd_pool = self._pool
             inflight[fut] = (ck, d["rel_path"], time.time())
 
     def _finish_ready(self, jid, open_tasks):
         for task_id in [k for k, v in open_tasks.items() if len(v["pages"]) == len(v["docs"])]:
             ot = open_tasks.pop(task_id)
+            self.speed.dossiers += 1
             try:
                 analyse_and_store(self.state, ot["teacher"], ot["docs"], ot["pages"], jid, self._grade_table())
                 err = [os.path.basename(d["rel_path"]) for d in ot["docs"]
@@ -476,8 +529,10 @@ class OcrRunner:
                     c.execute("UPDATE ocr_job SET done=done+1, errors=errors+1 WHERE id=?", (jid,))
 
     def eta_seconds(self, job):
-        """Temps restant = fichiers restants / débit réellement observé (fichiers terminés par seconde).
+        """Temps restant : mesures du traitement en cours (`ocr_speed`, D-156) ; à défaut, fichiers restants / débit observé.
         (La v2.0.3 mesurait la durée depuis l'envoi dans la file, attente comprise : estimation trop haute.)"""
+        if self.speed and self.speed.job_id == job.get("id"):
+            return self.speed.eta(max(0, (job["total"] or 0) - (job["done"] or 0)))
         left = max(0, (job["files_total"] or 0) - (job["files_done"] or 0))
         t = self.done_times
         if not left or len(t) < 3 or t[-1] <= t[0]:
@@ -565,7 +620,7 @@ def job_status(state):
     if not job:
         return None
     out = dict(job)
-    out["eta_seconds"] = state.ocr.eta_seconds(job) if job["state"] == "en cours" and state.ocr else None
+    out["eta_seconds"] = state.ocr.eta_seconds(out) if job["state"] == "en cours" and state.ocr else None
     out["current"] = [dict(r) for r in db.q(
         "SELECT k.teacher_id, t.nom, t.prenom, k.n_files FROM ocr_task k JOIN teacher t ON t.id=k.teacher_id "
         "WHERE k.job_id=? AND k.state IN ('lecture','analyse') LIMIT 8", (job["id"],))]
