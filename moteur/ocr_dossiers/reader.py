@@ -336,40 +336,59 @@ def _mask(text, keep):
 NUM_REREAD = 12             # mots chiffrés relus un par un au plus, par page
 
 
-def _digits_confirmed(best, img):
-    """Nombres de la lecture nettoyée confirmés par une lecture indépendante de leur seul mot, sur l'image NON nettoyée
-    (chiffres seulement, modèle anglais, plusieurs découpages : ocr_digits)."""
-    out = set()
-    if img is None:
-        return out
+def _short_numbers(text):
+    return [x for x in _numbers(text) if sum(ch.isdigit() for ch in x) < NUM_CHECKED]
+
+
+def _overlap(a, b):
+    """Vrai si les deux boîtes se recouvrent sur au moins la moitié de la plus petite (même mot, même endroit)."""
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return False
+    small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return w * h * 2 >= small
+
+
+def _digits_agree(x, img, box):
+    """Relecture du seul mot sur l'image NON nettoyée (chiffres seulement, modèle anglais : ocr_digits) : vrai si au
+    moins deux de ses lectures donnent exactement la même suite de chiffres que x."""
     W, H = img.size
-    n = 0
-    for ln in best["lines"]:
-        for w in ln["words"]:
-            nums = [x for x in _numbers(w["t"]) if sum(ch.isdigit() for ch in x) < NUM_CHECKED]
-            if not nums or not w.get("b") or n >= NUM_REREAD:
-                continue
-            n += 1
-            x0, y0, x1, y1 = w["b"]
-            p = max(4, (y1 - y0) // 3)
-            try:
-                cands = ocr_digits(img.crop((max(0, x0 - p), max(0, y0 - p), min(W, x1 + p), min(H, y1 + p))))
-            except Exception:
-                continue
-            seen = {re.sub(r"\D", "", t) for c in cands for t in NUM_RE.findall(c)}
-            out.update(x for x in nums if re.sub(r"\D", "", x) in seen)      # même suite de chiffres, exactement
-    return out
+    x0, y0, x1, y1 = box
+    p = max(4, (y1 - y0) // 3)
+    try:
+        cands = ocr_digits(img.crop((max(0, x0 - p), max(0, y0 - p), min(W, x1 + p), min(H, y1 + p))))
+    except Exception:
+        return False
+    want = re.sub(r"\D", "", x)
+    return sum(1 for c in cands if want in {re.sub(r"\D", "", t) for t in NUM_RE.findall(c)}) >= 2
 
 
 def _confirm_numbers(best, base):
     """Garde-fou de la relecture : sur une image très abîmée, un nettoyage peut faire lire un 6 pour un 8 avec assurance,
-    et les deux nettoyages se trompent alors ensemble. Un nombre de la lecture nettoyée qui ne figure pas dans la lecture
-    de l'image non nettoyée devient « ? » : la valeur manque et l'utilisateur est averti (à vérifier), au lieu d'une
-    valeur fausse présentée comme sûre."""
-    keep = set(_numbers(base["text"])) | _digits_confirmed(best, base.get("image"))
-    text = _mask(best["text"], keep)
-    if text == best["text"]:
+    et les deux nettoyages se trompent alors ensemble. Chaque nombre de moins de 10 chiffres de la lecture nettoyée doit
+    être lu de même au même endroit dans la lecture de l'image non nettoyée, ou par deux relectures de son seul mot
+    (_digits_agree) ; sinon ses chiffres deviennent « ? » : la valeur manque et l'utilisateur est averti (à vérifier),
+    au lieu d'une valeur fausse présentée comme sûre."""
+    raw = [w for ln in base.get("lines", []) for w in ln["words"] if w.get("b")]
+    img = base.get("image")
+    bad, seen, n = set(), set(), 0
+    for ln in best["lines"]:
+        for w in ln["words"]:
+            for x in _short_numbers(w["t"]):
+                seen.add(x)
+                if w.get("b") and any(x in _numbers(o["t"]) for o in raw if _overlap(o["b"], w["b"])):
+                    continue
+                if w.get("b") and img is not None and n < NUM_REREAD:
+                    n += 1
+                    if _digits_agree(x, img, w["b"]):
+                        continue
+                bad.add(x)
+    raw_text = set(_numbers(base["text"]))
+    bad |= {x for x in _short_numbers(best["text"]) if x not in seen and x not in raw_text}
+    if not bad:
         return best
+    keep = set(_numbers(best["text"])) - bad
     lines = []
     for ln in best["lines"]:
         words = []
@@ -377,7 +396,7 @@ def _confirm_numbers(best, base):
             t = _mask(w["t"], keep)
             words.append(w if t == w["t"] else {**w, "t": t, "c": 0})
         lines.append({**ln, "words": words})
-    return {**best, "text": text, "lines": lines, "doubt": "chiffres"}
+    return {**best, "text": _mask(best["text"], keep), "lines": lines, "doubt": "chiffres"}
 
 
 def _clean_read(r):
