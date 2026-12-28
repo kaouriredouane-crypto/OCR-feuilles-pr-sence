@@ -370,5 +370,6 @@ l'honneur ou attestation de l'Ordre seuls : dispense à confirmer. Nouveau type 
 aucun verdict modifié. Corpus fictif : photos à l'ombre lues justes à 100 % au lieu de 39 %, autres niveaux inchangés.
 3.40 (application, 28/12/2026, demande de l'utilisateur) : **règle A2 complétée** — lectures faibles relues après
 nettoyage, nombres non confirmés masqués ; zones manuscrites en couleur de nouveau lues (erreur de nom de fonction) ;
-aucun verdict modifié. Corpus fictif très abîmé (7 niveaux ajoutés) : 87,9 % → 89,4 % juste, valeurs fausses 7 → 2 ;
+aucun verdict modifié. Corpus fictif très abîmé (7 niveaux ajoutés), sur Windows : 86,7 % → 88,6 % juste, valeurs
+fausses 13 → 5 (Linux : 87,9 % → 89,4 %, 7 → 2) ;
 corpus courant inchangé (100 % juste, 0 faux). 9 tests ajoutés.

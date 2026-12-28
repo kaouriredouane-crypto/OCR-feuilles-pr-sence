@@ -1610,7 +1610,8 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   éclairage inégal (D-154), quatre orientations, modèles `tessdata_best` pour fra/ara. Le banc courant était à 100 % : il ne
   mesurait plus rien. **7 niveaux très abîmés ajoutés** (`corpus.NIVEAUX_DIFFICILES`, `mesurer.py --difficiles`) : flou fort,
   25 % de la définition, encre pâle, copie sale, fax, photocopie de photocopie, photo envoyée par messagerie ; plus la part
-  des **mots lus** et la durée par pièce. Le banc courant garde ses seuils ; le difficile a les siens (85 % juste, 3 faux).
+  des **mots lus** et la durée par pièce. Le banc courant garde ses seuils ; le difficile a les siens, calés sur la mesure
+  Windows de la 3.40 (87 % juste, 5 faux au plus) pour qu'un recul se voie.
 - **Essai de 9 nettoyages** (hors dépôt, 56 pièces, part des mots lus) : le filtre médian gagne sur le fax (88 → 99 %), le
   renforcement des contours sur le flou fort (52 → 62 %) ; la binarisation adaptative, l'agrandissement × 2 et
   l'épaississement font perdre beaucoup ailleurs (copie sale : 99 → 0 à 10 %). **Retenus** : `_debruite` (médian 3 × 3,
@@ -1619,9 +1620,10 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   gain, deux fois plus de pages relues inutilement (cartes d'identité nettes à 82–85).
 - **Garde-fou des nombres** (`_confirm_numbers`) : sur le flou fort, les deux nettoyages lisaient ensemble une date fausse
   avec assurance (« 06/11/2023 » pour « 08/11/2025 ») ; sans garde-fou, 4 valeurs fausses nouvelles. Un nombre de moins de
-  10 chiffres de la lecture nettoyée doit se retrouver dans la lecture brute ou dans une relecture de son seul mot sur
-  l'image non nettoyée (`ocr_digits`, 12 mots au plus par page) ; sinon ses chiffres deviennent « ? » : la valeur manque et
-  la case est à vérifier. Le RIB (24 chiffres) garde sa propre clé. Plafonner la confiance de la page ne suffisait pas :
+  10 chiffres de la lecture nettoyée doit être lu de même **au même endroit** (boîtes qui se recouvrent) dans la lecture
+  brute, ou par deux relectures de son seul mot sur l'image non nettoyée (`ocr_digits`, 12 mots au plus par page) ; sinon
+  ses chiffres deviennent « ? » : la valeur manque et la case est à vérifier. Une première version acceptait le nombre
+  s'il figurait n'importe où dans la lecture brute : sur Windows, un « 10 » parasite confirmait une heure fausse. Le RIB (24 chiffres) garde sa propre clé. Plafonner la confiance de la page ne suffisait pas :
   les valeurs de l'autorisation ne dépendent pas de cette confiance (règle inchangée).
 - **Erreur trouvée** : `reader._ink_mask` (encre bleue des zones manuscrites) était redéfinie plus bas par la fonction des
   signatures du même nom ; `ocr_digits` levait une erreur sur toute image en couleur et `extract_zones` rendait des zones
@@ -1633,10 +1635,13 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   **Non retenu.**
 - **Pièces déjà lues** (`engine.qual_stale`, marque `qualv`) : une page de confiance < 80 lue avant la 3.40 est relue une
   fois au prochain traitement ; les autres sont marquées à jour sans rouvrir la pièce. Schéma inchangé.
-- **Mesure** (Linux, 4 processus) : niveaux difficiles 87,9 % → 89,4 % juste, prudents 69 → 65, valeurs fausses 7 → 2 (les
-  2 restantes existaient déjà, photocopie, et viennent de la lecture brute), mots lus 88,1 % → 89,9 % ; fax 88,9 → 95,6 %
-  juste, flou fort 54,4 → 57,8 % et 4 fausses → 0. Banc courant : identique (100 % juste, 0 faux). Durée : 1,55 → 1,72 s par
-  pièce sur le banc courant (cartes d'identité relues), 2,03 → 3,11 s sur les pièces très abîmées. Taille du paquet inchangée.
+- **Mesure sur Windows** (contrôle Windows, avant / après sur le même commit) : niveaux difficiles 86,7 % → 88,6 % juste,
+  prudents 71 → 67, valeurs fausses 13 → 5, mots lus 87,6 % → 89,0 % ; flou fort 51,1 → 60,0 % juste et 6 fausses → 0 ;
+  fax 87,8 → 91,1 % et 4 fausses → 2 (heures par semaine, déjà fausses avant : Tesseract sous Windows lit mal ces chiffres de
+  fax). Durée 2,56 → 4,26 s par pièce très abîmée. Banc courant : 100 % juste, 0 faux.
+- **Mesure sous Linux** (4 processus) : difficiles 87,9 % → 89,4 % juste, prudents 69 → 65, fausses 7 → 2 (les 2 restantes
+  existaient déjà, photocopie), mots lus 88,1 % → 89,9 % ; fax 88,9 → 95,6 %. Banc courant identique ; 1,55 → 1,72 s par
+  pièce (cartes d'identité relues), 2,03 → 3,11 s par pièce très abîmée. Taille du paquet inchangée.
 - **Limites** : le flou très fort reste mal lu (moins de 70 % des mots) ; l'arabe n'est pas dans le corpus fictif (rendu sans
   mise en forme des lettres) : le gain sur l'arabe abîmé n'est pas mesuré. Seule une relecture des vraies pièces ratées, sur le
   PC de l'utilisateur, avant et après la mise à jour, mesure le vrai gain.

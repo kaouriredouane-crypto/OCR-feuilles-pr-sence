@@ -6,14 +6,14 @@
   nouvelle lecture n'est gardée que si elle donne nettement plus de texte sûr. Une page bien lue est lue exactement comme avant.
 - **Moins de valeurs fausses** : un nombre de la lecture nettoyée (date, heures, semaines, n° de CIN) qui n'est confirmé par
   aucune autre lecture n'est pas repris : la case reste à remplir ou « à vérifier », au lieu d'une valeur fausse présentée
-  comme sûre. Sur nos scans d'essai très abîmés (fictifs), les valeurs fausses passent de 7 à 2 et les fax sont lus justes à
-  96 % au lieu de 89 %.
+  comme sûre. Sur nos scans d'essai très abîmés (fictifs, lus sur un vrai Windows), les valeurs fausses passent de 13 à 5,
+  les scans très flous sont lus justes à 60 % au lieu de 51 %, et les fax à 91 % au lieu de 88 %.
 - **Zones manuscrites en couleur** : les chiffres écrits à la main sur une page en couleur (formulaire en arabe) n'étaient pas
   lus à cause d'une erreur dans le programme. C'est corrigé.
 - **Pièces déjà lues** : celles dont une page était mal lue sont relues une fois, nettoyées, quand leur dossier est retraité.
   Les autres ne sont pas relues.
-- **Un peu plus long** : environ 10 % de temps en plus sur des scans normaux, et la moitié en plus sur les pages très abîmées,
-  seules relues. Taille du dossier inchangée.
+- **Un peu plus long** : environ 10 % de temps en plus sur des scans normaux, et environ deux tiers en plus sur les pages très
+  abîmées, seules relues. Taille du dossier inchangée.
 - **Pour mesurer chez vous** : relancez la lecture du même lot de pièces mal lues avant et après la mise à jour, et comparez
   les cases remplies et les « à vérifier ».
 
