@@ -44,17 +44,27 @@ def test_nombre_non_confirme_masque():
     assert reader._mask("RIB : 007450000012345678901285", set()) == "RIB : 007450000012345678901285"
 
 
+def _ln(*mots):
+    return {"bbox": None, "words": [{"t": t, "b": b, "c": 90} for t, b in mots]}
+
+
 def test_lecture_nettoyee_verifiee_par_la_lecture_brute():
     from ocr_dossiers import reader
-    words = [{"t": "le", "b": None, "c": 90}, {"t": "06/11/2023", "b": None, "c": 91}]
-    best = {"text": "Fait le 06/11/2023 pour 16 semaines", "lines": [{"bbox": None, "words": words}], "conf": 74.0}
-    # la lecture brute lit autre chose : date masquée, mot correspondant sans confiance, la page le signale
-    out = reader._confirm_numbers(best, {"text": "Fat le 08/11/2074 pour 16 semaines"})
+    date, sem = (300, 100, 520, 140), (600, 100, 640, 140)
+    best = {"text": "Fait le 06/11/2023 pour 16 semaines", "conf": 74.0,
+            "lines": [_ln(("le", (200, 100, 260, 140)), ("06/11/2023", date), ("16", sem))]}
+    # la lecture brute lit autre chose au même endroit : date masquée, mot sans confiance, la page le signale
+    brute = {"text": "Fat le 08/11/2074 pour 16 seras", "lines": [_ln(("08/11/2074", (302, 98, 522, 141)), ("16", sem))]}
+    out = reader._confirm_numbers(best, brute)
     assert out["text"] == "Fait le ??/??/???? pour 16 semaines" and out["doubt"] == "chiffres"
-    assert out["lines"][0]["words"][1] == {"t": "??/??/????", "b": None, "c": 0}
-    assert out["lines"][0]["words"][0] is words[0]
-    # la lecture brute lit la même date : rien ne change
-    assert reader._confirm_numbers(best, {"text": "Fat le 06/11/2023 pour 16 semaines"}) is best
+    assert out["lines"][0]["words"][1] == {"t": "??/??/????", "b": date, "c": 0}
+    assert out["lines"][0]["words"][0] is best["lines"][0]["words"][0]
+    # même date, mais lue AILLEURS sur la page brute : ne confirme rien
+    ailleurs = {"text": "06/11/2023 16", "lines": [_ln(("06/11/2023", (300, 900, 520, 940)), ("16", sem))]}
+    assert reader._confirm_numbers(best, ailleurs)["text"] == "Fait le ??/??/???? pour 16 semaines"
+    # même date au même endroit : rien ne change
+    meme = {"text": "Fat le 06/11/2023 16", "lines": [_ln(("06/11/2023", (305, 102, 515, 139)), ("16", sem))]}
+    assert reader._confirm_numbers(best, meme) is best
 
 
 def test_pages_deja_lues_relues_une_fois_si_faibles():
