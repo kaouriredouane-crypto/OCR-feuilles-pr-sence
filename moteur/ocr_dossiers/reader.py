@@ -293,7 +293,7 @@ def _sure_text(r):
 # Scans de mauvaise qualité (3.40, D-158 ; demande de l'utilisateur du 28/12/2026) : une page lue avec une confiance
 # faible est relue après nettoyage de l'image (débruitage, netteté), et la lecture qui donne nettement plus de texte
 # sûr est gardée ; ses nombres que rien ne confirme deviennent « ? » (_confirm_numbers). Mesuré sur le corpus fictif
-# (tests/qualite_ocr, --difficiles) : valeurs fausses 7 → 2, fax 89 → 96 % de valeurs justes. Une page bien lue
+# (tests/qualite_ocr, --difficiles, sur Windows) : valeurs fausses 13 → 5, valeurs justes 86,7 → 88,6 %. Une page bien lue
 # n'est pas touchée (même lecture qu'avant). Sans numpy.
 QUAL_VERSION = 1
 QUAL_CONF = 80               # confiance en dessous de laquelle la page est relue nettoyée

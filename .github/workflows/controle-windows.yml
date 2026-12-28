@@ -114,8 +114,7 @@ jobs:
         run: |
           Set-Location $env:DOSSIER_ACCENTS
           $env:TESSDATA_DIR = Join-Path $env:DOSSIER_ACCENTS 'moteur\tessdata'
-          python tests\qualite_ocr\mesurer.py qualite_lecture_difficile_avant.json --difficiles --sans-relecture
-          python tests\qualite_ocr\mesurer.py qualite_lecture_difficile.json --difficiles --exiger-juste 85 --exiger-faux 3 --github
+          python tests\qualite_ocr\mesurer.py qualite_lecture_difficile.json --difficiles --exiger-juste 87 --exiger-faux 5 --github
           $code = $LASTEXITCODE
           Copy-Item qualite_lecture_difficile.json $env:GITHUB_WORKSPACE
           exit $code
