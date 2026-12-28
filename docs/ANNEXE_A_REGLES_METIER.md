@@ -31,6 +31,12 @@ Chaque règle a été demandée ou validée par l'utilisateur. Les tests corresp
 - Éclairage inégal (papier sombre < 75 % du papier clair ; 3.36, D-154 [tests/test_eclairage.py]) : la page est lue telle
   quelle et avec l'éclairage corrigé (table autour de la feuille effacée) ; la lecture corrigée est gardée seulement si elle
   donne plus de texte sûr. Une page déjà lue avant cette règle est vérifiée sans OCR, et relue seulement si elle a une ombre.
+- Lecture faible (confiance < 80 ; 3.40, D-158 [tests/test_relecture_faible.py]) : la page déjà redressée et tournée est
+  relue après nettoyage (filtre médian puis contraste et contours, ou contraste et contours seuls) ; la lecture nettoyée
+  est gardée seulement si elle donne au moins 5 % de texte sûr en plus. Chacun de ses nombres de moins de 10 chiffres
+  doit se retrouver dans la lecture non nettoyée ou dans une relecture de son seul mot (chiffres seulement, image non
+  nettoyée) ; sinon ses chiffres deviennent « ? » (valeur absente, donc à vérifier). Une page déjà lue avant cette
+  règle est relue une fois si sa confiance enregistrée est faible.
 - Cache des lectures par empreinte du fichier (+ version de lecture) : un fichier déjà lu n'est jamais relu ;
   seules les pages concernées par une nouvelle détection (signatures v3, RIB v2) sont relues ; en 3.28 (RIB v2)
   les fichiers qui contiennent une page bancaire sont relus une fois (3ᵉ lecture de la ligne du RIB).
@@ -362,3 +368,7 @@ l'honneur ou attestation de l'Ordre seuls : dispense à confirmer. Nouveau type 
 25 tests ajoutés ; banc de qualité OCR inchangé (100 % juste, 0 faux).
 3.36 (application, 26/12/2026, accord de l'utilisateur) : **règle A2 complétée** — éclairage inégal corrigé avant lecture ;
 aucun verdict modifié. Corpus fictif : photos à l'ombre lues justes à 100 % au lieu de 39 %, autres niveaux inchangés.
+3.40 (application, 28/12/2026, demande de l'utilisateur) : **règle A2 complétée** — lectures faibles relues après
+nettoyage, nombres non confirmés masqués ; zones manuscrites en couleur de nouveau lues (erreur de nom de fonction) ;
+aucun verdict modifié. Corpus fictif très abîmé (7 niveaux ajoutés) : 87,9 % → 89,4 % juste, valeurs fausses 7 → 2 ;
+corpus courant inchangé (100 % juste, 0 faux). 9 tests ajoutés.

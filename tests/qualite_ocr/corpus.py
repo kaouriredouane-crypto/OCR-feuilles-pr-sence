@@ -185,6 +185,78 @@ NIVEAUX = {
 }
 
 
+# ------------------------------------------------------------------ niveaux difficiles (3.40, D-158)
+# Scans vraiment mauvais, comme ceux qui restaient illisibles : flou fort, très basse définition, encre pâle, bruit,
+# fax, photocopie de photocopie, photo envoyée par messagerie. Mesurés à part (--difficiles) : le banc standard garde
+# ses seuils (95 % juste, 0 faux) et ces niveaux ont les leurs.
+def _gris(im, rnd, n, couleur):
+    px = im.load()
+    for _ in range(n):
+        px[rnd.randrange(im.width), rnd.randrange(im.height)] = couleur
+
+
+def _tres_flou(im, rnd):
+    return _scan(im, rnd).filter(ImageFilter.GaussianBlur(4.0))
+
+
+def _tres_basse_resolution(im, rnd):
+    return _scan(im, rnd).resize((W // 4, H // 4), Image.BOX)
+
+
+def _pale(im, rnd):
+    """Toner presque vide : encre gris clair, papier légèrement grisé."""
+    im = Image.blend(im, Image.new("RGB", im.size, (236, 236, 232)), 0.87)
+    im = _scan(im, rnd)
+    return im.filter(ImageFilter.GaussianBlur(0.8))
+
+
+def _bruite(im, rnd):
+    """Copie sale : taches noires, trous blancs dans les lettres, grain."""
+    im = _scan(im, rnd)
+    _gris(im, rnd, 160000, (40, 40, 40))
+    _gris(im, rnd, 160000, (255, 255, 255))
+    return im.filter(ImageFilter.GaussianBlur(0.9))
+
+
+def _fax(im, rnd):
+    """Fax : demi-définition verticale, noir et blanc sans gris, points parasites, puis agrandi tel quel."""
+    im = _scan(im, rnd).convert("L")
+    im = im.resize((W * 2 // 3, H // 3), Image.BOX).point(lambda p: 0 if p < 140 else 255)
+    im = im.resize((W, H), Image.NEAREST).convert("RGB")
+    _gris(im, rnd, 90000, (0, 0, 0))
+    return im
+
+
+def _photocopie(im, rnd):
+    """Photocopie de photocopie : traits amincis et coupés, fond gris tacheté, traînées verticales."""
+    im = im.filter(ImageFilter.GaussianBlur(1.3)).convert("L").point(lambda p: 0 if p < 105 else 255).convert("RGB")
+    im = Image.blend(im, Image.new("RGB", im.size, (150, 150, 150)), 0.30)
+    _gris(im, rnd, 40000, (90, 90, 90))
+    d = ImageDraw.Draw(im)
+    for _ in range(4):
+        x = rnd.randrange(im.width)
+        d.line((x, 0, x + rnd.randrange(-30, 30), im.height), fill=(70, 70, 70), width=rnd.randrange(2, 6))
+    return _scan(im, rnd)
+
+
+def _messagerie(im, rnd):
+    """Photo de la feuille envoyée par messagerie : sombre, floue, réduite à 1000 pixels, très compressée."""
+    im = _photo(im, rnd)
+    im.thumbnail((820, 820), Image.BOX)
+    return im
+
+
+NIVEAUX_DIFFICILES = {
+    "tres_flou": (_tres_flou, 70),
+    "tres_basse_resolution": (_tres_basse_resolution, 60),
+    "pale": (_pale, 70),
+    "bruite": (_bruite, 60),
+    "fax": (_fax, 85),
+    "photocopie": (_photocopie, 70),
+    "messagerie": (_messagerie, 30),
+}
+
+
 def image(lignes, mrz_l, niveau, graine):
-    tr, q = NIVEAUX[niveau]
+    tr, q = {**NIVEAUX, **NIVEAUX_DIFFICILES}[niveau]
     return _jpeg(tr(rendre(lignes, mrz_l), random.Random(graine)), q)

@@ -1,5 +1,22 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.40.0 — les scans de mauvaise qualité sont mieux lus
+- **Pages mal lues relues** : quand une page est lue avec peu d'assurance (fax, scan flou, copie sale, photo envoyée par
+  messagerie), l'application nettoie l'image (points parasites enlevés, contraste et contours renforcés) et la relit. La
+  nouvelle lecture n'est gardée que si elle donne nettement plus de texte sûr. Une page bien lue est lue exactement comme avant.
+- **Moins de valeurs fausses** : un nombre de la lecture nettoyée (date, heures, semaines, n° de CIN) qui n'est confirmé par
+  aucune autre lecture n'est pas repris : la case reste à remplir ou « à vérifier », au lieu d'une valeur fausse présentée
+  comme sûre. Sur nos scans d'essai très abîmés (fictifs), les valeurs fausses passent de 7 à 2 et les fax sont lus justes à
+  96 % au lieu de 89 %.
+- **Zones manuscrites en couleur** : les chiffres écrits à la main sur une page en couleur (formulaire en arabe) n'étaient pas
+  lus à cause d'une erreur dans le programme. C'est corrigé.
+- **Pièces déjà lues** : celles dont une page était mal lue sont relues une fois, nettoyées, quand leur dossier est retraité.
+  Les autres ne sont pas relues.
+- **Un peu plus long** : environ 10 % de temps en plus sur des scans normaux, et la moitié en plus sur les pages très abîmées,
+  seules relues. Taille du dossier inchangée.
+- **Pour mesurer chez vous** : relancez la lecture du même lot de pièces mal lues avant et après la mise à jour, et comparez
+  les cases remplies et les « à vérifier ».
+
 ## 3.39.0 — le PC ne se met plus en veille pendant une lecture
 - **Lecture en cours** : Windows ne met plus le PC en veille tout seul. À la fin, en pause ou si vous quittez l'application, la
   veille redevient normale. L'écran peut s'éteindre comme d'habitude.

@@ -75,3 +75,21 @@ def test_photo_a_l_ombre_lue_avant_la_3_36_est_relue(unlocked, tmp_path):
     cache_put(unlocked, doc2["cache_key"], lu)
     assert fresh_pages(unlocked, doc2)[0]["text"] == "RIB"
     assert cache_get(unlocked, doc2["cache_key"])[0]["lightv"] == LIGHT_VERSION
+
+
+def test_lecture_faible_d_avant_la_3_40_est_relue(unlocked, tmp_path):
+    """3.40 (D-158) : une page déjà lue avec une confiance faible est relue (nettoyée) au prochain traitement ; une
+    page bien lue est seulement marquée à jour, sans rouvrir la pièce."""
+    from ocr_dossiers.reader import LIGHT_VERSION, QUAL_VERSION
+    from server.services.ocr_queue import cache_get, cache_put, fresh_pages
+    from test_eclairage import _jpeg, _pdf
+    tid, doc = _dossier(unlocked, tmp_path, _pdf(_jpeg("scan")))
+    lu = {"text": "RIB", "method": "ocr", "page": 1, "zones": {}, "ribv": 2, "sigv": 3, "lightv": LIGHT_VERSION}
+    cache_put(unlocked, doc["cache_key"], [{**lu, "conf": 52}])
+    assert fresh_pages(unlocked, doc) is None
+    cache_put(unlocked, doc["cache_key"], [{**lu, "conf": 92}])
+    assert fresh_pages(unlocked, doc)[0]["text"] == "RIB"
+    assert cache_get(unlocked, doc["cache_key"])[0]["qualv"] == QUAL_VERSION
+    # déjà relue par la 3.40 : gardée telle quelle, même faible
+    cache_put(unlocked, doc["cache_key"], [{**lu, "conf": 52, "qualv": QUAL_VERSION}])
+    assert fresh_pages(unlocked, doc)[0]["conf"] == 52

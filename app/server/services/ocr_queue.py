@@ -55,12 +55,16 @@ def cached_pages(state, ck):
 
 
 def fresh_pages(state, doc):
-    """Pages en cache lues selon les règles actuelles, y compris la couche texte invisible (D-121) et l'éclairage
-    inégal (D-154) ; sinon None (la pièce doit être relue). Une pièce vérifiée est marquée à jour dans le cache."""
+    """Pages en cache lues selon les règles actuelles, y compris la couche texte invisible (D-121), l'éclairage
+    inégal (D-154) et la relecture des lectures faibles (D-158) ; sinon None (la pièce doit être relue). Une pièce
+    vérifiée est marquée à jour dans le cache."""
     pages = cached_pages(state, doc["cache_key"])
     if pages is None:
         return None
-    from ocr_dossiers.reader import LIGHT_VERSION, TEXT_VERSION
+    from ocr_dossiers.reader import LIGHT_VERSION, QUAL_VERSION, TEXT_VERSION
+    marked = any(p.get("method") == "ocr" and p.get("qualv") != QUAL_VERSION for p in pages if isinstance(p, dict))
+    if engine.qual_stale(pages):
+        return None
     if any((p.get("method") == "texte" and p.get("txtv") != TEXT_VERSION) or
            (p.get("method") == "ocr" and p.get("lightv") != LIGHT_VERSION) for p in pages if isinstance(p, dict)):
         try:
@@ -69,6 +73,8 @@ def fresh_pages(state, doc):
             return pages                     # pièce absente des données : on garde la lecture existante
         if engine.text_layer_stale(pages, doc["rel_path"], data) or engine.light_stale(pages, doc["rel_path"], data):
             return None
+        marked = True
+    if marked:
         cache_put(state, doc["cache_key"], pages)
     return pages
 
