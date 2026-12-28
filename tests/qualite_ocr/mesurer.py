@@ -1,7 +1,10 @@
 """Banc de mesure de la qualité de la lecture (phase 4, D-115) — données FICTIVES uniquement.
 
     TESSDATA_DIR=... python tests/qualite_ocr/mesurer.py [rapport.json] [--niveaux propre,scan] [--processus N]
-        [--sans-redressement] [--sans-eclairage] [--exiger-juste 95] [--exiger-faux 0] [--github]
+        [--sans-redressement] [--sans-eclairage] [--sans-relecture] [--difficiles] [--exiger-juste 95] [--exiger-faux 0]
+        [--github]
+
+--difficiles : niveaux des scans vraiment mauvais (corpus.NIVEAUX_DIFFICILES, 3.40, D-158) au lieu des niveaux courants.
 
 --exiger-* : code de sortie 1 si le taux global « juste » est inférieur ou si les erreurs silencieuses dépassent.
 --github   : résumé en annotations GitHub Actions (::notice:: / ::error::).
@@ -15,6 +18,7 @@ IMAGES (lecture Tesseract) au résultat sur le TEXTE exact. Trois issues par cha
 import datetime as dt
 import json
 import os
+import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -59,9 +63,11 @@ def _tessdata_ascii(src):
     return dst
 
 
-def _init(tessdata, sans_redressement=False, sans_eclairage=False):
+def _init(tessdata, sans_redressement=False, sans_eclairage=False, sans_relecture=False):
     from ocr_dossiers import reader
     reader.set_tessdata(tessdata)
+    if sans_relecture:                   # comparaison avec le moteur d'avant la 3.40 (lectures faibles non relues)
+        reader.weak = lambda conf: False
     if sans_redressement:                # comparaison avec le moteur d'avant la 3.9 (pages de travers non redressées)
         reader.skew_angle = lambda img: 0.0
     if sans_eclairage:                   # comparaison avec le moteur d'avant la 3.36 (ombres non corrigées)
@@ -75,6 +81,15 @@ def _lire(args):
     t = time.perf_counter()
     pages = [{k: v for k, v in p.items() if k not in ("image", "lines")} for p in reader.read_file(nom_fichier, data)]
     return pages, time.perf_counter() - t
+
+
+def mots_lus(verite, lu):
+    """Part des mots de la pièce (2 caractères ou plus) retrouvés tels quels dans la lecture : mesure plus fine que les
+    valeurs du dossier, que la redondance des pièces protège (3.40, D-158)."""
+    from collections import Counter
+    v = Counter(re.findall(r"\w{2,}", verite))
+    trouve = Counter(re.findall(r"\w{2,}", lu))
+    return sum((v & trouve).values()), sum(v.values())
 
 
 def _analyse(ident, files, table):
@@ -96,7 +111,7 @@ def main(argv):
     from ocr_dossiers import grades
     tessdata = _tessdata_ascii(os.environ.get("TESSDATA_DIR", os.path.join(ROOT, "moteur", "tessdata")))
     out = next((a for a in argv if a.endswith(".json")), None)
-    niveaux = list(corpus.NIVEAUX)
+    niveaux = list(corpus.NIVEAUX_DIFFICILES if "--difficiles" in argv else corpus.NIVEAUX)
     if "--niveaux" in argv:
         niveaux = argv[argv.index("--niveaux") + 1].split(",")
     nproc = int(argv[argv.index("--processus") + 1]) if "--processus" in argv else max(1, (os.cpu_count() or 2) - 1)
@@ -118,7 +133,8 @@ def main(argv):
                 taches.append((ident, n, f, corpus.image(lg, m, n, graine=1000 * i + 10 * j + niveaux.index(n))))
     t0 = time.perf_counter()
     sans = "--sans-redressement" in argv
-    with ProcessPoolExecutor(nproc, initializer=_init, initargs=(tessdata, sans, "--sans-eclairage" in argv)) as ex:
+    with ProcessPoolExecutor(nproc, initializer=_init, initargs=(tessdata, sans, "--sans-eclairage" in argv,
+                                                                  "--sans-relecture" in argv)) as ex:
         lus = list(ex.map(_lire, [(f, data) for _, _, f, data in taches]))
     duree = time.perf_counter() - t0
 
@@ -134,13 +150,16 @@ def main(argv):
         for c in CHAMPS:
             lignes.append({"dossier": ident[0], "niveau": n, "champ": c, "attendu": ref[c], "obtenu": v.get(c),
                            "issue": _issue(c, ref[c], v.get(c), douteux)})
-        for f, _, sec in files:
+        for f, pages, sec in files:
+            lus, total = mots_lus(corpus.texte_de(*corpus.pieces(ident)[f]), "\n".join(p.get("text", "") for p in pages))
             lignes.append({"dossier": ident[0], "niveau": n, "champ": "classement", "fichier": f,
                            "attendu": ref_types.get(f), "obtenu": types.get(f), "secondes": round(sec, 1),
+                           "mots": [lus, total],
                            "issue": "juste" if types.get(f) == ref_types.get(f) else "prudent"})
 
     rapport = {"genere_le": dt.datetime.now().isoformat(timespec="seconds"), "plateforme": sys.platform,
                "sans_redressement": sans, "sans_eclairage": "--sans-eclairage" in argv,
+               "sans_relecture": "--sans-relecture" in argv,
                "niveaux": niveaux, "dossiers": len(corpus.IDENTITES), "pieces_lues": len(taches),
                "duree_lecture_s": round(duree, 1), "processus": nproc, "lignes": lignes,
                "references": {k: r[0] for k, r in refs.items()}}
@@ -159,9 +178,22 @@ def _taux(ls):
             "faux_pct": round(100 * c["faux"] / n, 1) if n else None}
 
 
+def _mots(ls):
+    m = [x["mots"] for x in ls if x.get("mots")]
+    return round(100 * sum(a for a, _ in m) / max(1, sum(b for _, b in m)), 1)
+
+
+def _secondes(ls):
+    s = [x["secondes"] for x in ls if "secondes" in x]
+    return round(sum(s) / max(1, len(s)), 2)
+
+
 def synthese(lignes, niveaux):
     champs = list(CHAMPS) + ["classement"]
-    return {"par_champ": {c: _taux([x for x in lignes if x["champ"] == c]) for c in champs},
+    return {"mots_par_niveau": {n: _mots([x for x in lignes if x["niveau"] == n]) for n in niveaux},
+            "secondes_par_niveau": {n: _secondes([x for x in lignes if x["niveau"] == n]) for n in niveaux},
+            "mots": _mots(lignes), "secondes": _secondes(lignes),
+            "par_champ": {c: _taux([x for x in lignes if x["champ"] == c]) for c in champs},
             "par_niveau": {n: _taux([x for x in lignes if x["niveau"] == n]) for n in niveaux},
             "croise": {c: {n: _taux([x for x in lignes if x["champ"] == c and x["niveau"] == n]) for n in niveaux}
                        for c in champs},
@@ -176,11 +208,13 @@ def texte(r):
            f"{'Champ':<24}{'juste':>8}{'prudent':>9}{'faux':>7}"]
     for c, t in s["par_champ"].items():
         out.append(f"{lab[c]:<24}{t['juste_pct']:>7} %{t['prudent']:>9}{t['faux']:>7}")
-    out += ["", f"{'Niveau':<24}{'juste':>8}{'prudent':>9}{'faux':>7}"]
+    out += ["", f"{'Niveau':<24}{'juste':>8}{'prudent':>9}{'faux':>7}{'mots lus':>11}{'s/pièce':>9}"]
     for n, t in s["par_niveau"].items():
-        out.append(f"{n:<24}{t['juste_pct']:>7} %{t['prudent']:>9}{t['faux']:>7}")
+        out.append(f"{n:<24}{t['juste_pct']:>7} %{t['prudent']:>9}{t['faux']:>7}{s['mots_par_niveau'][n]:>9} %"
+                   f"{s['secondes_par_niveau'][n]:>9}")
     g = s["global"]
-    out += ["", f"GLOBAL : {g['juste_pct']} % juste, {g['prudent']} prudent(s), {g['faux']} faux silencieux sur {g['n']}"]
+    out += ["", f"GLOBAL : {g['juste_pct']} % juste, {g['prudent']} prudent(s), {g['faux']} faux silencieux sur {g['n']}"
+            f" ; {s['mots']} % des mots lus, {s['secondes']} s par pièce"]
     faux = [x for x in r["lignes"] if x["issue"] == "faux"]
     if faux:
         out += ["", "Erreurs silencieuses :"]

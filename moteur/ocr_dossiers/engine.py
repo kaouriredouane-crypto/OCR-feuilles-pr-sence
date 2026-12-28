@@ -162,6 +162,19 @@ def light_stale(pages, name, data):
     return False
 
 
+def qual_stale(pages):
+    """3.40 (D-158) : pages lues par l'OCR avant la relecture des lectures faibles. Une page de confiance faible
+    (reader.weak) → True : le fichier est relu une fois, nettoyé ; sinon les pages sont marquées à jour (qualv) et
+    False. Rien à rouvrir : la confiance enregistrée suffit."""
+    from .reader import QUAL_VERSION, weak
+    old = [p for p in pages if isinstance(p, dict) and p.get("method") == "ocr" and p.get("qualv") != QUAL_VERSION]
+    if any(weak(p.get("conf", 0)) for p in old):
+        return True
+    for p in old:
+        p["qualv"] = QUAL_VERSION
+    return False
+
+
 def _worker_init(tessdata):
     from . import reader
     reader.set_tessdata(tessdata)
@@ -197,7 +210,8 @@ def read_all(source, keys_names, tessdata, progress=None, workers=None):
             try:
                 with open(cpath, encoding="utf-8") as fh:
                     cached = json.load(fh)
-                if not (_needs_sig(cached) or text_layer_stale(cached, name, data) or light_stale(cached, name, data)):
+                if not (_needs_sig(cached) or text_layer_stale(cached, name, data) or light_stale(cached, name, data)
+                        or qual_stale(cached)):
                     results[key] = cached
                     continue
             except Exception:

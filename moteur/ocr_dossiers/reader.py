@@ -212,8 +212,10 @@ def _ocr_full(img, lang):
     return text, conf, lines
 
 
-def _ink_mask(img):
-    """Isole l'encre de couleur (stylo bleu) : le texte imprimé noir et les pointillés disparaissent."""
+def _pen_mask(img):
+    """Isole l'encre de couleur (stylo bleu) : le texte imprimé noir et les pointillés disparaissent.
+    3.40 (D-158) : renommée ; elle portait le même nom que _ink_mask (signatures, plus bas dans ce fichier), qui la
+    remplaçait : ocr_digits échouait alors sur toute image en couleur et les zones manuscrites n'étaient pas lues."""
     if img.mode != "RGB":
         return None
     r, g, b = img.split()
@@ -234,7 +236,7 @@ def ocr_digits(img):
     if w < 20 or h < 10:
         return out
     variants = []
-    ink = _ink_mask(img)
+    ink = _pen_mask(img)
     if ink is not None:
         variants.append(ink.resize((w * 2, h * 2), Image.LANCZOS))
     g = img.convert("L").resize((w * 2, h * 2), Image.LANCZOS)
@@ -288,9 +290,118 @@ def _sure_text(r):
     return sum(len(w["t"]) for ln in r["lines"] for w in ln["words"] if w["c"] >= 60 and len(w["t"]) >= 2)
 
 
+# Scans de mauvaise qualité (3.40, D-158 ; demande de l'utilisateur du 28/12/2026) : une page lue avec une confiance
+# faible est relue après nettoyage de l'image (débruitage, netteté), et la lecture qui donne nettement plus de texte
+# sûr est gardée ; ses nombres que rien ne confirme deviennent « ? » (_confirm_numbers). Mesuré sur le corpus fictif
+# (tests/qualite_ocr, --difficiles) : valeurs fausses 7 → 2, fax 89 → 96 % de valeurs justes. Une page bien lue
+# n'est pas touchée (même lecture qu'avant). Sans numpy.
+QUAL_VERSION = 1
+QUAL_CONF = 80               # confiance en dessous de laquelle la page est relue nettoyée
+QUAL_GAIN = 1.05             # le nettoyage n'est gardé que s'il apporte nettement plus de texte sûr
+
+
+def _net(g):
+    """Contraste étiré (1 % des points ignorés aux deux bouts) puis contours renforcés : flou, encre pâle."""
+    return ImageOps.autocontrast(g, cutoff=1).filter(ImageFilter.UnsharpMask(2, 160, 2))
+
+
+def _debruite(g):
+    """Filtre médian 3 × 3 (points isolés, grain de fax, poussière) puis comme _net."""
+    return _net(g.filter(ImageFilter.MedianFilter(3)))
+
+
+CLEANINGS = (("debruite", _debruite), ("net", _net))
+
+
+def weak(conf):
+    """Vrai si une page lue par l'OCR avec cette confiance doit être relue nettoyée."""
+    return conf < QUAL_CONF
+
+
+NUM_RE = re.compile(r"\d(?:[\d/.\-]*\d)?")
+NUM_CHECKED = 10             # nombres d'au moins 10 chiffres (RIB) : déjà protégés par leur clé (modulo 97)
+
+
+def _numbers(text):
+    """Nombres de la page (dates comprises, séparateurs gardés) : les valeurs qu'une erreur de lecture fausserait."""
+    return NUM_RE.findall(text or "")
+
+
+def _mask(text, keep):
+    """Remplace par « ? » les chiffres des nombres absents de keep, sauf les nombres longs (clé RIB)."""
+    return NUM_RE.sub(lambda m: m.group(0) if m.group(0) in keep or sum(ch.isdigit() for ch in m.group(0)) >=
+                      NUM_CHECKED else re.sub(r"\d", "?", m.group(0)), text or "")
+
+
+NUM_REREAD = 12             # mots chiffrés relus un par un au plus, par page
+
+
+def _digits_confirmed(best, img):
+    """Nombres de la lecture nettoyée confirmés par une lecture indépendante de leur seul mot, sur l'image NON nettoyée
+    (chiffres seulement, modèle anglais, plusieurs découpages : ocr_digits)."""
+    out = set()
+    if img is None:
+        return out
+    W, H = img.size
+    n = 0
+    for ln in best["lines"]:
+        for w in ln["words"]:
+            nums = [x for x in _numbers(w["t"]) if sum(ch.isdigit() for ch in x) < NUM_CHECKED]
+            if not nums or not w.get("b") or n >= NUM_REREAD:
+                continue
+            n += 1
+            x0, y0, x1, y1 = w["b"]
+            p = max(4, (y1 - y0) // 3)
+            try:
+                cands = ocr_digits(img.crop((max(0, x0 - p), max(0, y0 - p), min(W, x1 + p), min(H, y1 + p))))
+            except Exception:
+                continue
+            seen = {re.sub(r"\D", "", t) for c in cands for t in NUM_RE.findall(c)}
+            out.update(x for x in nums if re.sub(r"\D", "", x) in seen)      # même suite de chiffres, exactement
+    return out
+
+
+def _confirm_numbers(best, base):
+    """Garde-fou de la relecture : sur une image très abîmée, un nettoyage peut faire lire un 6 pour un 8 avec assurance,
+    et les deux nettoyages se trompent alors ensemble. Un nombre de la lecture nettoyée qui ne figure pas dans la lecture
+    de l'image non nettoyée devient « ? » : la valeur manque et l'utilisateur est averti (à vérifier), au lieu d'une
+    valeur fausse présentée comme sûre."""
+    keep = set(_numbers(base["text"])) | _digits_confirmed(best, base.get("image"))
+    text = _mask(best["text"], keep)
+    if text == best["text"]:
+        return best
+    lines = []
+    for ln in best["lines"]:
+        words = []
+        for w in ln["words"]:
+            t = _mask(w["t"], keep)
+            words.append(w if t == w["t"] else {**w, "t": t, "c": 0})
+        lines.append({**ln, "words": words})
+    return {**best, "text": text, "lines": lines, "doubt": "chiffres"}
+
+
+def _clean_read(r):
+    """Relit la page déjà redressée et tournée (r["flat"] si l'éclairage a été corrigé, sinon r["image"]) avec chaque
+    nettoyage ; garde la lecture qui apporte nettement plus de texte sûr, ses nombres vérifiés (_confirm_numbers)."""
+    lang = "ara+fra" if r.get("script") == "Arabic" else "fra+ara"
+    g = (r.get("flat") or r["image"]).convert("L")
+    best, best_sure = r, _sure_text(r)
+    for name, fn in CLEANINGS:
+        try:
+            im = fn(g)
+            t, c, lines = _ocr_full(im, lang)
+        except Exception:
+            continue
+        cand = {**r, "text": t, "conf": round(c, 1), "lines": lines, "clean": name, "flat": im}
+        if _sure_text(cand) > best_sure * QUAL_GAIN:
+            best, best_sure = cand, _sure_text(cand)
+    return best if best is r else _confirm_numbers(best, r)
+
+
 def ocr_image(img):
     """OCR complet d'une image. Page à l'éclairage inégal (3.36) : lue telle quelle ET corrigée ; la lecture corrigée
-    n'est gardée que si elle donne plus de texte sûr (un en-tête blanc sur bandeau foncé, lui, se lit sans correction)."""
+    n'est gardée que si elle donne plus de texte sûr (un en-tête blanc sur bandeau foncé, lui, se lit sans correction).
+    Lecture faible (3.40) : relue après nettoyage, gardée seulement si elle donne nettement plus de texte sûr."""
     img = _prepare(img)
     r = _read_best(img)
     flat = even_light(img)
@@ -299,7 +410,9 @@ def ocr_image(img):
         if _sure_text(c) > _sure_text(r):
             # "image" : l'originale en couleur (encre, signatures) ; "flat" : l'image lue, pour la contre-lecture du RIB
             r = {**c, "light": True, "flat": c["image"], "image": _rotate(_straighten(img, c["skew"]), c["rot"])}
-    return {**r, "method": "ocr", "img_size": list(r["image"].size), "lightv": LIGHT_VERSION}
+    if weak(r["conf"]):
+        r = _clean_read(r)
+    return {**r, "method": "ocr", "img_size": list(r["image"].size), "lightv": LIGHT_VERSION, "qualv": QUAL_VERSION}
 
 
 # ---------------------------------------------------------------- fichiers ---

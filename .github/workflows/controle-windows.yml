@@ -2,7 +2,8 @@
 # 0. qualité  : analyse statique (ruff, mypy, eslint) — zéro alerte exigée (phase 3 ; D-114).
 # 1. paquet   : fabrique le dossier portable (comme une livraison) sur Linux.
 # 2. tests    : toute la suite pytest sur Windows, lancée depuis un dossier dont le nom contient des accents,
-#               puis la mesure de la qualité de la lecture (tests/qualite_ocr, D-115 : seuils exigés)
+#               puis la mesure de la qualité de la lecture (tests/qualite_ocr, D-115 : seuils exigés), y compris sur
+#               des scans très abîmés (--difficiles, D-158 : seuils propres)
 #               (comme le dossier OneDrive de l'utilisateur).
 # 3. parcours : décompresse le paquet dans un dossier à accents, lance le vrai ControleDossiers.exe et déroule le
 #               parcours complet dans un navigateur ; vérifie que le dossier du programme n'est pas modifié.
@@ -107,11 +108,23 @@ jobs:
           $code = $LASTEXITCODE
           Copy-Item qualite_lecture.json $env:GITHUB_WORKSPACE
           exit $code
+      - name: Qualité de la lecture, scans très abîmés (D-158)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Set-Location $env:DOSSIER_ACCENTS
+          $env:TESSDATA_DIR = Join-Path $env:DOSSIER_ACCENTS 'moteur\tessdata'
+          python tests\qualite_ocr\mesurer.py qualite_lecture_difficile.json --difficiles --exiger-juste 85 --exiger-faux 3 --github
+          $code = $LASTEXITCODE
+          Copy-Item qualite_lecture_difficile.json $env:GITHUB_WORKSPACE
+          exit $code
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
           name: qualite-lecture
-          path: qualite_lecture.json
+          path: |
+            qualite_lecture.json
+            qualite_lecture_difficile.json
           retention-days: 30
 
   parcours:
