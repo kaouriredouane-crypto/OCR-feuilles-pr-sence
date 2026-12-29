@@ -328,7 +328,7 @@ async function renderBackups() {
   const exportBox = h("div.export-box");
   const dir = h("input", { id: "bk-dir", value: b.custom_dir || "", placeholder: b.dir, style: "width:100%" });
   fill(backupsCard, h("h2", "Sauvegardes"),
-    h("p", `Automatiques toutes les ${b.interval_minutes} minutes, seulement si des données ont changé. On garde les 48 dernières, une par heure sur 24 heures, une par jour sur 30 jours et une par semaine sur 6 mois.`),
+    h("p", `Automatiques toutes les ${b.interval_minutes} minutes, seulement si des données ont changé. Une seule est gardée : chaque nouvelle remplace la précédente, une fois écrite en entier. S'y ajoutent la dernière faite avant une mise à jour, avant une restauration, avant une clôture et la dernière faite à la main (6 mois au plus).`),
     h("p.small.muted", b.last ? `Dernière sauvegarde : ${dateTimeFR(b.last.at)}.` : "Aucune sauvegarde pour l'instant.", b.pending_changes ? " Des modifications attendent la prochaine sauvegarde." : ""),
     h("div.row", h("button", { onclick: async () => { try { await api("/backups/now", { method: "POST" }); toast("Sauvegarde faite.", "ok"); renderBackups(); } catch (e) { showError(e); } } }, "Sauvegarder maintenant")),
     checkBox(b.check, renderBackups),
@@ -354,6 +354,7 @@ async function renderBackups() {
     h("label.field", { for: "bk-file" }, "Fichier .cdsave", file), h("label.field", { for: "bk-secret" }, "Mot de passe ou code de secours", secret),
     h("button.danger", { onclick: restoreFull }, "Restaurer"),
     h("h3", "Dossier des sauvegardes automatiques"),
+    /onedrive|dropbox|google ?drive/i.test(b.custom_dir || b.dir) ? h("div.notice.warn.small", "Ce dossier est synchronisé (OneDrive ou autre). Chaque sauvegarde y est écrite d'un coup et remplace la précédente, mais la synchronisation renvoie une copie complète de la base à chaque fois. Pour une copie hors du PC, préférez la sauvegarde complète ; laissez ce champ vide pour le dossier local par défaut.") : null,
     h("label.field", { for: "bk-dir" }, "Dossier", h("small", "Laissez vide pour le dossier par défaut. Un disque externe ou un dossier réseau est conseillé."), dir),
     h("button", { onclick: async () => { try { await api("/backups/settings", { method: "PUT", body: { dir: dir.value } }); toast("Dossier enregistré.", "ok"); renderBackups(); } catch (e) { showError(e); } } }, "Enregistrer le dossier"));
 

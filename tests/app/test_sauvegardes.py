@@ -42,21 +42,22 @@ def test_sauvegarde_auto_reelle_chiffree_et_compteur_remis_a_zero(unlocked):
     assert BK.list_auto(st.db)[0]["name"] == os.path.basename(p)
 
 
-def test_retention_48_puis_1_par_jour_puis_1_par_semaine():
+def test_une_seule_sauvegarde_ordinaire_et_la_derniere_de_chaque_etape():
+    """3.40.2 (D-160, demande de l'utilisateur du 29/12/2026) : chaque sauvegarde automatique remplace la précédente.
+    Avant : 48 dernières + 1 par heure, jour et semaine (jusqu'à ~120 copies), et les copies « avant-maj-3.x » jamais
+    effacées. Restent la dernière ordinaire et la dernière de chaque étape de moins de 6 mois."""
     from server.services import backups as BK
-    now = dt.datetime(2026, 11, 26, 12, 0)
-    names = []
-    for h in range(24 * 200):                                  # une sauvegarde par heure pendant 200 jours
-        w = now - dt.timedelta(hours=h)
-        names.append(w.strftime("%Y-%m-%d_%Hh%Mm%S") + ".cdb")
-    keep = BK.retention_keep(names, now)
-    assert set(names[:48]) <= keep                              # les 48 dernières
-    days = {BK._when(n).date() for n in keep}
-    assert all((now.date() - dt.timedelta(days=d)) in days for d in range(31))      # une par jour sur 30 jours
-    old = [BK._when(n) for n in keep if (now - BK._when(n)).days > 31]
-    assert old and all((now - w).days <= 183 for w in old)       # au-delà : une par semaine, 6 mois maximum
-    assert len({w.isocalendar()[:2] for w in old}) == len(old)
-    assert len(keep) < 48 + 31 + 27
+    now = dt.datetime(2026, 12, 29, 12, 0)
+    names = [(now - dt.timedelta(hours=h)).strftime("%Y-%m-%d_%Hh%Mm%S") + ".cdb" for h in range(24 * 200)]
+    etapes = ["2026-12-28_14h39m00_avant-maj-3.40.0.cdb", "2026-12-29_11h55m00_avant-maj-3.40.1.cdb",
+              "2026-12-20_10h00m00_avant-restauration.cdb", "2026-12-27_09h00m00_manuelle.cdb",
+              "2026-12-29_10h00m00_remplacement.cdb", "2026-03-01_10h00m00_avant-cloture-2024-2025.cdb"]
+    keep = BK.retention_keep(names + etapes, now)
+    assert keep == {names[0], "2026-12-29_11h55m00_avant-maj-3.40.1.cdb", "2026-12-20_10h00m00_avant-restauration.cdb",
+                    "2026-12-27_09h00m00_manuelle.cdb"}     # avant clôture de plus de 6 mois : effacée (D-136)
+    assert BK.family("2026-12-29_11h55m00_avant-maj-3.40.1.cdb") == "avant-maj" and BK._when(etapes[0])
+    # « remplacement » est une sauvegarde ordinaire : plus récente, c'est elle qui reste
+    assert BK.retention_keep([names[5], etapes[4]], now) == {etapes[4]}
 
 
 def test_restauration_d_une_sauvegarde_automatique(unlocked):
@@ -122,19 +123,41 @@ def test_api_sauvegardes(client):
     time.sleep(0.2)
 
 
-def test_intervalle_3_minutes_et_palier_horaire(unlocked):
-    """v3.4.1 : sauvegarde automatique toutes les 3 minutes (si changement). La rétention garde aussi une sauvegarde par
-    heure sur 24 heures : une journée entière de points de retour, malgré l'intervalle court."""
+def test_intervalle_3_minutes_et_ecrasement(unlocked):
+    """v3.4.1 : sauvegarde automatique toutes les 3 minutes (si changement). 3.40.2 (D-160) : chaque nouvelle remplace la
+    précédente, qui n'est effacée qu'une fois la nouvelle écrite en entier."""
+    import time
+
     from server.services import backups as BK
     assert BK.DEFAULT_INTERVAL == 180 and BK.BackupRunner(unlocked).interval == 180
-    now = dt.datetime(2026, 11, 27, 12, 0)
-    names = [(now - dt.timedelta(minutes=3 * i)).strftime("%Y-%m-%d_%Hh%Mm%S") + ".cdb" for i in range(20 * 24 * 3)]
-    keep = BK.retention_keep(names, now)                         # 3 jours de sauvegardes toutes les 3 minutes
-    assert set(names[:48]) <= keep                               # les 48 dernières (2 h 24)
-    hours = {BK._when(n).replace(minute=0, second=0) for n in keep if now - BK._when(n) <= dt.timedelta(hours=24)}
-    assert len(hours) >= 24                                       # au moins une par heure sur 24 heures
-    assert {BK._when(n).date() for n in keep} >= {now.date() - dt.timedelta(days=d) for d in range(3)}
-    assert len(keep) <= 48 + 25 + 3                               # pas d'accumulation : ~75 fichiers au plus ici
+    first = BK.make_auto(unlocked)
+    time.sleep(1.1)
+    unlocked.db.set_setting("essai", 1)
+    second = BK.make_auto(unlocked)
+    assert first != second and not os.path.exists(first) and os.path.exists(second)
+    assert [b["name"] for b in BK.list_auto(unlocked.db)] == [os.path.basename(second)]
+
+
+def test_anciennes_sauvegardes_nettoyees_au_demarrage(unlocked):
+    """3.40.2 (D-160) : après la mise à jour, les copies en trop sont effacées dès le démarrage, sans attendre la prochaine
+    sauvegarde ; un fichier temporaire d'une écriture interrompue depuis plus d'une heure aussi."""
+    import time
+
+    from server.services import backups as BK
+    d = BK.backup_dir(unlocked.db)
+    now = dt.datetime.now()
+    old = [(now - dt.timedelta(minutes=3 * i)).strftime("%Y-%m-%d_%Hh%Mm%S") + ".cdb" for i in range(1, 60)]
+    for n in old + ["2026-12-28_14h39m00_avant-maj-3.40.0.cdb", "2026-12-29_11h55m00_avant-maj-3.40.1.cdb"]:
+        with open(os.path.join(d, n), "wb") as fh:
+            fh.write(b"x")
+    tmp = os.path.join(d, old[-1] + ".tmp")
+    with open(tmp, "wb") as fh:
+        fh.write(b"x")
+    os.utime(tmp, (time.time() - 7200, time.time() - 7200))
+    BK.BackupRunner(unlocked).cleanup()
+    left = sorted(n for n in os.listdir(d) if ".cdb" in n)
+    assert left == ["2026-12-29_11h55m00_avant-maj-3.40.1.cdb", old[0]]
+    assert {b["tag"] for b in BK.list_auto(unlocked.db)} == {"", "avant mise à jour"}
 
 
 def test_export_complet_en_arriere_plan_avec_pieces(client, monkeypatch):
@@ -171,3 +194,39 @@ def test_export_complet_en_arriere_plan_avec_pieces(client, monkeypatch):
     monkeypatch.setattr(shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(100, 100, 10))
     r = client.post("/api/backups/export/start", json={"with_pieces": True}, headers=h)
     assert r.status_code == 400 and "Espace disque insuffisant" in r.json()["detail"]
+
+
+def test_dossier_synchronise_ecriture_d_un_coup_et_aucun_reste(unlocked, tmp_path, monkeypatch):
+    """3.40.2 (D-160) : dossier des sauvegardes hors du dossier local (OneDrive…) : la copie est écrite sur le PC puis
+    posée d'un coup. Si la pose échoue (fichier tenu par la synchronisation), rien ne reste et la précédente est intacte.
+    Les restes d'écritures coupées par une version précédente (.cdb.tmp, -journal, .part) sont effacés."""
+    from server.services import backups as BK
+    cloud = tmp_path / "OneDrive - Exemple" / "Sauvegardes"
+    cloud.mkdir(parents=True)
+    unlocked.db.set_setting("backup_dir", str(cloud))
+    first = BK.make_auto(unlocked)
+    assert os.listdir(cloud) == [os.path.basename(first)]
+    old = (dt.datetime.now() - dt.timedelta(days=3)).strftime("%Y-%m-%d_%Hh%Mm%S") + ".cdb"
+    for suffix in (".tmp", ".tmp-journal", ".part"):
+        p = cloud / (old + suffix)
+        p.write_bytes(b"x")
+        os.utime(p, (0, 0))
+
+    def locked(src, dest, tries=6):
+        raise PermissionError("fichier tenu par la synchronisation")
+    real = BK._replace
+    monkeypatch.setattr(BK, "_replace", locked)
+    import time
+    time.sleep(1.1)
+    unlocked.db.set_setting("essai", 2)
+    try:
+        BK.make_auto(unlocked)
+        raise AssertionError("la pose aurait dû échouer")
+    except PermissionError:
+        pass
+    assert sorted(n for n in os.listdir(cloud) if not n.startswith(old)) == [os.path.basename(first)]
+    staged = os.path.dirname(BK.paths.home_sub("sauvegarde_en_cours", "x"))
+    assert not [n for n in os.listdir(staged) if n.endswith((".tmp", ".tmp-journal"))]
+    monkeypatch.setattr(BK, "_replace", real)
+    BK.BackupRunner(unlocked).cleanup()
+    assert os.listdir(cloud) == [os.path.basename(first)]

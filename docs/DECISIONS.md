@@ -1664,3 +1664,22 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   exemplaires automatiques (sinon l'autre copie reprenait sa place). Même nom, contenus différents : les deux restent, et la
   ligne du journal de la lecture le dit (`bundles.same_name_versions`). Choisi plutôt qu'un filtre à l'import, qui
   n'aurait pas traité les doublons déjà rattachés et aurait supprimé des lignes.
+
+### D-160 — Une seule sauvegarde automatique, écrite d'un coup (3.40.2, demande de l'utilisateur du 29/12/2026)
+- **Constat** : disque plein. Rétention D-092 : 48 dernières + 1 par heure (24 h), par jour (30 j), par semaine (6 mois),
+  soit jusqu'à environ 120 copies complètes (70 à 90 Mo chacune chez l'utilisateur). Les copies d'étape à numéro
+  (« avant-maj-3.40.1 », « avant-cloture-2025-2026 ») n'étaient pas reconnues par `_NAME` : ni listées, ni jamais effacées.
+  Dossier des sauvegardes dans OneDrive : à chaque essai (toutes les 3 minutes) l'écriture était coupée et laissait un
+  « .cdb.tmp » (jusqu'à 60 Mo) et son « -journal », jamais effacés (seul le .tmp du même nom l'était).
+- **Demande** : « que chaque sauvegarde automatique écrase l'ancienne ». Règle (`retention_keep`) : la plus récente
+  sauvegarde ordinaire bonne, la plus récente défectueuse (marquée, D-145), la plus récente de chaque famille d'étape
+  (avant mise à jour, avant restauration, avant clôture, manuelle) de moins de 183 jours (D-136). « remplacement » compte
+  comme ordinaire. Tests de rétention D-092 réécrits selon cette demande.
+- **Écriture** (`_backup_to`) : dans un dossier hors du dossier local de l'application, la base est copiée d'abord dans
+  `%LOCALAPPDATA%\ControleDossiers\sauvegarde_en_cours`, puis posée en « .part » et renommée (6 essais si le fichier est
+  tenu). La nouvelle est complète avant que l'ancienne soit effacée ; en cas d'échec, rien ne reste. Dossier local : même
+  écriture qu'avant, nettoyée en cas d'échec.
+- **Ménage** : au démarrage (`BackupRunner.cleanup`, donc juste après la mise à jour) et après chaque sauvegarde ; les restes
+  d'écritures coupées de plus d'une heure sont effacés. Avertissement dans Paramètres si le dossier semble synchronisé.
+- **Conséquence acceptée** : un seul point de retour automatique. Guide régénéré (section 15) à partir des captures
+  fictives déjà intégrées au guide précédent (aucune autre page changée).

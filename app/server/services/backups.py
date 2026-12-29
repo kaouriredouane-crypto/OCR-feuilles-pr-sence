@@ -3,8 +3,11 @@
 - Automatiques : toutes les 3 minutes (v3.4.1, demande du 27/11/2026 ; 30 minutes avant) SEULEMENT si la base a
   changé ; copie cohérente par l'API de sauvegarde SQLCipher (jamais de copie à chaud du fichier), chiffrée avec la
   même clé que la base.
-  Rétention : les 48 dernières + 1 par heure sur 24 heures + 1 par jour sur 30 jours + 1 par semaine sur 6 mois
-  (le palier horaire garde une journée entière de points de retour malgré l'intervalle court : D-092).
+  Rétention (3.40.2, D-160, demande de l'utilisateur du 29/12/2026) : UNE seule sauvegarde automatique, remplacée à
+  chaque fois (la nouvelle est écrite à part puis mise en place ; l'ancienne n'est effacée qu'ensuite, la dernière bonne
+  copie n'est donc jamais perdue), plus la dernière de chaque sauvegarde d'étape (avant mise à jour, avant restauration,
+  avant clôture, manuelle). Avant la 3.40.2 : 48 dernières + 1 par heure, par jour, par semaine (D-092), soit jusqu'à
+  environ 120 copies complètes, et les copies d'avant mise à jour n'étaient jamais effacées (nom non reconnu).
 - Sauvegarde complète « .cdsave » (ZIP) : manifest.json + keystore.json (clés enveloppées) + base chiffrée
   [+ pièces chiffrées, case à cocher]. Restaurable avec le mot de passe OU le code de secours valables à sa date,
   y compris sur un autre PC. Le cache OCR n'est pas sauvegardé (il se reconstruit).
@@ -30,7 +33,14 @@ log = logging.getLogger(__name__)
 AUTO_EXT = ".cdb"
 FORMAT = "controle-dossiers-sauvegarde"
 FORMAT_VERSION = 1
-_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})h(\d{2})m(\d{2})(?:_\d+)?(?:_[a-z-]+)?\.cdb$")
+# 3.40.2 : l'étiquette peut porter un numéro (« avant-maj-3.40.1 », « avant-cloture-2025-2026 ») ; avant, ces copies
+# n'étaient ni listées ni jamais effacées
+_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})_(\d{2})h(\d{2})m(\d{2})(?:_\d+)?(?:_(?P<tag>[a-z][a-z0-9.-]*))?\.cdb$")
+_LEFTOVER = re.compile(r"^(.+\.cdb)\.(?:tmp|tmp-journal|part)$")     # restes d'une écriture coupée
+MAX_DAYS = 183                         # = retention.AUTO_BACKUP_DAYS (copies d'étape au plus 6 mois)
+ROUTINE = ("", "remplacement")        # sauvegardes automatiques ordinaires (remplacement : refaite après un contrôle raté)
+LABELS = {"avant-restauration": "avant restauration", "avant-maj": "avant mise à jour", "avant-cloture": "avant clôture",
+          "manuelle": "manuelle", "remplacement": "remplacement"}
 
 
 def backup_dir(db=None):
@@ -40,19 +50,64 @@ def backup_dir(db=None):
     return d
 
 
+def _remove(*paths_):
+    for p in paths_:
+        try:
+            if os.path.exists(p):
+                os.remove(p)
+        except OSError:
+            pass
+
+
+def _replace(src, dest, tries=6):
+    """os.replace qui réessaie : OneDrive (ou un antivirus) peut tenir le fichier un instant pendant la synchronisation."""
+    for i in range(tries):
+        try:
+            os.replace(src, dest)
+            return
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.5 * (i + 1))
+
+
+def _local(d):
+    """Vrai si le dossier est dans le dossier local de l'application (jamais synchronisé)."""
+    home = os.path.normcase(os.path.abspath(paths.home_dir()))
+    return os.path.normcase(os.path.abspath(d)).startswith(home + os.sep)
+
+
 def _backup_to(state, dest):
-    """Copie cohérente de la base (API de sauvegarde SQLCipher), chiffrée avec la clé de la base."""
-    tmp = dest + ".tmp"
-    if os.path.exists(tmp):
-        os.remove(tmp)
-    target = sqlcipher.connect(tmp)
+    """Copie cohérente de la base (API de sauvegarde SQLCipher), chiffrée avec la clé de la base. 3.40.2 (D-160) : la
+    copie est écrite d'abord dans le dossier local de l'application, puis posée dans le dossier des sauvegardes en une
+    fois (fichier « .part » remplacé à la fin). Un dossier synchronisé (OneDrive) ne voit donc jamais une base en cours
+    d'écriture ; avant, chaque écriture coupée y laissait un « .cdb.tmp » et son « -journal ». En cas d'échec, rien ne
+    reste et la sauvegarde précédente est intacte."""
+    local = _local(os.path.dirname(dest))
+    stage = os.path.dirname(dest) if local else os.path.dirname(paths.home_sub("sauvegarde_en_cours", "x"))
+    tmp = os.path.join(stage, os.path.basename(dest) + ".tmp")
+    part = dest + ".part"
+    _remove(tmp, tmp + "-journal")
+    done = False
     try:
-        target.execute(f"PRAGMA key = \"x'{state.keys['db'].hex()}'\"")
-        state.db.conn.backup(target)
-        target.execute("PRAGMA journal_mode = DELETE")
+        target = sqlcipher.connect(tmp)
+        try:
+            target.execute(f"PRAGMA key = \"x'{state.keys['db'].hex()}'\"")
+            state.db.conn.backup(target)
+            target.execute("PRAGMA journal_mode = DELETE")
+        finally:
+            target.close()
+        if local:
+            _replace(tmp, dest)
+        else:
+            with open(tmp, "rb") as a, open(part, "wb") as b:
+                shutil.copyfileobj(a, b, 1 << 20)
+            _replace(part, dest)
+        done = True
     finally:
-        target.close()
-    os.replace(tmp, dest)
+        _remove(tmp + "-journal", part)
+        if not done or not local:
+            _remove(tmp)
     return dest
 
 
@@ -79,41 +134,60 @@ def _when(name):
     return dt.datetime.strptime(f"{m.group(1)} {m.group(2)}:{m.group(3)}:{m.group(4)}", "%Y-%m-%d %H:%M:%S")
 
 
-def retention_keep(names, now=None):
-    """Noms à garder : 48 dernières + la dernière de chaque heure (24 h) + la dernière de chaque jour (30 j) + la dernière
-    de chaque semaine (6 mois)."""
+def family(name):
+    """Famille d'une sauvegarde : "" (ordinaire), "avant-maj", "avant-restauration", "avant-cloture", "manuelle"…"""
+    m = _NAME.match(name)
+    tag = (m.group("tag") or "") if m else ""
+    if tag in ROUTINE:
+        return ""
+    return re.sub(r"-[0-9][0-9.-]*$", "", tag)
+
+
+def retention_keep(names, now=None, bad=()):
+    """Noms à garder (3.40.2, D-160) : la plus récente sauvegarde ordinaire BONNE (une défectueuse ne prend jamais sa
+    place ; la plus récente défectueuse reste aussi, marquée, comme le dit le guide) et la plus récente de chaque famille
+    d'étape, si elle a moins de MAX_DAYS jours (données effacées au terme de leur durée de conservation : D-136)."""
     now = now or dt.datetime.now()
     dated = sorted(((w, n) for n in names if (w := _when(n))), reverse=True)
-    keep = {n for _w, n in dated[:48]}
-    hours, days, weeks = set(), set(), set()
+    keep, seen = set(), set()
+    good = next((n for _w, n in dated if family(n) == "" and n not in bad), None)
+    worst = next((n for w, n in dated if family(n) == "" and n in bad and (now - w).days <= MAX_DAYS), None)
     for w, n in dated:
-        hr = w.replace(minute=0, second=0, microsecond=0)
-        if now - w <= dt.timedelta(hours=24) and hr not in hours:
-            hours.add(hr)
-            keep.add(n)
-        age = (now - w).days
-        if age <= 30 and w.date() not in days:
-            days.add(w.date())
-            keep.add(n)
-        wk = w.isocalendar()[:2]
-        if age <= 183 and wk not in weeks:
-            weeks.add(wk)
-            keep.add(n)
+        f = family(n)
+        if f == "":
+            if n in (good, worst) or (good is None and "" not in seen):
+                keep.add(n)
+            seen.add("")
+        elif f not in seen:
+            seen.add(f)
+            if (now - w).days <= MAX_DAYS:
+                keep.add(n)
     return keep
 
 
 def apply_retention(d, now=None, bad=()):
-    """bad : sauvegardes défectueuses (3.32) ; elles suivent la même règle mais ne prennent la place d'aucune bonne."""
+    """bad : sauvegardes défectueuses (3.32) ; elles ne prennent la place d'aucune bonne. Renvoie le nombre de fichiers
+    effacés (copies devenues inutiles et fichiers temporaires d'une écriture interrompue)."""
     names = [n for n in os.listdir(d) if n.endswith(AUTO_EXT)]
-    keep = retention_keep(names, now)
-    if bad:
-        keep = retention_keep([n for n in names if n not in bad], now) | (keep & set(bad))
+    keep = retention_keep(names, now, bad)
+    gone = 0
+    for n in os.listdir(d):
+        m = _LEFTOVER.match(n)
+        if m and _when(m.group(1)):
+            try:
+                if time.time() - os.path.getmtime(os.path.join(d, n)) > 3600:     # écriture interrompue il y a longtemps
+                    os.remove(os.path.join(d, n))
+                    gone += 1
+            except OSError:
+                pass
     for n in names:
         if n not in keep and _when(n):
             try:
                 os.remove(os.path.join(d, n))
+                gone += 1
             except OSError:
                 pass
+    return gone
 
 
 def list_auto(db):
@@ -126,7 +200,7 @@ def list_auto(db):
         w = _when(n)
         if w:
             out.append({"name": n, "at": w.isoformat(), "size": os.path.getsize(os.path.join(d, n)),
-                        "tag": "avant restauration" if "avant-restauration" in n else "",
+                        "tag": LABELS.get(family(n) or (_NAME.match(n).group("tag") or ""), ""),
                         "bad": bad.get(n), "verified": n == c.get("file") and c.get("state") == "ok"})
     return out
 
@@ -149,6 +223,7 @@ class BackupRunner:
 
     def start(self):
         from . import verification  # 3.32 (D-145) : contrôle quotidien des sauvegardes et des pièces
+        self.cleanup()
         self._t = threading.Thread(target=self._loop, name="sauvegardes", daemon=True)
         self._t.start()
         self._v = threading.Thread(target=verification.loop, args=(self.state, self._stop), daemon=True,
@@ -160,6 +235,18 @@ class BackupRunner:
         for t in (self._t, self._v):
             if wait and t is not None and t is not threading.current_thread():
                 t.join(timeout=300)            # sauvegarde ou vérification en cours : on la laisse finir
+
+    def cleanup(self):
+        """3.40.2 (D-160) : au démarrage (donc juste après une mise à jour), les anciennes sauvegardes automatiques en
+        trop sont effacées, sans attendre la prochaine sauvegarde."""
+        try:
+            if self.state.db is not None:
+                from .verification import defective
+                n = apply_retention(backup_dir(self.state.db), bad=defective(self.state.db))
+                if n:
+                    log.info("sauvegardes : %d ancienne(s) copie(s) effacée(s)", n)
+        except Exception:
+            log.exception("nettoyage des sauvegardes")
 
     def _loop(self):
         last = time.time()
