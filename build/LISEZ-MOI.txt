@@ -8,7 +8,8 @@ CONTRÔLE DES DOSSIERS VACATAIRES — démarrage rapide
      cliquez sur « Informations complémentaires » puis « Exécuter quand même ».
 3. Votre navigateur s'ouvre sur l'application. À la première ouverture, choisissez votre mot de passe
    et NOTEZ le code de secours affiché (une seule fois).
-4. Pour arrêter : bouton « Quitter l'application » en haut à droite.
+4. Pour arrêter : bouton « Quitter l'application » en haut à droite. Onglet fermé : arrêt tout seul au bout de
+   3 minutes (ou à la fin de la lecture OCR en cours).
    Un nouveau double-clic sur ControleDossiers.exe rouvre simplement le navigateur.
 
 Ordre conseillé : onglet Imports → 1. l'extrait SI (Excel ou CSV), puis 2. les pièces (ZIP ou dossier),

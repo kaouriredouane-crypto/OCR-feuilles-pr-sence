@@ -27,6 +27,7 @@ class AppState:
         self.watch = None             # WatchRunner (surveillance du dossier Drive, 3.19)
         self.search = None            # TextIndex (recherche dans le texte des pièces, 3.30)
         self.share = None             # ShareServer (serveur de partage LAN, seulement si « Partage actif »)
+        self.last_seen = None         # dernier signe d'un onglet ouvert (3.40.2, D-161 : arrêt quand tout est fermé)
 
     # ------------------------------------------------------------ déverrouillage
     @property

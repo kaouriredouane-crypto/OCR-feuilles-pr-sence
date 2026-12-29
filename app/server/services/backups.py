@@ -232,9 +232,11 @@ class BackupRunner:
 
     def stop(self, wait=False):
         self._stop.set()
-        for t in (self._t, self._v):
+        # sauvegarde en cours : on la laisse finir (2 min au plus) ; une vérification, elle, peut être interrompue
+        # (3.40.2 : attendre la fin d'un contrôle des pièces gardait le processus en marche après « Quitter »)
+        for t, limit in ((self._t, 120), (self._v, 5)):
             if wait and t is not None and t is not threading.current_thread():
-                t.join(timeout=300)            # sauvegarde ou vérification en cours : on la laisse finir
+                t.join(timeout=limit)
 
     def cleanup(self):
         """3.40.2 (D-160) : au démarrage (donc juste après une mise à jour), les anciennes sauvegardes automatiques en

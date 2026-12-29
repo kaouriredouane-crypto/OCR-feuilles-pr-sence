@@ -11,6 +11,12 @@
 - **Dossier synchronisé (OneDrive)** : la copie est d'abord écrite sur le PC, puis posée dans le dossier d'un coup, avec un
   nouvel essai si OneDrive tient le fichier. Plus de fichiers ratés toutes les 3 minutes. Paramètres › Sauvegardes vous
   signale un dossier synchronisé.
+- **Onglet fermé = application arrêtée** : fermer l'onglet du navigateur laissait le programme tourner en arrière-plan
+  (« Python » dans le Gestionnaire des tâches), avec une sauvegarde toutes les 3 minutes. Désormais, sans onglet ouvert depuis
+  3 minutes, l'application s'arrête d'elle-même, comme avec « Quitter l'application ». Pendant une lecture OCR, elle la
+  termine d'abord, puis s'arrête.
+- **« Quitter l'application » plus rapide** : une sauvegarde en cours d'écriture se termine, puis tout s'arrête, y compris
+  les lectures en cours (elles reprennent au prochain lancement). Avant, une lecture longue gardait le programme en marche.
 - **À savoir** : il n'y a plus qu'un point de retour automatique, la dernière sauvegarde. Pour garder un état précis,
   utilisez « Sauvegarder maintenant » ou la sauvegarde complète.
 

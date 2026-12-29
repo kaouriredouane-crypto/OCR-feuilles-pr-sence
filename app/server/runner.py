@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import socket
+import time
 import urllib.request
 
 from . import paths
@@ -57,6 +58,42 @@ def _start_ocr(state):
         state.watch = WatchRunner(state)
         state.watch.start()
     state.watch.check_soon()
+
+
+TABS_GRACE = 180        # secondes sans signe d'un onglet avant l'arrêt (onglet en arrière-plan : un signe par minute)
+
+
+def busy(st):
+    """Travail à ne pas interrompre : lecture OCR en cours, déplacement du dossier des données."""
+    from .services import datadir
+    if datadir.moving():
+        return "déplacement des données"
+    try:
+        if st.db is not None and st.db.val("SELECT 1 FROM ocr_job WHERE state='en cours' LIMIT 1"):
+            return "lecture en cours"
+    except Exception:
+        pass
+    return None
+
+
+def watch_tabs(st, grace=TABS_GRACE, step=15, sleep=time.sleep):
+    """3.40.2 (D-161) : l'application est un serveur local affiché dans le navigateur. Fermer l'onglet ne l'arrêtait pas :
+    seul « Quitter l'application » le faisait, et le processus restait en marche (sauvegardes toutes les 3 minutes).
+    Désormais, quand plus aucun onglet ne donne signe de vie depuis `grace` secondes, elle s'arrête comme avec
+    « Quitter », sauf pendant une lecture OCR ou un déplacement des données : elle attend alors leur fin."""
+    from .api.auth import _stop
+    while st.server is None or not st.server.should_exit:
+        sleep(step)
+        seen = st.last_seen
+        if seen is None or time.time() - seen < grace:
+            continue
+        why = busy(st)
+        if why:
+            continue
+        log.info("aucun onglet ouvert depuis %d s : arrêt de l'application", int(time.time() - seen))
+        _stop(st)
+        return True
+    return False
 
 
 def _cleanup_update():
@@ -136,13 +173,14 @@ def serve(port=None, open_browser=False):
     if open_browser:
         import webbrowser
         threading.Timer(1.0, webbrowser.open, args=(f"http://127.0.0.1:{st.port}",)).start()
+    threading.Thread(target=watch_tabs, args=(st,), daemon=True, name="onglets").start()
     try:
         server.run()
     finally:
         if st.ocr:
             st.ocr.stop()
         if getattr(st, "backups", None):
-            st.backups.stop()
+            st.backups.stop(wait=True)            # 3.40.2 : une sauvegarde en cours d'écriture se termine d'abord
         st.shutdown()
         try:
             os.remove(server_file())
