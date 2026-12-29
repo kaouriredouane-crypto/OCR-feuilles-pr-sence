@@ -64,6 +64,12 @@ def fresh_pages(state, doc):
     from ocr_dossiers.reader import LIGHT_VERSION, QUAL_VERSION, TEXT_VERSION
     marked = any(p.get("method") == "ocr" and p.get("qualv") != QUAL_VERSION for p in pages if isinstance(p, dict))
     if engine.qual_stale(pages):
+        # 3.40.1 : relire suppose la pièce sur ce PC ; absente ou abîmée, la lecture existante est gardée (en 3.40.0,
+        # le fichier passait « non lu » et ses valeurs disparaissaient du dossier). Elle sera relue quand la pièce reviendra.
+        try:
+            bundles.read_piece(state, doc)
+        except Exception:
+            return pages
         return None
     if any((p.get("method") == "texte" and p.get("txtv") != TEXT_VERSION) or
            (p.get("method") == "ocr" and p.get("lightv") != LIGHT_VERSION) for p in pages if isinstance(p, dict)):
@@ -77,6 +83,18 @@ def fresh_pages(state, doc):
     if marked:
         cache_put(state, doc["cache_key"], pages)
     return pages
+
+
+def unread_summary(docs, pages):
+    """Fichiers non lus d'un dossier pour le journal (3.40.1) : chaque nom une fois, avec le nombre d'exemplaires et la
+    raison (avant : « X.pdf, X.pdf » sans raison, quand le même fichier était rattaché deux fois)."""
+    seen = {}
+    for d in docs:
+        p = pages.get(d["id"])
+        if isinstance(p, dict):
+            key = (os.path.basename(d["rel_path"]), p.get("erreur") or "raison inconnue")
+            seen[key] = seen.get(key, 0) + 1
+    return " ; ".join(f"{name}{f' (× {n})' if n > 1 else ''} : {why}" for (name, why), n in seen.items())
 
 
 def _set_read_error(db, ck, why):
@@ -526,11 +544,10 @@ class OcrRunner:
             self.speed.dossiers += 1
             try:
                 analyse_and_store(self.state, ot["teacher"], ot["docs"], ot["pages"], jid, self._grade_table())
-                err = [os.path.basename(d["rel_path"]) for d in ot["docs"]
-                       if isinstance(ot["pages"].get(d["id"]), dict)]
+                err = unread_summary(ot["docs"], ot["pages"])
                 with self.state.db.tx() as c:
                     c.execute("UPDATE ocr_task SET state='terminé', n_done=n_files, finished_at=?, error=? WHERE id=?",
-                              (now_iso(), ("Fichier(s) non lu(s) : " + ", ".join(err)) if err else None, task_id))
+                              (now_iso(), ("Fichier(s) non lu(s) : " + err) if err else None, task_id))
                     c.execute("UPDATE ocr_job SET done=done+1, errors=errors+? WHERE id=?", (1 if err else 0, jid))
             except Exception as e:
                 log.exception("analyse enseignant %s", ot["teacher"])

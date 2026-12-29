@@ -93,3 +93,28 @@ def test_lecture_faible_d_avant_la_3_40_est_relue(unlocked, tmp_path):
     # déjà relue par la 3.40 : gardée telle quelle, même faible
     cache_put(unlocked, doc["cache_key"], [{**lu, "conf": 52, "qualv": QUAL_VERSION}])
     assert fresh_pages(unlocked, doc)[0]["conf"] == 52
+
+
+def test_lecture_faible_gardee_si_la_piece_manque_sur_ce_pc(unlocked, tmp_path):
+    """3.40.1 : une page faible à relire dont la pièce est absente de ce PC garde sa lecture (en 3.40.0, le fichier
+    passait « non lu » et ses valeurs disparaissaient) ; elle sera relue quand la pièce reviendra."""
+    from ocr_dossiers.reader import LIGHT_VERSION
+    from server import paths
+    from server.services.ocr_queue import cache_put, fresh_pages
+    from test_eclairage import _jpeg, _pdf
+    tid, doc = _dossier(unlocked, tmp_path, _pdf(_jpeg("scan")))
+    lu = [{"text": "RIB", "method": "ocr", "page": 1, "zones": {}, "ribv": 2, "sigv": 3, "lightv": LIGHT_VERSION,
+           "conf": 52}]
+    cache_put(unlocked, doc["cache_key"], lu)
+    os.remove(os.path.join(paths.data_dir(), doc["piece_path"]))
+    pages = fresh_pages(unlocked, doc)
+    assert pages is not None and pages[0]["text"] == "RIB" and "qualv" not in pages[0]
+
+
+def test_journal_un_nom_par_fichier_non_lu_avec_la_raison():
+    from server.services.ocr_queue import unread_summary
+    docs = [{"id": 1, "rel_path": "a/FICTIF Youssef.pdf"}, {"id": 2, "rel_path": "b/FICTIF Youssef.pdf"},
+            {"id": 3, "rel_path": "a/CIN.jpg"}, {"id": 4, "rel_path": "a/RIB.jpg"}]
+    pages = {1: {"erreur": "pièce introuvable"}, 2: {"erreur": "pièce introuvable"}, 3: [{"text": ""}], 4: {}}
+    assert unread_summary(docs, pages) == "FICTIF Youssef.pdf (× 2) : pièce introuvable ; RIB.jpg : raison inconnue"
+    assert unread_summary(docs[2:3], pages) == ""
