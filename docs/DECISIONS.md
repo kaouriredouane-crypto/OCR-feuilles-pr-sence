@@ -1645,3 +1645,16 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Limites** : le flou très fort reste mal lu (moins de 70 % des mots) ; l'arabe n'est pas dans le corpus fictif (rendu sans
   mise en forme des lettres) : le gain sur l'arabe abîmé n'est pas mesuré. Seule une relecture des vraies pièces ratées, sur le
   PC de l'utilisateur, avant et après la mise à jour, mesure le vrai gain.
+
+### D-159 — Relecture des lectures faibles sans pièce sur ce PC (3.40.1, anomalie signalée par l'utilisateur le 29/12/2026)
+- **Constat** : après la 3.40.0, le journal des erreurs citait de nombreux enseignants « Fichier(s) non lu(s) : X.pdf, X.pdf ».
+  Cause trouvée dans le code : `fresh_pages` rendait la pièce « à relire » dès qu'une page de confiance < 80 avait été lue
+  avant la 3.40 (`engine.qual_stale`), sans vérifier que la pièce était lisible sur ce PC. Pièce absente ou abîmée (D-145)
+  ou effacée (D-136) : « pièce introuvable dans les données », fichier non lu, valeurs retirées du dossier. Avant la 3.40,
+  la lecture en cache était gardée. Reproduit par un test (échoue sur la 3.40.0, passe sur la 3.40.1).
+- **Correction** : comme pour l'éclairage (D-154), la pièce est d'abord ouverte ; si elle ne peut pas l'être, la lecture
+  existante est gardée, sans marque `qualv`, pour être relue quand la pièce reviendra.
+- **Nom en double** : le message listait chaque document ; un même fichier rattaché deux fois au même enseignant (deux
+  imports, deux dossiers) apparaissait deux fois, sans raison. Le journal donne maintenant chaque nom une fois, « × n » et la
+  raison (`ocr_queue.unread_summary`). Schéma inchangé.
+- **À confirmer chez l'utilisateur** : la raison exacte affichée sur la fiche d'un enseignant cité (notes « fichier non lu »).

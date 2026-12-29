@@ -1,5 +1,13 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.40.1 — plus de « fichiers non lus » à tort après la 3.40.0
+- **Correction** : la 3.40.0 voulait relire une fois les pages mal lues auparavant. Quand la pièce n'était plus sur ce PC
+  (copie absente ou abîmée), le fichier passait « non lu » et ses valeurs disparaissaient du dossier. Désormais, la lecture
+  existante est gardée, et la page sera relue quand la pièce sera de nouveau là.
+- **Journal des erreurs** : chaque fichier non lu est cité une seule fois, avec la raison, et « × 2 » s'il est rattaché deux
+  fois au même enseignant.
+- **Dossiers touchés** : relancez la lecture des enseignants signalés : leurs valeurs reviennent.
+
 ## 3.40.0 — les scans de mauvaise qualité sont mieux lus
 - **Pages mal lues relues** : quand une page est lue avec peu d'assurance (fax, scan flou, copie sale, photo envoyée par
   messagerie), l'application nettoie l'image (points parasites enlevés, contraste et contours renforcés) et la relit. La
