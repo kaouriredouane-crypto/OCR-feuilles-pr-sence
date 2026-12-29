@@ -13,6 +13,10 @@ Chaque règle a été demandée ou validée par l'utilisateur. Les tests corresp
   (similarité ≥ 88 % pour les mots de 5 lettres et plus).
 - Fichier qui ne correspond qu'au nom (sans le prénom) : **non utilisé**, signalé « fichier possible à vérifier ».
 - **Tous les fichiers d'un même enseignant sont lus** ; fichiers non attribués listés à part.
+- **Pièces en double** (3.40.1, D-159, accord de l'utilisateur du 29/12/2026 [tests/app/test_doublons_pieces.py]) : un même
+  contenu (même empreinte) rattaché plusieurs fois au même enseignant ne compte qu'une fois (exemplaire rattaché à la main,
+  sinon le premier importé) ; retiré du dossier, il l'est avec ses exemplaires rattachés automatiquement. Même nom de
+  fichier, contenus différents : les deux pièces sont gardées et signalées dans le journal de la lecture.
 
 ## A2. Lecture
 - PDF avec couche texte **visible** (≥ 40 caractères) : texte natif (fiable à 100 %). Sinon rendu 300 dpi + OCR.
@@ -373,3 +377,5 @@ nettoyage, nombres non confirmés masqués ; zones manuscrites en couleur de nou
 aucun verdict modifié. Corpus fictif très abîmé (7 niveaux ajoutés), sur Windows : 86,7 % → 88,6 % juste, valeurs
 fausses 13 → 5 (Linux : 87,9 % → 89,4 %, 7 → 2) ;
 corpus courant inchangé (100 % juste, 0 faux). 9 tests ajoutés.
+3.40.1 (application, 29/12/2026, accord de l'utilisateur) : **règle A1 complétée** — pièces en double comptées une fois ;
+**règle A2 corrigée** — une lecture faible n'est relue que si la pièce s'ouvre sur ce PC. 4 tests ajoutés.

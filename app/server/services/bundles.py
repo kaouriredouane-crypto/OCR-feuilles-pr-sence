@@ -330,9 +330,35 @@ WHERE d.replaced_by IS NULL AND l.active = 1 AND (
 """
 
 
-def teacher_documents(db, tid):
-    return db.q(f"SELECT DISTINCT d.* FROM ({EFFECTIVE_LINKS}) e JOIN document d ON d.id = e.document_id "
+def teacher_documents(db, tid, copies=False):
+    """Pièces du dossier. 3.40.1 (D-159, accord de l'utilisateur du 29/12/2026) : un même contenu (même empreinte)
+    rattaché plusieurs fois (deux imports, deux dossiers) ne compte qu'une fois ; l'exemplaire gardé est celui rattaché à
+    la main, sinon le premier importé. Une pièce retirée du dossier l'est avec tous ses exemplaires rattachés
+    automatiquement. Rien n'est effacé : copies=True rend aussi les exemplaires écartés."""
+    docs = db.q(f"SELECT DISTINCT d.* FROM ({EFFECTIVE_LINKS}) e JOIN document d ON d.id = e.document_id "
                 "WHERE e.teacher_id = ? ORDER BY d.rel_path", (tid,))
+    if copies:
+        return docs
+    manual = {r["document_id"] for r in db.q("SELECT document_id FROM document_link WHERE teacher_id=? AND active=1 "
+                                             "AND kind='manuel'", (tid,))}
+    retired = {r["sha256"] for r in db.q("SELECT d.sha256 FROM document_link l JOIN document d ON d.id=l.document_id "
+                                         "WHERE l.teacher_id=? AND l.active=1 AND l.kind='retiré'", (tid,))}
+    keep = {}
+    for d in sorted(docs, key=lambda d: (d["id"] not in manual, d["id"])):
+        if d["sha256"] in retired and d["id"] not in manual:
+            continue
+        keep.setdefault(d["sha256"], d)
+    kept = {d["id"] for d in keep.values()}
+    return [d for d in docs if d["id"] in kept]
+
+
+def same_name_versions(docs):
+    """3.40.1 (D-159) : noms de fichier portés par plusieurs pièces de contenus différents dans un même dossier
+    {nom: nombre de versions} ; l'utilisateur choisit la bonne pièce."""
+    by = {}
+    for d in docs:
+        by.setdefault(os.path.basename(d["rel_path"]).lower(), (os.path.basename(d["rel_path"]), set()))[1].add(d["sha256"])
+    return {name: len(shas) for name, shas in by.values() if len(shas) > 1}
 
 
 def teacher_possible(db, tid):

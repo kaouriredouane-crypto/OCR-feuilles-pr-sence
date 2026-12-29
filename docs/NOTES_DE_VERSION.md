@@ -1,11 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
-## 3.40.1 — plus de « fichiers non lus » à tort après la 3.40.0
+## 3.40.1 — plus de « fichiers non lus » à tort, et les pièces en double comptées une fois
 - **Correction** : la 3.40.0 voulait relire une fois les pages mal lues auparavant. Quand la pièce n'était plus sur ce PC
   (copie absente ou abîmée), le fichier passait « non lu » et ses valeurs disparaissaient du dossier. Désormais, la lecture
   existante est gardée, et la page sera relue quand la pièce sera de nouveau là.
 - **Journal des erreurs** : chaque fichier non lu est cité une seule fois, avec la raison, et « × 2 » s'il est rattaché deux
   fois au même enseignant.
+- **Pièces en double** : un même fichier rattaché deux fois au même enseignant (deux imports, deux dossiers) ne compte plus
+  qu'une fois, sans rien vous demander. Aussi pour les dossiers déjà importés. Rien n'est effacé.
+- **Même nom, contenu différent** : les deux pièces sont gardées, et le journal de la lecture le signale pour que vous
+  choisissiez la bonne sur la fiche.
 - **Dossiers touchés** : relancez la lecture des enseignants signalés : leurs valeurs reviennent.
 
 ## 3.40.0 — les scans de mauvaise qualité sont mieux lus

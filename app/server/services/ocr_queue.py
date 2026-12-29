@@ -545,9 +545,14 @@ class OcrRunner:
             try:
                 analyse_and_store(self.state, ot["teacher"], ot["docs"], ot["pages"], jid, self._grade_table())
                 err = unread_summary(ot["docs"], ot["pages"])
+                msg = [("Fichier(s) non lu(s) : " + err)] if err else []
+                twins = bundles.same_name_versions(ot["docs"])
+                if twins:                            # 3.40.1 (D-159) : même nom, contenus différents
+                    msg.append("Même nom, contenu différent : " + ", ".join(f"{n} ({k} versions)" for n, k in twins.items())
+                               + " — choisissez la bonne pièce sur la fiche")
                 with self.state.db.tx() as c:
                     c.execute("UPDATE ocr_task SET state='terminé', n_done=n_files, finished_at=?, error=? WHERE id=?",
-                              (now_iso(), ("Fichier(s) non lu(s) : " + err) if err else None, task_id))
+                              (now_iso(), " | ".join(msg) or None, task_id))
                     c.execute("UPDATE ocr_job SET done=done+1, errors=errors+? WHERE id=?", (1 if err else 0, jid))
             except Exception as e:
                 log.exception("analyse enseignant %s", ot["teacher"])

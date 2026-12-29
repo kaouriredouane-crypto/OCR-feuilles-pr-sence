@@ -1658,3 +1658,9 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   imports, deux dossiers) apparaissait deux fois, sans raison. Le journal donne maintenant chaque nom une fois, « × n » et la
   raison (`ocr_queue.unread_summary`). Schéma inchangé.
 - **À confirmer chez l'utilisateur** : la raison exacte affichée sur la fiche d'un enseignant cité (notes « fichier non lu »).
+- **Pièces en double** (accord de l'utilisateur du 29/12/2026) : `bundles.teacher_documents` ne garde qu'un exemplaire par
+  empreinte (rattaché à la main, sinon le plus ancien) ; ce choix se fait à la lecture des rattachements, sans rien écrire :
+  il vaut aussi pour les dossiers déjà importés, et `copies=True` rend tous les exemplaires. Une pièce retirée l'est avec ses
+  exemplaires automatiques (sinon l'autre copie reprenait sa place). Même nom, contenus différents : les deux restent, et la
+  ligne du journal de la lecture le dit (`bundles.same_name_versions`). Choisi plutôt qu'un filtre à l'import, qui
+  n'aurait pas traité les doublons déjà rattachés et aurait supprimé des lignes.
