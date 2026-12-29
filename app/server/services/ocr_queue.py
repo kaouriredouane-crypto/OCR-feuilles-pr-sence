@@ -238,8 +238,18 @@ class OcrRunner:
         if self._thread:
             self._thread.join(timeout=30)
         if self._pool:
-            self._pool.shutdown(wait=wait, cancel_futures=True)
-            self._pool = None
+            pool, self._pool = self._pool, None
+            procs = list((getattr(pool, "_processes", None) or {}).values())
+            pool.shutdown(wait=wait, cancel_futures=True)
+            if not wait:
+                # 3.40.2 (D-161) : une lecture en cours ne retient plus le programme après l'arrêt (elle reprendra au
+                # prochain lancement) ; avant, les processus de lecture restaient visibles « Python » dans le gestionnaire
+                for p in procs:
+                    try:
+                        if p.is_alive():
+                            p.terminate()
+                    except Exception:
+                        pass
 
     def wake(self):
         self._evt.set()

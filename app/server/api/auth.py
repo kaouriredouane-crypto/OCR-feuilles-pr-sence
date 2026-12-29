@@ -49,6 +49,14 @@ def health():
     return {"app": paths.APP_NAME, "version": paths.VERSION, "instance": st.instance_id, "app_dir": paths.ROOT_DIR}
 
 
+@router.get("/system/alive")
+def alive():
+    """3.40.2 (D-161) : un onglet de l'application est ouvert (signe envoyé toutes les 20 s par l'interface)."""
+    import time
+    get_state().last_seen = time.time()
+    return {"ok": True}
+
+
 class StopIn(BaseModel):
     instance: str
 
@@ -164,7 +172,7 @@ def _stop(st):
         if st.ocr:
             st.ocr.stop()
         if st.backups:
-            st.backups.stop()
+            st.backups.stop(wait=True)           # 3.40.2 : une sauvegarde en cours d'écriture se termine d'abord
         if st.watch:
             st.watch.stop()
         st.shutdown()

@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 
 COOKIE = "cd_session"
 PUBLIC = {"/api/health", "/api/session", "/api/auth/setup", "/api/auth/login", "/api/auth/recover",
-          "/api/system/stop", "/api/client-error", "/api/data-location/status"}
+          "/api/system/stop", "/api/client-error", "/api/data-location/status", "/api/system/alive"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 MAX_BODY = 64 * 1024 * 1024
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}

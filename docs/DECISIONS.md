@@ -1683,3 +1683,18 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   d'écritures coupées de plus d'une heure sont effacés. Avertissement dans Paramètres si le dossier semble synchronisé.
 - **Conséquence acceptée** : un seul point de retour automatique. Guide régénéré (section 15) à partir des captures
   fictives déjà intégrées au guide précédent (aucune autre page changée).
+
+### D-161 — Arrêt quand plus aucun onglet n'est ouvert (3.40.2, anomalie signalée par l'utilisateur le 29/12/2026)
+- **Constat** : l'application est un serveur local (pythonw) affiché dans le navigateur. Fermer l'onglet ne l'arrêtait pas
+  (choix d'origine : une lecture OCR continue sans onglet) ; seul « Quitter l'application » l'arrêtait. L'utilisateur
+  devait tuer « Python » dans le Gestionnaire des tâches. Même après « Quitter », une lecture en cours retenait le programme
+  (`ProcessPoolExecutor.shutdown(wait=False)` laisse finir la lecture en cours) et un contrôle des pièces pouvait le
+  retenir jusqu'à 5 minutes.
+- **Signe de vie** : l'interface appelle `GET /api/system/alive` toutes les 20 s (route publique, sans effet hors l'heure
+  du dernier signe). Un onglet en arrière-plan en envoie au moins un par minute (navigateurs) : délai d'arrêt 180 s, ce qui
+  couvre aussi un rechargement ou une mise à jour (la page reste ouverte).
+- **Arrêt** (`runner.watch_tabs`) : sans signe depuis 180 s, même arrêt que « Quitter » (`api.auth._stop`), sauf pendant une
+  lecture OCR en cours ou un déplacement des données : attente de leur fin. Jamais d'arrêt si aucun onglet ne s'est jamais
+  manifesté (lancement sans navigateur, tests).
+- **Arrêt propre** : la sauvegarde en cours d'écriture se termine (2 min au plus), la vérification est interrompue
+  (5 s au plus), les processus de lecture sont arrêtés (lecture reprise au prochain lancement, comme annoncé par « Quitter »).
