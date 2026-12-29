@@ -1,5 +1,19 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.40.2 — une seule sauvegarde automatique, qui remplace la précédente
+- **Fin du disque plein** : la sauvegarde automatique ne garde plus qu'une copie. Chaque nouvelle remplace la précédente,
+  une fois écrite en entier : si l'écriture est coupée, la précédente reste intacte. Avant, jusqu'à environ 120 copies
+  complètes de la base étaient gardées (48 dernières, une par heure, par jour et par semaine sur 6 mois).
+- **S'y ajoutent seulement** la dernière copie faite avant une mise à jour, avant une restauration, avant une clôture, et
+  la dernière faite avec « Sauvegarder maintenant » (6 mois au plus). Les copies d'avant mise à jour n'étaient jamais effacées.
+- **Ménage au démarrage** : dès l'ouverture de cette version, les anciennes copies en trop et les restes d'écritures coupées
+  (« .cdb.tmp », « .cdb.tmp-journal ») sont effacés, sans rien vous demander.
+- **Dossier synchronisé (OneDrive)** : la copie est d'abord écrite sur le PC, puis posée dans le dossier d'un coup, avec un
+  nouvel essai si OneDrive tient le fichier. Plus de fichiers ratés toutes les 3 minutes. Paramètres › Sauvegardes vous
+  signale un dossier synchronisé.
+- **À savoir** : il n'y a plus qu'un point de retour automatique, la dernière sauvegarde. Pour garder un état précis,
+  utilisez « Sauvegarder maintenant » ou la sauvegarde complète.
+
 ## 3.40.1 — plus de « fichiers non lus » à tort, et les pièces en double comptées une fois
 - **Correction** : la 3.40.0 voulait relire une fois les pages mal lues auparavant. Quand la pièce n'était plus sur ce PC
   (copie absente ou abîmée), le fichier passait « non lu » et ses valeurs disparaissaient du dossier. Désormais, la lecture

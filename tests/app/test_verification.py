@@ -165,15 +165,18 @@ def test_fil_de_fond_demarre_avec_les_sauvegardes_et_s_arrete(unlocked, monkeypa
 
 
 def test_conservation_une_defectueuse_ne_prend_pas_la_place_d_une_bonne(tmp_path):
+    """3.32 (D-145), adapté en 3.40.2 (D-160, une seule sauvegarde ordinaire gardée)."""
     from server.services import backups as BK
     now = dt.datetime(2026, 12, 24, 12, 0)
     day = [f"2026-12-10_{h:02d}h00m00.cdb" for h in (9, 18)]             # la dernière du 10/12 est défectueuse
     recent = [(now - dt.timedelta(minutes=3 * i)).strftime("%Y-%m-%d_%Hh%Mm%S") + ".cdb" for i in range(60)]
     for n in day + recent:
         (tmp_path / n).write_bytes(b"x")
+    # 3.40.2 (D-160) : une seule bonne reste, la plus récente ; la défectueuse la plus récente aussi, marquée
+    BK.apply_retention(str(tmp_path), now, bad={recent[0]: "abîmée"})
+    assert sorted(os.listdir(tmp_path)) == sorted([recent[0], recent[1]])
     BK.apply_retention(str(tmp_path), now, bad={day[1]: "abîmée"})
-    left = os.listdir(tmp_path)
-    assert day[0] in left and day[1] in left
+    assert sorted(os.listdir(tmp_path)) == [recent[0]]
 
 
 # ------------------------------------------------------------------ pièces du PC

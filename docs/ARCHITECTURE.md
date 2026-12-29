@@ -360,7 +360,7 @@ Le grade a son propre contrôle (moteur). Écart = anomalie « écart SI ↔ pi�
 
 ### 6.6 Sauvegardes (validé, D-017)
 Toutes les 3 min (30 min jusqu'à la v3.4.0) si un compteur de modifications a bougé : API de sauvegarde SQLCipher vers un fichier chiffré
-(jamais de copie à chaud). Rétention : 48 dernières + 1/jour sur 30 j + 1/semaine sur 6 mois. « Exporter une
+(jamais de copie à chaud). Rétention (3.40.2, D-160) : une seule sauvegarde ordinaire + la dernière de chaque étape (6 mois au plus). « Exporter une
 sauvegarde complète » / « Restaurer » (avec confirmation et sauvegarde préalable de l'état courant).
 
 ### 6.7 Export « Format modèle OCR »
