@@ -297,7 +297,7 @@ async function quitApp() {
 
 // 3.40.2 (D-161) : signe de vie de l'onglet ; quand tous les onglets sont fermés depuis 3 minutes, l'application
 // s'arrête d'elle-même (sauf pendant une lecture OCR, qu'elle termine d'abord)
-function alive() { fetch("/api/system/alive", { cache: "no-store" }).catch(() => { /* serveur arrêté */ }); }
+function alive() { fetch("/api/system/alive", { cache: "no-store" }).then((r) => r.text()).catch(() => { /* serveur arrêté */ }); }
 alive();
 setInterval(alive, 20000);
 
