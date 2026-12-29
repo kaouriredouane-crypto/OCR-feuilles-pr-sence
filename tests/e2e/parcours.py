@@ -269,6 +269,19 @@ def main(url, work, zip_for_server=None, legacy=False):
         ctx = browser.new_context(viewport={"width": 1366, "height": 768}, device_scale_factor=2, locale="fr-FR",
                                   accept_downloads=True, reduced_motion="reduce")
         page = ctx.new_page()
+        # requêtes encore en cours (diagnostic d'une attente « networkidle » dépassée)
+        pending = {}
+        page.on("request", lambda r: pending.__setitem__(id(r), (time.time(), r.method, r.url, r.resource_type)))
+        page.on("requestfinished", lambda r: pending.pop(id(r), None))
+        page.on("requestfailed", lambda r: pending.pop(id(r), None))
+
+        def idle():
+            try:
+                page.wait_for_load_state("networkidle")
+            except Exception:
+                now = time.time()
+                print("requêtes en cours :", [(round(now - t), m, u, k) for t, m, u, k in pending.values()], flush=True)
+                raise
         # pendant le déplacement des données, l'application répond « patientez » (503) : voulu. Les réponses et le
         # message de la console arrivent parfois juste après la fin du déplacement : 5 s de marge, pour le 503 seul.
         moving = [False, 0.0]
@@ -656,7 +669,7 @@ def main(url, work, zip_for_server=None, legacy=False):
         page.locator("tr", has_text="Valeurs d'origine").locator("button", has_text="Revenir à cette version").click()
         page.locator(".modal button", has_text="Revenir").click()
         expect(page.locator(".toast.ok", has_text="Version rétablie")).to_be_visible()
-        page.wait_for_load_state("networkidle")                   # page redessinée après le retour à la version d'origine
+        idle()                                                    # page redessinée après le retour à la version d'origine
         page.select_option("#ref-kind", "keywords")
         expect(page.locator("h2", has_text="Tester le classement")).to_be_visible()
         page.locator("textarea").fill("RELEVE D'IDENTITE BANCAIRE - code banque - cle RIB")
