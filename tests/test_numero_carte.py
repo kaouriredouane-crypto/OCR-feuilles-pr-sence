@@ -43,14 +43,23 @@ def test_relecture_seulement_si_le_numero_manque():
 
 def test_numero_confirme_par_le_recto_et_le_verso(analyse):
     """Carte récente : pas de zone MRZ au verso (code-barres), mais le n° y est imprimé (« N° … ») : même n° sur deux
-    pages = n° certain (règle 3.11). Un 5 lu « S » au verso est corrigé, la comparaison reste stricte."""
+    pages = n° certain. Un 5 lu « S » au verso est corrigé."""
     from conftest import page
     recto = page("ROYAUME DU MAROC\nCARTE NATIONALE D'IDENTITE\nSALMA\nFICTIVE\nNée le 01.01.1990\nZZ523456", 1)
     verso = page("N° ZZS23456\nValable jusqu'au 01.01.2030\nFille de FICTIF\nN° état civil 000 A 1/1990", 2)
     v, c, _, _ = analyse([("CIN_X.pdf", [recto, verso])], None, "FICTIVE", "Salma")
     assert v["cin"] == "ZZ523456"
-    seul = analyse([("CIN_X.pdf", [recto])], None, "FICTIVE", "Salma")[0]
-    assert seul["cin"] == "Oui"                                              # une seule lecture : jamais écrite
+    # règle de l'utilisateur du 30/12/2026 : une seule lecture de la carte suffit (dossier avec le recto seul)
+    assert analyse([("CIN_X.pdf", [recto])], None, "FICTIVE", "Salma")[0]["cin"] == "ZZ523456"
+    assert analyse([("CIN_X.pdf", [verso])], None, "FICTIVE", "Salma")[0]["cin"] == "ZZ523456"
+
+
+def test_deux_lectures_differentes_a_verifier(analyse):
+    from conftest import page
+    recto = page("ROYAUME DU MAROC\nCARTE NATIONALE D'IDENTITE\nSALMA\nFICTIVE\nZZ523456", 1)
+    verso = page("N° ZZ528456\nValable jusqu'au 01.01.2030\nFille de FICTIF", 2)
+    v, doubt, _, _ = analyse([("CIN_X.pdf", [recto, verso])], None, "FICTIVE", "Salma")
+    assert v["cin"] in ("ZZ523456", "ZZ528456") and "cin" in doubt
 
 
 ORDRE = ("ORDRE NATIONAL DES MEDECINS DENTISTES\nATTESTATION\nJe soussigné, le Président du Conseil Régional, atteste "

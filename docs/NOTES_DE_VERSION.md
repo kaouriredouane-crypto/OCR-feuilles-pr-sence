@@ -3,9 +3,11 @@
 ## 3.40.3 — N° CIN, grade proposé, diplômes et statut Privé mieux lus
 - **N° CIN** : sur la carte d'identité récente, le numéro est imprimé sans « N° » en bas à droite du recto, près de la photo.
   La lecture de la page laissait parfois ce coin de côté, et la fiche affichait « Oui ». Quand le numéro manque, la carte
-  est relue mot par mot, au recto comme au verso. Le numéro reste écrit seulement s'il est confirmé : même numéro lu au recto
-  et au verso (le verso de la carte récente l'imprime en haut à gauche), ou zone codée de l'ancienne carte. Un 5 lu « S »
-  ou un 0 lu « O » dans le numéro est corrigé avant la comparaison.
+  est relue mot par mot, au recto comme au verso (le verso de la carte récente l'imprime en haut à gauche).
+- **N° CIN, nouvelle règle** (la vôtre, du 30/12/2026) : une seule lecture de la carte suffit, recto ou verso, car certains
+  dossiers n'ont qu'une face. Avant, le numéro n'était écrit que confirmé, sinon « Oui ». Il est sûr quand deux lectures
+  concordent (recto et verso, ou zone codée de l'ancienne carte) ; quand elles ne concordent pas, il est écrit à vérifier.
+  Un 5 lu « S » ou un 0 lu « O » dans le numéro est corrigé.
 - **Grade proposé** : dans « Je soussigné Pr X, Professeur de l'enseignement supérieur, … atteste que Dr Y … », le rang est
   celui du signataire. Il était pris pour celui de la personne, et un grade de professeur pouvait être proposé sans pièce.
   Dans une pièce que la personne signe elle-même (engagement, CV), son rang compte toujours.

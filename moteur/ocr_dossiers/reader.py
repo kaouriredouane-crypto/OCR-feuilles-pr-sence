@@ -557,8 +557,7 @@ def _add_rib(r):
 # Recto de la carte d'identité (3.40.3, D-162 ; anomalie signalée le 30/12/2026) : sur la carte récente, le n° est
 # imprimé en bas à droite, sans « N° », à côté de la photo (au verso : en haut à gauche, avant « Valable jusqu'au »). La lecture de la page entière découpe la carte en blocs et
 # laisse parfois ce coin de côté (le n° et les dates manquaient, carte pourtant nette). Une lecture « texte épars »
-# (mots isolés, PSM 11) de la même image retrouve le n° : il est ajouté au texte de la page. La règle du n° certain
-# (3.11 : chiffre de contrôle ou même n° lu ailleurs) reste inchangée.
+# (mots isolés, PSM 11) de la même image retrouve le n° : il est ajouté au texte de la page.
 CARD_VERSION = 1
 _CARD = re.compile(r"carte nationale|البطاقة الوطنية|البطاقه الوطنيه|valable jusqu|etat civil", re.I)   # recto, verso
 
