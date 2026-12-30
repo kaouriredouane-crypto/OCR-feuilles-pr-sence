@@ -3,11 +3,11 @@ droite sans « N° » : la lecture de la page entière le laissait de côté et 
 import os
 
 import pytest
-from conftest import TESSDATA
+from conftest import HERE, TESSDATA
 from PIL import Image, ImageDraw, ImageFont
 from test_lecture_rib_heures import _tessdata_ascii
 
-FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONT = os.path.join(HERE, "qualite_ocr", "polices", "DejaVuSans.ttf")   # police du dépôt (aussi sur Windows)
 
 
 def _carte():
