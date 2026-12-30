@@ -125,3 +125,28 @@ def test_engagement_signe_par_la_personne(analyse):
              "Faculté de Médecine Dentaire, m'engage sur l'honneur à assurer les vacations.\nFait le 10/09/2025")
     v, _, _, _ = analyse([("Engagement_X.pdf", [page(texte)])], "Dentiste", "FICTIVE", "Salma")
     assert v["grade_check"].startswith("Non conforme → proposé : Professeur de l'enseignement supérieur - médecin dentiste")
+
+
+# --- 3.40.4 (D-163, anomalie signalée le 30/12/2026) : carte d'immatriculation CNSS (page « Autre ») : un « pes » sorti
+# du bruit de lecture (impression décalée, tampon) faisait proposer « Professeur de l'enseignement supérieur »
+CNSS = ("N° d'immatriculation : رقم التسجيل\n000000000\nNom FICTIVE\nPrénom Salma\nDate de naissance 01/01/1990\n"
+        "C.I.N. ZZ523456\npes Fy ; ——\nDate d'Immatriculation 01/01/2020\nPour le Directeur Général\n"
+        "Chef de Service Relation Affiliés\nDirection Régionale Fictive")
+ORDRE_DENT = ("ORDRE NATIONAL DES MEDECINS DENTISTES\nATTESTATION\nJe soussigné, le Président du Conseil Régional, atteste "
+              "que Dr FICTIVE Salma est inscrite au Tableau de l'Ordre et autorisée à exercer la médecine dentaire.")
+
+
+@pytest.mark.parametrize("bruit", ["pes", "PES", "P.E.S."])
+def test_sigle_pes_sur_une_page_autre_ignore(analyse, bruit):
+    files = [("Ordre_X.pdf", [page(ORDRE_DENT)]), ("CNSS_X.pdf", [page(CNSS.replace("pes", bruit))])]
+    v, _, _, _ = analyse(files, "Dentiste", "FICTIVE", "Salma")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]
+
+
+@pytest.mark.parametrize("sigle, attendu", [("PES", "Non conforme → proposé : Professeur de l'enseignement supérieur"),
+                                            ("pes", "Conforme")])
+def test_sigle_pes_en_capitales_sur_une_attestation(analyse, sigle, attendu):
+    texte = ("ATTESTATION DE TRAVAIL\nFaculté de Médecine Dentaire\nLe Doyen atteste que\nPr. FICTIVE Salma\n"
+             f"{sigle}\nest en fonction à ce jour.\nFait le 12/09/2025")
+    v, _, _, _ = analyse(att(texte), "Dentiste", "FICTIVE", "Salma")
+    assert v["grade_check"].startswith(attendu), v["grade_check"]

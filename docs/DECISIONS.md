@@ -1727,3 +1727,12 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   copie seulement si `db.changes > 0`. Correction au passage : `make_auto` remettait le compteur à zéro après la copie, en
   perdant les modifications faites pendant son écriture ; il garde maintenant celles-là.
 
+### D-163 — Sigle « PES » : capitales seulement, jamais sur une page « Autre » (3.40.4, anomalie signalée le 30/12/2026)
+- **Constat** (fiche réelle, données non reprises ici) : grade « Professeur de l'enseignement supérieur - médecin dentiste »
+  toujours proposé après la 3.40.3 ; observations du moteur : « PES (Autre) ». La page « Autre » est une carte d'immatriculation
+  CNSS (impression décalée, tampon et signature) : le motif `\bp\.?e\.?s\.?\b`, appliqué au texte mis en minuscules, prenait
+  trois lettres de bruit pour le sigle.
+- **Règle** (`grades._acronym`) : le sigle est cherché dans le texte d'origine, en capitales (« PES », « P.E.S. »), et ignoré
+  sur une page « Autre ». Le titre en toutes lettres (« Professeur de l'enseignement supérieur », arabe compris) est inchangé.
+- **Écarté** : un type de pièce « Carte CNSS » (colonnes, référentiels et écrans à revoir) ; la page reste « Autre ».
+
