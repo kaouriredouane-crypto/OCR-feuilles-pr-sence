@@ -300,11 +300,19 @@ def cin_from_front(text):
     t = "\n".join(l for l in text.upper().splitlines() if l.count("<") < 3)
     t = re.sub(r"CAN\s*[:.]?\s*\d{6}", " ", t)
     pats = [r"(?<![A-Z])N\s*[°ºO]?\s*[:.]?\s*([A-Z0-9]{1,2}\s?\d{4,7})\b",
-            r"\b([A-Z]{1,2}\d{5,6})\b"]
+            r"\b([A-Z]{1,2}\d{5,6})\b",
+            # 3.40.3 (D-162) : un chiffre du n° lu comme une lettre voisine (« ZZS23456 » pour « ZZ523456 ») ; le n° ainsi
+            # corrigé n'est jamais certain à lui seul (règle 3.11 : même n° lu sur une autre page, ou zone MRZ)
+            r"(?<![A-Z0-9])([A-Z]{2}[0-9OSBIZ]{6})(?![A-Z0-9])"]
     to_l = {"1": "I", "0": "O", "8": "B", "5": "S"}
-    for pat in pats:
+    to_d = {"O": "0", "S": "5", "B": "8", "I": "1", "Z": "2"}
+    for k, pat in enumerate(pats):
         for m in re.finditer(pat, t):
             tok = m.group(1).replace(" ", "")
+            if k == 2:
+                if sum(c.isdigit() for c in tok[2:]) < 4:
+                    continue
+                tok = tok[:2] + "".join(to_d.get(c, c) for c in tok[2:])
             for n in (2, 1):
                 head, tail = tok[:n], tok[n:]
                 head = "".join(to_l.get(c, c) for c in head)
