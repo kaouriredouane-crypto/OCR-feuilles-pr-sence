@@ -382,6 +382,7 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
             continue
         prev = None
         for p in pg:
+            p = dict(p, text=E.fix_spaces(p.get("text") or ""))   # 3.40.3 (D-162) : espaces rendues « ( » par le PDF
             typ, _ = E.classify(p["text"], fname)
             # page suivante d'un CV sans titre propre : reste dans le CV
             if typ == "AUTRE" and prev == "CV" and p.get("method") == "texte":

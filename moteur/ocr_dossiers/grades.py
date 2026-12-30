@@ -75,6 +75,10 @@ OTHER_PERSON = (r"sous la (direction|responsabilite|supervision)|direct(eur|rice
 # bloc de signature (« Le Doyen / Pr Y / PES ») — sauf s'il s'agit de l'émetteur (« Le Doyen ... atteste que »)
 SIGNATORY = r"\b(le|la) (doyen(ne)?|direct(eur|rice)|president(e)?|recteur|chef)\b|العميد|المدير|الرييس"
 ISSUER = r"atteste|certifie|soussigne|يشهد"
+# 3.40.3 (D-162) : « Je soussigné(e) Pr Y, Professeur de l'enseignement supérieur…, atteste que Dr X… » : le rang écrit
+# entre « soussigné » (ou « Le Président… ») et le verbe « atteste / certifie » est celui du signataire
+SIGNER = r"soussigne|الموقع(ه)? اسفله|" + SIGNATORY
+VERB = r"atteste|certifie|declare|يشهد|تشهد"
 
 PROF = {
     "DENT": [r"medecine dentaire", r"chirurgien[- ]dentiste", r"\bdentiste\b", r"odontolog",
@@ -87,6 +91,8 @@ PROF = {
 SOURCES = {"AUTORISATION", "ATT_TRAVAIL", "ATT_ORDRE", "CV", "DIPLOME", "AUTRE", "ENGAGEMENT"}  # pas le contrat (document UPM)
 _P = {"AUTORISATION": 6, "ATT_TRAVAIL": 5, "ATT_ORDRE": 5, "DIPLOME": 4, "CONTRAT": 4, "CV": 3,
       "ENGAGEMENT": 2, "AUTRE": 1}
+# pièces écrites et signées par la personne elle-même : « Je soussigné(e) » la désigne
+OWN = {"ENGAGEMENT", "CV"}
 RANK_ORDER = ["PES", "HAB", "AGR", "PA", "EC", "CHARGE", "INSP", "ETRANGER"]
 
 
@@ -144,18 +150,32 @@ def issuer_of(pages):
     return None, None
 
 
-def _rank_about_person(lines, pats):
+def _rank_about_person(lines, pats, own=False):
     """Le rang est-il celui de la personne ? Non s'il est sur la ligne (ou juste après la ligne)
     d'un directeur de thèse, d'un jury, d'un doyen ou d'une signature."""
     for i, l in enumerate(lines):
-        if any(E.rx(x).search(l) for x in pats):
+        m = next((m for m in (E.rx(x).search(l) for x in pats) if m), None)
+        if m:
             ctx = " ".join(lines[max(0, i - 2):i + 1])
             if E.rx(OTHER_PERSON).search(ctx):
                 continue
             if E.rx(SIGNATORY).search(ctx) and not E.rx(ISSUER).search(ctx):
                 continue
+            if not own and _signer_rank(" ".join(lines[max(0, i - 3):i] + [l[:m.start()]])):
+                continue
             return True
     return False
+
+
+def _signer_rank(before):
+    """Vrai si le texte qui précède le rang ouvre la présentation du signataire (« Je soussigné », « Le Président… »)
+    sans que le verbe « atteste / certifie » soit encore venu : le rang est alors celui du signataire, pas de la
+    personne dont parle la pièce (3.40.3, D-162)."""
+    sig = [m.end() for m in E.rx(SIGNER).finditer(before)]
+    if not sig:
+        return False
+    verb = [m.start() for m in E.rx(VERB).finditer(before)]
+    return not verb or max(verb) < max(sig)
 
 
 def detect_facts(pages):
@@ -175,7 +195,7 @@ def detect_facts(pages):
                 # rang universitaire : seulement s'il qualifie la personne elle-même
                 if doctorant_page:
                     continue                       # document d'un doctorant : le rang cité est celui de l'encadrant
-                if not _rank_about_person(lines, pats):
+                if not _rank_about_person(lines, pats, own=p["typ"] in OWN):
                     continue
             elif not any(E.rx(x).search(t) for x in pats):
                 continue
