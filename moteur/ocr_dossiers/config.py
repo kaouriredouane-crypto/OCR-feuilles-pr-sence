@@ -291,4 +291,4 @@ MILITAIRE_KW = [r"forces armees royales", r"forces armees", r"\bf\.?a\.?r\b", r"
                 r"القوات المسلحة الملكية", r"المستشفى العسكري", r"العسكري", r"الدرك الملكي"]
 PRIVE_KW = [r"clinique", r"cabinet", r"polyclinique", r"universite (privee|internationale)", r"\bupm\b",
             r"\buir\b", r"um6ss", r"secteur prive", r"القطاع ?: ?الخاص", r"القطاع الخاص", r"liberal",
-            r"centre (de radiologie|d'imagerie) prive"]
+            r"centre (de radiologie|d'imagerie) prive", r"a titre prive"]   # 3.40.3 (D-162) : attestation de l'Ordre

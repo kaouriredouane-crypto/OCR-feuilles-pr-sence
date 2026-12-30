@@ -39,3 +39,24 @@ def test_relecture_seulement_si_le_numero_manque():
     assert engine._needs_sig([sans]) and not engine._needs_sig([avec])
     from ocr_dossiers.reader import CARD_VERSION
     assert not engine._needs_sig([dict(sans, cardv=CARD_VERSION)])           # déjà relu : pas de nouvelle relecture
+
+
+def test_numero_confirme_par_le_recto_et_le_verso(analyse):
+    """Carte récente : pas de zone MRZ au verso (code-barres), mais le n° y est imprimé (« N° … ») : même n° sur deux
+    pages = n° certain (règle 3.11). Un 5 lu « S » au verso est corrigé, la comparaison reste stricte."""
+    from conftest import page
+    recto = page("ROYAUME DU MAROC\nCARTE NATIONALE D'IDENTITE\nSALMA\nFICTIVE\nNée le 01.01.1990\nZZ523456", 1)
+    verso = page("N° ZZS23456\nValable jusqu'au 01.01.2030\nFille de FICTIF\nN° état civil 000 A 1/1990", 2)
+    v, c, _, _ = analyse([("CIN_X.pdf", [recto, verso])], None, "FICTIVE", "Salma")
+    assert v["cin"] == "ZZ523456"
+    seul = analyse([("CIN_X.pdf", [recto])], None, "FICTIVE", "Salma")[0]
+    assert seul["cin"] == "Oui"                                              # une seule lecture : jamais écrite
+
+
+def test_prive_d_apres_l_attestation_de_l_ordre(analyse):
+    from conftest import page
+    ordre = page("ORDRE NATIONAL DES MEDECINS DENTISTES\nATTESTATION\nJe soussigné, le Président du Conseil Régional, "
+                 "atteste que Dr FICTIVE Salma est inscrite au Tableau de l'Ordre des Médecins Dentistes et autorisée "
+                 "à exercer la médecine dentaire à titre privé à FICTIVEVILLE.")
+    v, _, _, _ = analyse([("Ordre_X.pdf", [ordre])], "Dentiste", "FICTIVE", "Salma")
+    assert v["secteur"] == "Privé" and v["grade_check"].startswith("Conforme"), (v["secteur"], v["grade_check"])
