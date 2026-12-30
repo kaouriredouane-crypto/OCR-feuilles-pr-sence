@@ -174,3 +174,17 @@ EXPECTED_HEADERS = ['Nom', 'Prenom', " Departement d'attache", 'Grade', 'Etablis
                     'Contrat', 'Diplomes ', 'CV', "ATTESTATION DE L'ORDRE OU DE TRAVAIL", 'DATE', 'TOTAL HEURES',
                     'HEURES/SEMAINE', 'TOTAL SEMAINES', 'ANNEE', 'OBSERVATIONS', 'Score de fiabilité des données',
                     'NOTE / VALIDATION', 'CONTRÔLE GRADE (C)', 'RIB', 'SCORE RIB', 'BANQUE']
+
+
+def test_meme_mot_en_nom_et_prenom_exige_deux_fois():
+    """3.41.1 (D-165, anomalie signalée le 30/12/2026) : un profil « FICTIF Fictif » (même mot en nom et en prénom)
+    prenait tous les fichiers où le mot apparaît une seule fois, ceux d'autres enseignants compris."""
+    from ocr_dossiers import engine
+    from server.services.bundles import compute_matches
+    teachers = [(1, "Fictif", "Fictif"), (2, "EXEMPLE", "Fictif")]
+    files = [("Autorisations/EXEMPLE Fictif.pdf", "a"), ("Scan/FICTIF Fictif.pdf", "b"), ("Fictif.pdf", "c")]
+    auto, possible = compute_matches(teachers, files)
+    assert auto == {"a": {2}, "b": {1}}
+    assert {k for k, s in possible.items() if 1 in s} == {"a", "c"}                  # proposés, jamais rattachés
+    by_t, _p, _u = engine.match_files([("Fictif", "Fictif")], files)
+    assert [k for _n, k in by_t[0]] == ["b"]

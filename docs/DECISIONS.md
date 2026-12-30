@@ -1751,3 +1751,16 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Banque** : code 022 = « Saham Bank (ex-Société Générale Maroc) » (liste Bank Al-Maghrib vérifiée en nov. 2026), recoupé
   avec « Société Générale » écrit sur le chèque (même groupe).
 
+### D-165 — Rang du CV seul non justifié ; mots distincts pour le rattachement ; boutons sur les doublons (3.41.1, 30/12/2026)
+- **Règle de l'utilisateur** (30/12/2026) : « le grade sur le CV doit être appuyé par un justificatif, sinon il n'est pas
+  justifié ». `grades.detect_facts` : un rang (PES, agrégé, habilité, assistant…) dont toutes les sources sont le CV
+  (`SELF_DECLARED`) est retiré des faits et cité dans la note (« lu seulement sur le CV… non retenu »). Toute autre pièce
+  lue (autorisation, attestation de travail, de l'Ordre, engagement, diplôme, autre) le justifie. Le grade « lu » affiché
+  pour information reste celui du CV.
+- **Rattachement** (`engine._distinct`, appelé par `match_files`) : chaque mot du nom et du prénom doit retrouver un mot
+  différent du nom de fichier. Constat : un profil « Yassine Yassine » (même mot en nom et en prénom ; venu de l'extrait
+  SI ou d'une saisie, origine non vérifiée) était rattaché aux fichiers d'un autre « Yassine ». Rattachement
+  « possible » inchangé. Rattachements recalculés une fois au démarrage (`authorizations`, réglage `rattachements_mot_distinct`).
+- **Boutons** : `bundles.confirm_link` et `profiles.move_document` acceptent un exemplaire écarté comme doublon (copies=True,
+  D-159) ; avant, « Cette pièce n'est plus rattachée à ce dossier ».
+

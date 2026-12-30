@@ -23,6 +23,9 @@ log = logging.getLogger(__name__)
 AUT_LABEL = "Autorisation"
 
 
+REMATCH_DONE = "rattachements_mot_distinct"
+
+
 def _val(res, k):
     v = res.get(k)
     return v[0] if v else None
@@ -169,6 +172,12 @@ def backfill(state):
         reclass.fix_declarations(state)
     except Exception:
         log.exception("déclarations sur l'honneur")
+    try:                                   # 3.41.1 (D-165) : rattachements recalculés une fois (même mot en nom et prénom)
+        if not db.get_setting(REMATCH_DONE):
+            bundles.rematch(db)
+            db.set_setting(REMATCH_DONE, True)
+    except Exception:
+        log.exception("rattachements automatiques")
     try:                                   # 3.29 (D-140) : dates des attestations des dossiers déjà traités
         from . import carryover
         carryover.backfill(state)

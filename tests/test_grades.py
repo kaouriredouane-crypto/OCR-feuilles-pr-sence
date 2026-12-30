@@ -150,3 +150,23 @@ def test_sigle_pes_en_capitales_sur_une_attestation(analyse, sigle, attendu):
              f"{sigle}\nest en fonction à ce jour.\nFait le 12/09/2025")
     v, _, _, _ = analyse(att(texte), "Dentiste", "FICTIVE", "Salma")
     assert v["grade_check"].startswith(attendu), v["grade_check"]
+
+
+# --- 3.41.1 (D-165, règle de l'utilisateur du 30/12/2026) : le grade lu sur le CV doit être appuyé par une pièce
+# justificative, sinon il n'est pas justifié
+CV_PES = ("CURRICULUM VITAE\nPr FICTIF Youssef\nProfesseur de l'Enseignement Supérieur\nChirurgie générale\n"
+          "Faculté de Médecine et de Pharmacie de Fictiveville\nFORMATION\n2005 Doctorat en médecine\n")
+
+
+def test_rang_lu_seulement_sur_le_cv_non_justifie(analyse):
+    v, _, notes, _ = analyse([("CV_X.pdf", [page(CV_PES)])], PES_MED, "FICTIF", "Youssef")
+    assert not v["grade_check"].startswith("Conforme"), v["grade_check"]
+    assert "Professeur de l'enseignement supérieur" not in v["grade_check"]
+    assert any("lu seulement sur le CV" in n for n in notes), notes
+
+
+def test_rang_du_cv_appuye_par_une_attestation(analyse):
+    att_t = ("Université Fictive\nFaculté de Médecine et de Pharmacie\nATTESTATION DE TRAVAIL\nLe Doyen atteste que\n"
+             "Pr. FICTIF Youssef\nProfesseur de l'Enseignement Supérieur\nexerce ses fonctions.\nFait le 10/09/2025")
+    v, _, _, _ = analyse([("CV_X.pdf", [page(CV_PES)]), ("ATT_X.pdf", [page(att_t)])], PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]
