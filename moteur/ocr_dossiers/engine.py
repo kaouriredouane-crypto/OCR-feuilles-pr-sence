@@ -372,6 +372,25 @@ def contract_status(cpages, nom, notes):
     return "Oui – signature et légalisation à vérifier", "AV", sp
 
 
+# 3.40.3 (D-162, règles de l'utilisateur du 30/12/2026) : indices du secteur privé lus dans deux pièces.
+# - L'attestation de l'Ordre « autorisé(e) à exercer … à titre privé » l'emporte (exercice actuel), même si une autre
+#   pièce montre un poste public (ancien poste) ; le statut est alors à vérifier. Le grade n'en dépend pas : un professeur
+#   passé du public au privé garde le grade que ses pièces justifient.
+# - La déclaration sur l'honneur de non-appartenance à un établissement public suffit à elle seule, quand aucune pièce
+#   ne montre un poste public.
+DSH_PRIVE = r"non[- ]?appartenance\b.{0,80}?\bpublic|n'appartien[st]? a aucun.{0,80}?\bpublic"
+ORDRE_PRIVE = r"a titre prive"
+
+
+def _prive_indices(by, pub):
+    """Renvoie (dsh, ordre) : la déclaration de non-appartenance (seulement sans indice public) et l'attestation de
+    l'Ordre « à titre privé »."""
+    flat = lambda p: re.sub(r"\s+", " ", E.norm(p["text"]))
+    dsh = pub == 0 and any(E.rx(DSH_PRIVE).search(flat(p)) for p in by("ENGAGEMENT"))
+    ordre = any(E.rx(ORDRE_PRIVE).search(flat(p)) for p in by("ATT_ORDRE"))
+    return dsh, ordre
+
+
 def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gtable=None, si_rib=None):
     """files_pages : [(nom_fichier, pages|{'erreur'})]. si_rib : RIB de l'extrait SI (3.28, D-137 : seconde lecture).
     Renvoie (valeurs, confiances, notes, détail)."""
@@ -585,6 +604,13 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
         vals["secteur"], confs["secteur"] = "Privé", (SURE if pri >= 2 and pub == 0 else LU)
     else:
         vals["secteur"], confs["secteur"] = None, 0.0
+    dsh, ordre = _prive_indices(by, pub + mil)
+    if ordre and vals["secteur"] in ("Public", "Militaire"):
+        notes.append(f"Secteur : attestation de l'Ordre « à titre privé » retenue, mais une pièce indique "
+                     f"{vals['secteur'].lower()} (ancien poste ?)")
+        vals["secteur"], confs["secteur"] = "Privé", LU
+    elif (dsh or ordre) and vals["secteur"] is None:
+        vals["secteur"], confs["secteur"] = "Privé", (SURE if dsh and ordre else LU)
 
     # ---- autorisation (N–R)
     auto_keys = ["date", "total_h", "h_sem", "semaines", "annee"]

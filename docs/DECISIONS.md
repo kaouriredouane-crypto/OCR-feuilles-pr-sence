@@ -1698,3 +1698,27 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   manifesté (lancement sans navigateur, tests).
 - **Arrêt propre** : la sauvegarde en cours d'écriture se termine (2 min au plus), la vérification est interrompue
   (5 s au plus), les processus de lecture sont arrêtés (lecture reprise au prochain lancement, comme annoncé par « Quitter »).
+
+### D-162 — Fiche d'une dentiste vacataire : N° CIN, rang du signataire, espaces « ( », statut Privé (3.40.3, anomalies et règles de l'utilisateur du 30/12/2026)
+- **Constat** (fiche réelle, données non reprises ici) : N° CIN « Oui » malgré un recto net ; grade « Professeur de
+  l'enseignement supérieur - médecin dentiste » proposé sans pièce ; diplômes « Doctorat(en(Médecine( » ; Privé vide alors que
+  l'attestation de l'Ordre dit « à titre privé » et que la déclaration sur l'honneur est reconnue.
+- **N° CIN** (`reader._add_card`, `CARD_VERSION`) : la lecture PSM AUTO découpe la carte en blocs et laisse le coin du n° (et
+  des dates). Page qui ressemble à une carte (recto « carte nationale », verso « valable jusqu'au », « état civil ») sans n° :
+  lecture « texte épars » (PSM 11, fra puis eng) ; le n° trouvé est ajouté au texte. `extract.cin_from_front` accepte un n°
+  de 2 lettres + 6 caractères dont au moins 4 chiffres et corrige O/S/B/I/Z → 0/5/8/1/2. **Règle 3.11 inchangée** : n° écrit
+  seulement s'il est confirmé (MRZ ou même n° sur deux pages ; la carte récente n'a pas de MRZ, mais imprime le n° au verso).
+  Fichiers en cache : relus une fois si une page de carte n'a pas de n° (`engine._needs_sig`).
+- **Rang du signataire** (`grades._signer_rank`) : rang écrit après « soussigné » ou « Le Président / Le Doyen… » et avant
+  « atteste / certifie / déclare » = rang du signataire, ignoré. Rang après le verbe : celui de la personne (inchangé).
+  Engagement et CV (`OWN`) : « Je soussigné » désigne la personne, rang compté.
+- **Espaces** (`extract.fix_spaces`, appliqué à l'analyse) : un signe parmi ()[]{}|_~^ qui colle les mots (≥ 6 fois, plus
+  de deux fois plus que les vraies espaces, parenthèse rarement refermée) redevient une espace. Un texte normal n'est pas touché.
+- **Privé** (`engine._prive_indices`) : attestation de l'Ordre « à titre privé » → Privé, l'emporte sur un indice public
+  (statut à vérifier, note au dossier) ; déclaration de non-appartenance à un établissement public → Privé quand aucun indice
+  public. Les deux ensemble : sûr. Pas par `PRIVE_KW` : la déclaration est adressée à « l'Université Privée de Marrakech »,
+  mot-clé qui aurait rendu Privé tout signataire. Le contrôle du grade ne dépend pas du statut (professeur passé au privé).
+- **Sauvegarde automatique** (question de l'utilisateur du 30/12/2026 : plus de copie depuis 36 min) : comportement voulu,
+  copie seulement si `db.changes > 0`. Correction au passage : `make_auto` remettait le compteur à zéro après la copie, en
+  perdant les modifications faites pendant son écriture ; il garde maintenant celles-là.
+
