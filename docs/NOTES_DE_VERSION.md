@@ -1,5 +1,17 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.41.0 — chèque annulé accepté comme RIB
+- **Chèque à la place du RIB** (votre demande du 30/12/2026) : une page portant « Payez contre ce chèque » ou « Chèque série »
+  est classée comme pièce RIB, et non plus « Autre ».
+- **RIB lu sur la ligne codée du bas** : la ligne de chiffres du bas du chèque contient le code banque, le code ville, le
+  numéro de compte et la clé. La bande située sous « Chèque série » est relue en chiffres seulement, en plusieurs passes.
+  Un RIB n'est retenu que si sa clé est exacte et que son code banque est celui de la banque écrite sur le chèque.
+- **Score** : RIB retrouvé aussi dans le « Numéro de compte » imprimé et titulaire retrouvé = 100 % ; sinon 70 %, à
+  vérifier. Si la ligne du bas reste illisible, la fiche le dit (« chèque fourni à la place du RIB… à saisir à la main »).
+- **À savoir** : cette ligne est écrite dans une police spéciale, faite de barres. Sa lecture dépend beaucoup de la qualité
+  du scan : un chèque scanné net, à 300 points par pouce, a de bien meilleures chances d'être lu.
+- **Dossiers déjà lus** : les fichiers contenant un chèque sont relus une fois.
+
 ## 3.40.4 — plus de grade de professeur tiré d'une carte CNSS
 - **Grade proposé** : sur une page non reconnue (« Autre »), par exemple une carte d'immatriculation à la CNSS, quelques
   lettres sorties du bruit de lecture (impression décalée, tampon, signature) pouvaient se lire « pes » et faire proposer

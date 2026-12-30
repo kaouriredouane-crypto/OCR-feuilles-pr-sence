@@ -592,9 +592,58 @@ def _add_card(r):
         r["card_no"] = num
 
 
+# Chèque fourni à la place du RIB (3.41, D-164 ; demande de l'utilisateur du 30/12/2026) : le RIB est dans la ligne codée
+# du bas (police CMC-7, faite de barres), que la lecture de la page ne rend pas. La bande située sous « Chèque série » /
+# « La signature ne doit pas… » est relue en chiffres seulement, en plusieurs passes (agrandie, adoucie, seuillée) ; les
+# chiffres lus servent à rib.cheque_candidates, qui ne garde qu'un RIB à clé exacte et de la banque écrite sur le chèque.
+CHEQUE_VERSION = 1
+_CHEQUE_ANCHOR = re.compile(r"ch[eè]que\s+s[eé]rie|signature ne doit|payable\s+[aà]|num[eé]ro de compte", re.I)
+
+
+def _cheque_band(img, lines):
+    W, H = img.size
+    anchors = [ln["bbox"] for ln in lines or []
+               if _CHEQUE_ANCHOR.search(" ".join(w["t"] for w in ln.get("words", [])))]
+    if not anchors:
+        return img.crop((0, int(H * 0.55), W, H))
+    x0, y0, x1, y1 = max(anchors, key=lambda b: b[3])
+    h = max(12, y1 - y0)
+    return img.crop((0, y1, W, min(H, y1 + 5 * h)))
+
+
+def _add_cheque(r):
+    r["chequev"] = CHEQUE_VERSION
+    img = r.get("image")
+    from .rib import is_cheque
+    if img is None or not is_cheque(r.get("text", "")):
+        return
+    import tesserocr
+    try:
+        band = _cheque_band(img.convert("L"), r.get("lines"))
+        out = []
+        for psm in (tesserocr.PSM.SINGLE_LINE, tesserocr.PSM.SINGLE_BLOCK):
+            api = _api("eng", psm)
+            api.SetVariable("tessedit_char_whitelist", "0123456789")
+            try:
+                for k in (2, 3):
+                    g = band.resize((band.width * k, band.height * k), Image.LANCZOS)
+                    for blur in (0, 1):
+                        im = g.filter(ImageFilter.GaussianBlur(blur)) if blur else g
+                        for ink in (150, None):
+                            im2 = im.point(lambda p, ink=ink: 255 if p > ink else 0) if ink else im
+                            api.SetImage(im2)
+                            out.append(api.GetUTF8Text() or "")
+            finally:
+                api.SetVariable("tessedit_char_whitelist", "")
+        r["cmc7"] = [t.strip() for t in out if t.strip()]
+    except Exception:
+        r["cmc7"] = []
+
+
 def _add_sig(r):
     _add_rib(r)
     _add_card(r)
+    _add_cheque(r)
     r["sigv"] = SIG_VERSION
     if _has_sig_hint(r.get("text", "")):
         try:

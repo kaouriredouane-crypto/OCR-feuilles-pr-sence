@@ -1736,3 +1736,18 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   sur une page « Autre ». Le titre en toutes lettres (« Professeur de l'enseignement supérieur », arabe compris) est inchangé.
 - **Écarté** : un type de pièce « Carte CNSS » (colonnes, référentiels et écrans à revoir) ; la page reste « Autre ».
 
+### D-164 — Chèque barré ou annulé accepté comme pièce RIB (3.41.0, demande de l'utilisateur du 30/12/2026)
+- **Constat** (fiche réelle, données non reprises ici) : chèque fourni à la place du RIB, page classée « Autre », « RIB
+  illisible » à 0 %. Le RIB n'est imprimé en clair nulle part : il est dans la ligne CMC-7 du bas (n° de chèque, code banque,
+  code ville, n° de compte, clé) ; le « Numéro de compte » imprimé n'en donne qu'une partie (sans code ville ni clé).
+- **Classement** (`extract.classify`, règle dans le code comme D-143) : « payez contre ce chèque », « chèque série » ou leur
+  équivalent arabe → RIB.
+- **Lecture** (`reader._add_cheque`, `CHEQUE_VERSION`) : bande sous la dernière ligne repère (« chèque série », « la signature
+  ne doit pas… ») relue en chiffres seulement (eng, PSM 7 et 6, ×2 et ×3, adoucie ou non, seuillée ou non) → `cmc7`.
+- **Validation** (`rib.cheque_candidates`) : fenêtre de 24 chiffres consécutifs, clé exacte, code banque connu **et** du groupe
+  de la banque écrite sur le chèque ; sans banque lisible, le n° de compte imprimé doit être contenu dans le RIB (une suite à
+  clé exacte peut naître du hasard parmi des dizaines de fenêtres). N° de compte imprimé contenu dans le RIB = seconde lecture
+  indépendante (100 % si titulaire retrouvé), sinon 70 %. Ligne illisible : note dédiée, valeur « RIB illisible ».
+- **Banque** : code 022 = « Saham Bank (ex-Société Générale Maroc) » (liste Bank Al-Maghrib vérifiée en nov. 2026), recoupé
+  avec « Société Générale » écrit sur le chèque (même groupe).
+
