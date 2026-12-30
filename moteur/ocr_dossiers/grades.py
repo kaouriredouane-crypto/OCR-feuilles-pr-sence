@@ -93,6 +93,9 @@ _P = {"AUTORISATION": 6, "ATT_TRAVAIL": 5, "ATT_ORDRE": 5, "DIPLOME": 4, "CONTRA
       "ENGAGEMENT": 2, "AUTRE": 1}
 # pièces écrites et signées par la personne elle-même : « Je soussigné(e) » la désigne
 OWN = {"ENGAGEMENT", "CV"}
+# 3.41.1 (D-165, règle de l'utilisateur) : un rang qui n'est lu que sur le CV n'est pas justifié (pièces justificatives :
+# autorisation, attestation de travail, attestation de l'Ordre, engagement, diplôme, autre pièce)
+SELF_DECLARED = {"CV"}
 RANK_ORDER = ["PES", "HAB", "AGR", "PA", "EC", "CHARGE", "INSP", "ETRANGER"]
 
 
@@ -191,7 +194,7 @@ def _acronym(text, typ):
 
 def detect_facts(pages):
     """Renvoie (faits:set, profession:str|None, preuves:dict fait->type de pièce)."""
-    facts, proof = set(), {}
+    facts, proof, rank_src = set(), {}, {}
     prof_score = {"DENT": 0, "PHARM": 0, "MED": 0}
     para_score = 0
     doc_pages = 0                                  # pages citant un doctorat ailleurs que comme doctorant
@@ -214,6 +217,8 @@ def detect_facts(pages):
             if f == "DOCTORAT" and doctorant_page:
                 continue                           # « doctorant » n'est pas « docteur »
             facts.add(f)
+            if f in RANK_ORDER:
+                rank_src.setdefault(f, set()).add(p["typ"])
             if f not in proof or _P.get(p["typ"], 0) > _P.get(proof[f], 0):
                 proof[f] = p["typ"]
         w = 3 if p["typ"] in ("DIPLOME", "ATT_ORDRE") else 1
@@ -222,6 +227,12 @@ def detect_facts(pages):
                 prof_score[k] += w
         if any(E.rx(x).search(t) for x in PARA):
             para_score += w
+    # 3.41.1 (D-165, règle de l'utilisateur du 30/12/2026) : un rang lu seulement sur le CV n'est pas justifié : il doit
+    # être appuyé par une pièce justificative
+    for f, srcs in rank_src.items():
+        if not srcs - SELF_DECLARED:
+            facts.discard(f)
+            proof.setdefault("_cv_seul", []).append(f)
     # un CV cite des rangs passés : on garde seulement le plus élevé
     ranks = [r for r in RANK_ORDER if r in facts]
     for r in ranks[1:]:
@@ -514,6 +525,9 @@ class GradeTable:
                   "INFIRMIER", "KINE", "PSY", "TECH", "TOURISME", "LANGUE"]:  # noqa
             if f in facts:
                 parts.append(f"{lab[f]} ({DOC_LABEL.get(proof.get(f), '?')})")
+        if proof.get("_cv_seul"):
+            parts.append(", ".join(lab[f] for f in proof["_cv_seul"]) + " lu seulement sur le CV, sans pièce justificative"
+                         " (non retenu)")
         return ", ".join(parts) if parts else "aucun élément de grade lisible"
 
 

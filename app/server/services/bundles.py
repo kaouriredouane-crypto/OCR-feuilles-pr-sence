@@ -446,6 +446,7 @@ def doubtful_links(db, teacher_ids=None):
 
 def confirm_link(db, doc_id, teacher_id):
     """« C'est bien lui » : le lien automatique devient un rattachement confirmé (plus signalé)."""
-    if doc_id not in {d["id"] for d in teacher_documents(db, teacher_id)}:
+    # 3.41.1 (D-165) : copies=True ; un exemplaire en double écarté de l'affichage (3.40.1) reste rattaché au dossier
+    if doc_id not in {d["id"] for d in teacher_documents(db, teacher_id, copies=True)}:
         raise ValueError("Cette pièce n'est plus rattachée à ce dossier : rechargez la fiche.")
     assign(db, doc_id, teacher_id)

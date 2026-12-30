@@ -40,3 +40,18 @@ def test_meme_nom_contenu_different_garde_et_signale(unlocked, tmp_path):
     tid = _import(unlocked, tmp_path, {"2025/FICTIF Youssef.pdf": b"%PDF-1.4 a", "2026/FICTIF Youssef.pdf": b"%PDF-1.4 b"})
     docs = B.teacher_documents(unlocked.db, tid)
     assert len(docs) == 2 and B.same_name_versions(docs) == {"FICTIF Youssef.pdf": 2}
+
+
+def test_cest_bien_lui_et_changer_sur_un_exemplaire_ecarte(unlocked, tmp_path):
+    """3.41.1 (D-165, anomalie signalée le 30/12/2026) : « C'est bien lui » et « Changer d'enseignant… » sur une pièce dont
+    l'exemplaire a été écarté comme doublon affichaient « Cette pièce n'est plus rattachée à ce dossier »."""
+    from server.services import bundles as B
+    from server.services import profiles as P
+    tid = _import(unlocked, tmp_path, {"2025/FICTIF Youssef.pdf": b"%PDF-1.4 a", "2026/FICTIF Youssef.pdf": b"%PDF-1.4 a"})
+    db = unlocked.db
+    ecarte = max(d["id"] for d in B.teacher_documents(db, tid, copies=True))
+    assert ecarte not in {d["id"] for d in B.teacher_documents(db, tid)}
+    B.confirm_link(db, ecarte, tid)                                   # plus d'erreur
+    assert ecarte in {d["id"] for d in B.teacher_documents(db, tid)}
+    P.move_document(unlocked, ecarte, tid, None)                      # remis dans les non attribués
+    assert ecarte not in {d["id"] for d in B.teacher_documents(db, tid, copies=True)}

@@ -111,7 +111,7 @@ def move_document(state, did, from_tid, to_tid):
     db = state.db
     if to_tid == from_tid:
         raise ValueError("Choisissez un autre enseignant.")
-    if did not in {d["id"] for d in bundles.teacher_documents(db, from_tid)}:
+    if did not in {d["id"] for d in bundles.teacher_documents(db, from_tid, copies=True)}:    # 3.41.1 (D-165)
         raise ValueError("Cette pièce n'est plus rattachée à ce dossier : rechargez la fiche.")
     if to_tid is not None and not db.one("SELECT 1 FROM teacher WHERE id=?", (to_tid,)):
         raise ValueError("Enseignant introuvable.")

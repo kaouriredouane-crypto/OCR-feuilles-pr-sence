@@ -1,5 +1,16 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.41.1 — grade du CV justifié par une pièce, profil « Prénom Prénom », boutons de rattachement
+- **Grade lu sur le CV** (votre règle du 30/12/2026) : un rang lu seulement sur le CV (par exemple « Professeur de
+  l'enseignement supérieur ») n'est plus pris en compte. Il doit être appuyé par une pièce justificative : autorisation,
+  attestation de travail, attestation de l'Ordre, engagement, diplôme ou autre pièce. Sinon, le grade n'est pas proposé, et
+  les observations du moteur le disent (« lu seulement sur le CV, sans pièce justificative »).
+- **Profil au même mot en nom et en prénom** (par exemple « Yassine Yassine ») : il prenait tous les fichiers où ce mot
+  apparaît une seule fois, ceux d'autres enseignants compris. Désormais, chaque mot du nom et du prénom doit se retrouver à
+  un endroit différent du nom de fichier. Les rattachements sont recalculés une fois au démarrage de cette version.
+- **« C'est bien lui » et « Changer d'enseignant… »** : sur une pièce présente en double (même contenu importé deux fois),
+  ces boutons affichaient « Cette pièce n'est plus rattachée à ce dossier : rechargez la fiche ». Ils fonctionnent.
+
 ## 3.41.0 — chèque annulé accepté comme RIB
 - **Chèque à la place du RIB** (votre demande du 30/12/2026) : une page portant « Payez contre ce chèque » ou « Chèque série »
   est classée comme pièce RIB, et non plus « Autre ».

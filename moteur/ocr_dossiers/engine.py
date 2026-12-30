@@ -74,6 +74,20 @@ def _tok_match(a, b):
     return False
 
 
+def _distinct(name_toks, ftoks):
+    """3.41.1 (D-165, anomalie signalée le 30/12/2026) : chaque mot du nom et du prénom doit retrouver un mot DIFFÉRENT du
+    nom de fichier. Un profil « Yassine Yassine » (même mot en nom et en prénom) était rattaché à tous les fichiers qui
+    contiennent « Yassine » une seule fois, ceux d'autres enseignants compris."""
+    used = set()
+    opts = sorted(([i for i, f in enumerate(ftoks) if _tok_match(t, f)] for t in name_toks), key=len)
+    for o in opts:
+        free = [i for i in o if i not in used]
+        if not free:
+            return False
+        used.add(free[0])
+    return True
+
+
 def match_files(teachers, files):
     """Associe chaque fichier aux enseignants. Renvoie (par_enseignant, possibles, non_attribues)."""
     by_t = {i: [] for i in range(len(teachers))}
@@ -89,6 +103,8 @@ def match_files(teachers, files):
                 continue
             n_ok = all(any(_tok_match(t, f) for f in ftoks) for t in nt)
             p_ok = all(any(_tok_match(t, f) for f in ftoks) for t in pt) if pt else True
+            if n_ok and p_ok and not _distinct(nt + pt, ftoks):
+                p_ok = False                      # 3.41.1 (D-165) : « Yassine Yassine » ne prend pas tout « Yassine »
             if n_ok and p_ok:
                 by_t[i].append((name, key))
                 used.add(key)
