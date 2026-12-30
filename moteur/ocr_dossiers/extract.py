@@ -42,6 +42,27 @@ def norm(s):
     return re.sub(r"[ \t]+", " ", s)
 
 
+_GLUE = "()[]{}|_~^"
+
+
+def fix_spaces(text):
+    """3.40.3 (D-162) : certains PDF (police mal décrite) rendent chaque espace par un même signe, souvent « ( » :
+    « Doctorat(en(Médecine(Dentaire ». Ce signe colle alors les mots partout, presque jamais refermé et bien plus
+    souvent que les vraies espaces : il redevient une espace. Un texte normal n'est jamais touché."""
+    if not text:
+        return text
+    spaces = text.count(" ")
+    for g in _GLUE:
+        n = text.count(g)
+        if n < 8:
+            continue
+        glued = len(re.findall(r"[^\W\d_]" + re.escape(g) + r"[^\W_]", text))
+        pair = {"(": ")", "[": "]", "{": "}"}.get(g)
+        if glued >= 6 and glued > 2 * spaces and (not pair or text.count(pair) * 4 <= n):
+            return text.replace(g, " ")
+    return text
+
+
 def ascii_tokens(s):
     s = strip_accents(s).lower()
     return [t for t in re.split(r"[^a-z]+", s) if len(t) >= 2]

@@ -95,3 +95,33 @@ def test_grade_si_en_arabe_reconnu(table):
 
 def test_toutes_les_lignes_de_la_table_ont_une_regle(table):
     assert all(r[2] is not None for r in table.rows), [r[0] for r in table.rows if r[2] is None]
+
+
+# --- 3.40.3 (D-162, anomalie signalée le 30/12/2026) : « Je soussigné Pr Y, PES…, atteste que Dr X » : le rang est celui
+# du signataire ; une jeune dentiste n'est pas « Professeur de l'enseignement supérieur - médecin dentiste »
+STAGE = ("ATTESTATION DE STAGE\nJe soussigné Pr. AUTRE Youssef, Professeur de l'Enseignement Supérieur,\n"
+         "chef du service d'Odontologie conservatrice, Faculté de Médecine Dentaire,\n"
+         "atteste que Dr FICTIVE Salma, médecin dentiste, a effectué un stage dans le service.\nFait le 10/09/2025")
+ORDRE = ("CONSEIL NATIONAL DE L'ORDRE DES MEDECINS DENTISTES\nATTESTATION D'INSCRIPTION\n"
+         "Le Président du Conseil, Pr. AUTRE Karim, Professeur de l'Enseignement Supérieur,\n"
+         "certifie que Dr FICTIVE Salma, chirurgien-dentiste, est inscrite au tableau de l'Ordre.\nFait le 03/01/2025")
+
+
+@pytest.mark.parametrize("texte", [STAGE, ORDRE], ids=["soussigne", "president"])
+def test_rang_du_signataire_ignore(analyse, texte):
+    v, _, _, _ = analyse(att(texte), "Dentiste", "FICTIVE", "Salma")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]
+
+
+def test_rang_apres_le_verbe_reste_celui_de_la_personne(analyse):
+    texte = ("ATTESTATION DE TRAVAIL\nJe soussigné AUTRE Karim, Doyen de la Faculté de Médecine Dentaire, atteste que\n"
+             "Pr. FICTIVE Salma, Professeur de l'Enseignement Supérieur, exerce à ce jour.\nFait le 10/09/2025")
+    v, _, _, _ = analyse(att(texte), "Dentiste", "FICTIVE", "Salma")
+    assert v["grade_check"].startswith("Non conforme → proposé : Professeur de l'enseignement supérieur - médecin dentiste")
+
+
+def test_engagement_signe_par_la_personne(analyse):
+    texte = ("ENGAGEMENT SUR L'HONNEUR\nJe soussignée Pr. FICTIVE Salma, Professeur de l'Enseignement Supérieur,\n"
+             "Faculté de Médecine Dentaire, m'engage sur l'honneur à assurer les vacations.\nFait le 10/09/2025")
+    v, _, _, _ = analyse([("Engagement_X.pdf", [page(texte)])], "Dentiste", "FICTIVE", "Salma")
+    assert v["grade_check"].startswith("Non conforme → proposé : Professeur de l'enseignement supérieur - médecin dentiste")
