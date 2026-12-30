@@ -53,10 +53,40 @@ def test_numero_confirme_par_le_recto_et_le_verso(analyse):
     assert seul["cin"] == "Oui"                                              # une seule lecture : jamais écrite
 
 
-def test_prive_d_apres_l_attestation_de_l_ordre(analyse):
+ORDRE = ("ORDRE NATIONAL DES MEDECINS DENTISTES\nATTESTATION\nJe soussigné, le Président du Conseil Régional, atteste "
+         "que Dr FICTIVE Salma est inscrite au Tableau de l'Ordre des Médecins Dentistes et autorisée à exercer la "
+         "médecine dentaire à titre privé à FICTIVEVILLE.")
+DSH = ("A l'Université Privée de Marrakech\nObjet : Déclaration sur l'honneur\nJe soussigné(e) Madame FICTIVE Salma, "
+       "titulaire du diplôme Doctorat en Médecine Dentaire, déclare sur l'honneur mon non appartenance à aucun "
+       "établissement d'enseignement supérieur public.\nFait pour servir et valoir ce que de droit.")
+CHU = ("CENTRE HOSPITALIER UNIVERSITAIRE FICTIF\nATTESTATION DE TRAVAIL\nLe Directeur atteste que Dr FICTIVE Salma "
+       "exerce au Centre Hospitalier Universitaire en qualité de médecin dentiste.\nFait le 10/09/2025")
+PES = ("ATTESTATION DE TRAVAIL\nLe Doyen de la Faculté atteste que\nPr. FICTIVE Salma\n"
+       "Professeur de l'Enseignement Supérieur\nest en fonction à ce jour.\nFait le 12/09/2025")
+
+
+def _secteur(analyse, *pieces):
     from conftest import page
-    ordre = page("ORDRE NATIONAL DES MEDECINS DENTISTES\nATTESTATION\nJe soussigné, le Président du Conseil Régional, "
-                 "atteste que Dr FICTIVE Salma est inscrite au Tableau de l'Ordre des Médecins Dentistes et autorisée "
-                 "à exercer la médecine dentaire à titre privé à FICTIVEVILLE.")
-    v, _, _, _ = analyse([("Ordre_X.pdf", [ordre])], "Dentiste", "FICTIVE", "Salma")
-    assert v["secteur"] == "Privé" and v["grade_check"].startswith("Conforme"), (v["secteur"], v["grade_check"])
+    files = [(f"P{i}_X.pdf", [page(t)]) for i, t in enumerate(pieces)]
+    return analyse(files, "Dentiste", "FICTIVE", "Salma")
+
+
+@pytest.mark.parametrize("pieces, attendu", [
+    ((ORDRE,), "Privé"),                               # « à titre privé » n'était pas reconnu
+    ((DSH,), "Privé"),                                 # règle du 30/12/2026 : la déclaration suffit à elle seule
+    ((ORDRE, DSH), "Privé"),
+    ((ORDRE, CHU), "Privé"),                           # l'Ordre l'emporte (ancien poste public), à vérifier
+    ((DSH, CHU), "Public"),                            # la déclaration seule ne contredit pas un poste public
+], ids=["ordre", "declaration", "les_deux", "ordre_et_chu", "declaration_et_chu"])
+def test_secteur_prive(analyse, pieces, attendu):
+    v, _, notes, _ = _secteur(analyse, *pieces)
+    assert v["secteur"] == attendu, (v["secteur"], notes)
+    if pieces == (ORDRE, CHU):
+        assert any("à titre privé » retenue" in n for n in notes)
+
+
+def test_professeur_passe_au_prive_garde_son_grade(analyse):
+    """Le statut Privé (attestation de l'Ordre) n'empêche pas le grade de professeur que ses pièces justifient."""
+    v, _, _, _ = _secteur(analyse, ORDRE, PES)
+    assert v["secteur"] == "Privé"
+    assert v["grade_check"].startswith("Non conforme → proposé : Professeur de l'enseignement supérieur - médecin dentiste")

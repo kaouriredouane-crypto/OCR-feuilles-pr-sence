@@ -230,3 +230,19 @@ def test_dossier_synchronise_ecriture_d_un_coup_et_aucun_reste(unlocked, tmp_pat
     monkeypatch.setattr(BK, "_replace", real)
     BK.BackupRunner(unlocked).cleanup()
     assert os.listdir(cloud) == [os.path.basename(first)]
+
+
+def test_modification_pendant_la_copie_comptee_pour_la_suivante(unlocked, monkeypatch):
+    """3.40.3 : une modification faite pendant l'écriture de la copie (base de plusieurs centaines de Mo) remettait le
+    compteur à zéro avec la copie : la sauvegarde suivante était sautée jusqu'à la modification d'après."""
+    from server.services import backups
+    st = unlocked
+    real = backups._backup_to
+
+    def slow(state, dest):
+        state.db.changes += 1                       # modification arrivée pendant la copie
+        return real(state, dest)
+    monkeypatch.setattr(backups, "_backup_to", slow)
+    st.db.changes = 3
+    backups.make_auto(st)
+    assert st.db.changes == 1

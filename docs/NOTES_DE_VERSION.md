@@ -1,5 +1,26 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.40.3 — N° CIN, grade proposé, diplômes et statut Privé mieux lus
+- **N° CIN** : sur la carte d'identité récente, le numéro est imprimé sans « N° » en bas à droite du recto, près de la photo.
+  La lecture de la page laissait parfois ce coin de côté, et la fiche affichait « Oui ». Quand le numéro manque, la carte
+  est relue mot par mot, au recto comme au verso. Le numéro reste écrit seulement s'il est confirmé : même numéro lu au recto
+  et au verso (le verso de la carte récente l'imprime en haut à gauche), ou zone codée de l'ancienne carte. Un 5 lu « S »
+  ou un 0 lu « O » dans le numéro est corrigé avant la comparaison.
+- **Grade proposé** : dans « Je soussigné Pr X, Professeur de l'enseignement supérieur, … atteste que Dr Y … », le rang est
+  celui du signataire. Il était pris pour celui de la personne, et un grade de professeur pouvait être proposé sans pièce.
+  Dans une pièce que la personne signe elle-même (engagement, CV), son rang compte toujours.
+- **Diplômes** : certains PDF rendent chaque espace par « ( » (« Doctorat(en(Médecine(Dentaire »). Les espaces sont
+  rétablies avant la lecture des valeurs.
+- **Statut Privé** (vos règles du 30/12/2026) : « autorisé(e) à exercer … à titre privé » dans l'attestation de l'Ordre donne
+  Privé, même si une autre pièce montre un poste public (ancien poste) : le statut est alors à vérifier. La déclaration sur
+  l'honneur de non-appartenance à un établissement public suffit à elle seule, quand aucune pièce ne montre un poste public.
+  Le grade n'en dépend pas : un professeur passé au privé garde le grade que ses pièces justifient.
+- **Sauvegarde automatique** : rappel, elle n'est faite que si des données ont changé depuis la précédente (toutes les
+  3 minutes au plus). Une modification faite pendant l'écriture de la copie était oubliée : la copie suivante attendait la
+  modification d'après. Elle compte désormais pour la suivante.
+- **Dossiers déjà lus** : les fichiers dont la carte d'identité n'avait pas de numéro sont relus une fois ; le reste est
+  recalculé à la prochaine analyse, sans relecture OCR.
+
 ## 3.40.2 — une seule sauvegarde automatique, qui remplace la précédente
 - **Fin du disque plein** : la sauvegarde automatique ne garde plus qu'une copie. Chaque nouvelle remplace la précédente,
   une fois écrite en entier : si l'écriture est coupée, la précédente reste intacte. Avant, jusqu'à environ 120 copies

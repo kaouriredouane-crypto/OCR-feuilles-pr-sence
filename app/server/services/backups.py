@@ -113,6 +113,7 @@ def _backup_to(state, dest):
 
 def make_auto(state, tag=""):
     now = dt.datetime.now()
+    seen = state.db.changes      # 3.40.3 : une modification faite pendant l'écriture de la copie compte pour la suivante
     d = backup_dir(state.db)
     name = now.strftime("%Y-%m-%d_%Hh%Mm%S") + (f"_{tag}" if tag else "") + AUTO_EXT
     k = 2
@@ -120,8 +121,9 @@ def make_auto(state, tag=""):
         name = now.strftime("%Y-%m-%d_%Hh%Mm%S") + f"_{k}" + (f"_{tag}" if tag else "") + AUTO_EXT
         k += 1
     path = _backup_to(state, os.path.join(d, name))
+    during = state.db.changes - seen
     state.db.set_setting("last_backup", {"at": now_iso(), "file": name})
-    state.db.changes = 0
+    state.db.changes = max(0, during)
     from .verification import defective  # 3.32 (D-145)
     apply_retention(d, bad=defective(state.db))
     return path
