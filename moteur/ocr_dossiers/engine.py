@@ -447,7 +447,7 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
             f = E.cin_labelled(t)
             if f:
                 cin_c.append(Cand(f, DOUTE, "AUTRE", None, p["file"] + str(p["page"])))
-    # n° écrit seulement s'il est certain (chiffres de contrôle ou même n° sur 2 pages) ; sinon « Oui »
+    # n° certain : chiffres de contrôle ou même n° sur 2 pages ; sinon n° d'une seule lecture de la carte (3.40.3)
     sure = [c for c in cin_c if c.conf == SURE]
     if not sure:
         for c in cin_c:
@@ -461,8 +461,17 @@ def analyse_teacher(nom, prenom, files_pages, possible, today, si_grade=None, gt
         both = next((f for f in recto if f in mrz_cands), None)
         if both:
             sure = [Cand(both, SURE, "CIN", None, "")]
+    card = [c for c in cin_c if c.typ == "CIN"]
     if sure:
         vals["cin"], confs["cin"] = sure[0].value, SURE
+    elif card:
+        # 3.40.3 (D-162, règle de l'utilisateur du 30/12/2026, remplace celle de la 3.11) : une seule lecture de la carte
+        # suffit (des dossiers n'ont que le recto ou que le verso) ; n° imprimé de préférence à une zone MRZ non vérifiée ;
+        # deux lectures différentes : à vérifier
+        pick = next((c for c in card if c.value in recto), card[0])
+        vals["cin"] = pick.value
+        agree = all(_same(c.value, pick.value) for c in card) and (not mrz_cands or pick.value in mrz_cands)
+        confs["cin"] = LU if agree else DOUTE
     elif "CIN" in types:
         vals["cin"], confs["cin"] = "Oui", LU
     else:

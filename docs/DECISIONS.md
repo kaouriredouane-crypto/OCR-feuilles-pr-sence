@@ -1706,8 +1706,13 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **N° CIN** (`reader._add_card`, `CARD_VERSION`) : la lecture PSM AUTO découpe la carte en blocs et laisse le coin du n° (et
   des dates). Page qui ressemble à une carte (recto « carte nationale », verso « valable jusqu'au », « état civil ») sans n° :
   lecture « texte épars » (PSM 11, fra puis eng) ; le n° trouvé est ajouté au texte. `extract.cin_from_front` accepte un n°
-  de 2 lettres + 6 caractères dont au moins 4 chiffres et corrige O/S/B/I/Z → 0/5/8/1/2. **Règle 3.11 inchangée** : n° écrit
-  seulement s'il est confirmé (MRZ ou même n° sur deux pages ; la carte récente n'a pas de MRZ, mais imprime le n° au verso).
+  de 2 lettres + 6 caractères dont au moins 4 chiffres et corrige O/S/B/I/Z → 0/5/8/1/2.
+- **Règle du n° CIN changée** (règle de l'utilisateur du 30/12/2026, remplace celle de la 3.11 « n° écrit seulement s'il
+  est certain, sinon Oui ») : une seule lecture de la carte (page classée CIN) suffit, car des dossiers n'ont que le recto ou
+  le verso. Sûr : chiffre de contrôle ou même n° sur deux pages (la carte récente n'a pas de MRZ mais imprime le n° au verso).
+  Une lecture : n° écrit (n° imprimé de préférence à une zone MRZ non vérifiée). Lectures discordantes, ou n° imprimé
+  différent de la zone MRZ telle que lue : à vérifier. Un n° lu seulement dans une autre pièce (manuscrit) : inchangé.
+  Le test `test_cin_numeros_differents_ou_convertis_reste_oui` devient `…_a_verifier`, avec cet accord écrit.
   Fichiers en cache : relus une fois si une page de carte n'a pas de n° (`engine._needs_sig`).
 - **Rang du signataire** (`grades._signer_rank`) : rang écrit après « soussigné » ou « Le Président / Le Doyen… » et avant
   « atteste / certifie / déclare » = rang du signataire, ignoré. Rang après le verbe : celui de la personne (inchangé).

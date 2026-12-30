@@ -148,16 +148,16 @@ def test_cin_meme_numero_zone_mrz_et_carte(analyse):
     assert v["cin"] == "ZZ999999"
 
 
-def test_cin_numeros_differents_ou_convertis_reste_oui(analyse):
-    # n° différents : rien n'est écrit
+def test_cin_numeros_differents_ou_convertis_a_verifier(analyse):
+    # 3.40.3 (D-162, règle de l'utilisateur du 30/12/2026, remplace « rien n'est écrit » de la 3.11) : une seule lecture
+    # de la carte suffit ; deux lectures qui ne concordent pas : le n° imprimé est écrit, à vérifier
     carte = "CARTE NATIONALE D'IDENTITE\nN° ZZ999998\n" + _controle_illisible(mrz("ZZ999999"))
-    v, _, _, _ = analyse([("cin.jpg", [page(carte)])])
-    assert v["cin"] == "Oui"
-    # n° imprimé lu « Z2999999 » (Z pris pour 2) : la zone MRZ, convertie lettre → chiffre, donnerait aussi
-    # « Z2999999 » ; la comparaison se fait sur la zone MRZ telle que lue (« ZZ999999 ») : pas de confirmation
+    v, doubt, _, _ = analyse([("cin.jpg", [page(carte)])])
+    assert v["cin"] == "ZZ999998" and "cin" in doubt
+    # n° imprimé lu « Z2999999 » (Z pris pour 2), zone MRZ « ZZ999999 » : pas de confirmation, à vérifier
     carte = "CARTE NATIONALE D'IDENTITE\nN° Z2999999\n" + _controle_illisible(mrz("ZZ999999"))
-    v, _, _, _ = analyse([("cin.jpg", [page(carte)])])
-    assert v["cin"] == "Oui"
+    v, doubt, _, _ = analyse([("cin.jpg", [page(carte)])])
+    assert v["cin"] == "Z2999999" and "cin" in doubt
 
 
 def test_cin_certain_sinon_oui(analyse):
