@@ -17,7 +17,7 @@ FACTS = {
     # le qualificatif final l'emporte : « أستاذ التعليم العالي المبرز » = agrégé (et non PES),
     # « ... مساعد » = assistant, « ... مؤهل » = habilité ; idem en français
     "PES": [r"professeur (de l'|d'|de )?enseignement superieur(?!\s*,?\s*(assistant|agrege|habilite))",
-            r"\bp\.?e\.?s\.?\b", r"استاذ التعليم العالي(?!(\s+\S+){0,2}\s+(ال)?(مبرز|مساعد|مؤهل))",
+            r"\brangpes\b", r"استاذ التعليم العالي(?!(\s+\S+){0,2}\s+(ال)?(مبرز|مساعد|مؤهل))",
             r"professeur titulaire"],
     "AGR": [r"professeur agrege", r"maitre de conferences agrege", r"professeur (de l'|d')?enseignement superieur\s*,?\s*agrege",
             r"استاذ(\s+\S+){0,3}\s+(ال)?مبرز", r"استاذ مبرز", r"الاساتذه المبرزين"],
@@ -178,6 +178,17 @@ def _signer_rank(before):
     return not verb or max(verb) < max(sig)
 
 
+# 3.40.4 (D-163, anomalie signalée le 30/12/2026) : le sigle « PES » ne compte qu'écrit en capitales (« PES », « P.E.S. »),
+# et pas sur une page non reconnue (« Autre ») : sur une carte d'immatriculation CNSS, un « pes » sorti du bruit de lecture
+# (signature, tampon) faisait proposer « Professeur de l'enseignement supérieur ». Le titre écrit en toutes lettres compte
+# toujours, sur toutes les pages.
+_PES = re.compile(r"(?<![A-Za-z])P\.?E\.?S\.?(?![A-Za-z])")
+
+
+def _acronym(text, typ):
+    return _PES.sub(" rangpes ", text or "") if typ != "AUTRE" else (text or "")
+
+
 def detect_facts(pages):
     """Renvoie (faits:set, profession:str|None, preuves:dict fait->type de pièce)."""
     facts, proof = set(), {}
@@ -187,8 +198,9 @@ def detect_facts(pages):
     for p in pages:
         if p["typ"] not in SOURCES:
             continue
-        t = re.sub(r"\s+", " ", E.norm(p["text"]))
-        lines = [re.sub(r"\s+", " ", E.norm(l)) for l in p["text"].splitlines()]
+        raw = _acronym(p["text"], p["typ"])
+        t = re.sub(r"\s+", " ", E.norm(raw))
+        lines = [re.sub(r"\s+", " ", E.norm(l)) for l in raw.splitlines()]
         doctorant_page = any(E.rx(x).search(t) for x in FACTS["DOCTORANT"])
         for f, pats in FACTS.items():
             if f in RANK_ORDER:

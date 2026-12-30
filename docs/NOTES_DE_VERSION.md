@@ -1,5 +1,12 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.40.4 — plus de grade de professeur tiré d'une carte CNSS
+- **Grade proposé** : sur une page non reconnue (« Autre »), par exemple une carte d'immatriculation à la CNSS, quelques
+  lettres sorties du bruit de lecture (impression décalée, tampon, signature) pouvaient se lire « pes » et faire proposer
+  « Professeur de l'enseignement supérieur ». Le sigle PES ne compte plus qu'écrit en capitales (« PES », « P.E.S. »), et
+  jamais sur une page « Autre ». Le titre écrit en toutes lettres compte toujours, sur toutes les pages.
+- **Dossiers déjà lus** : recalculés à la prochaine analyse, sans relecture OCR (« Relancer l'OCR » sur la fiche).
+
 ## 3.40.3 — N° CIN, grade proposé, diplômes et statut Privé mieux lus
 - **N° CIN** : sur la carte d'identité récente, le numéro est imprimé sans « N° » en bas à droite du recto, près de la photo.
   La lecture de la page laissait parfois ce coin de côté, et la fiche affichait « Oui ». Quand le numéro manque, la carte
