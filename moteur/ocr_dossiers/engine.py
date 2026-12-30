@@ -116,10 +116,12 @@ _WORKER_READY = False
 def _needs_sig(pages):
     """Fichier lu avec une version précédente et concerné par la détection des signatures ou du RIB :
     on le relit (les autres fichiers restent en cache)."""
-    from .reader import SIG_VERSION, RIB_VERSION, _has_sig_hint
+    from .reader import CARD_VERSION, SIG_VERSION, RIB_VERSION, _has_sig_hint, card_front_without_number
     from .rib import has_hint
     return any((p.get("sigv") != SIG_VERSION and _has_sig_hint(p.get("text", ""))) or
-               (p.get("method") == "ocr" and p.get("ribv") != RIB_VERSION and has_hint(p.get("text", "")))
+               (p.get("method") == "ocr" and p.get("ribv") != RIB_VERSION and has_hint(p.get("text", ""))) or
+               (p.get("method") == "ocr" and p.get("cardv") != CARD_VERSION       # 3.40.3 (D-162) : n° du recto
+                and card_front_without_number(p.get("text", "")))
                for p in pages)
 
 

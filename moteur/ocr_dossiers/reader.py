@@ -554,8 +554,43 @@ def _add_rib(r):
         r["rib_text"] = ""
 
 
+# Recto de la carte d'identité (3.40.3, D-162 ; anomalie signalée le 30/12/2026) : sur la carte récente, le n° est
+# imprimé en bas à droite, sans « N° », à côté de la photo. La lecture de la page entière découpe la carte en blocs et
+# laisse parfois ce coin de côté (le n° et les dates manquaient, carte pourtant nette). Une lecture « texte épars »
+# (mots isolés, PSM 11) de la même image retrouve le n° : il est ajouté au texte de la page. La règle du n° certain
+# (3.11 : chiffre de contrôle ou même n° lu ailleurs) reste inchangée.
+CARD_VERSION = 1
+_CARD = re.compile(r"carte nationale|البطاقة الوطنية|البطاقه الوطنيه", re.I)
+
+
+def card_front_without_number(text):
+    """Vrai si la page lue ressemble au recto d'une carte d'identité dont le n° n'a pas été lu."""
+    from .extract import cin_from_front, strip_accents
+    t = strip_accents(text or "")
+    return bool(_CARD.search(t)) and cin_from_front(t) is None
+
+
+def _add_card(r):
+    r["cardv"] = CARD_VERSION
+    img = r.get("image")
+    if img is None or not card_front_without_number(r.get("text", "")):
+        return
+    import tesserocr
+    from .extract import cin_from_front
+    try:
+        api = _api("fra", tesserocr.PSM.SPARSE_TEXT)
+        api.SetImage(img.convert("L"))
+        num = cin_from_front(api.GetUTF8Text() or "")
+    except Exception:
+        return
+    if num:
+        r["text"] = r.get("text", "").rstrip("\n") + "\n" + num + "\n"
+        r["card_no"] = num
+
+
 def _add_sig(r):
     _add_rib(r)
+    _add_card(r)
     r["sigv"] = SIG_VERSION
     if _has_sig_hint(r.get("text", "")):
         try:
