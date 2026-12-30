@@ -17,7 +17,8 @@ import re
 
 from . import extract as E
 
-RIB_HINT = r"\brib\b|\biban\b|identite bancaire|code banque|code ville|cle rib|\bswift\b|n° ?de compte|numero de compte"
+RIB_HINT = r"\brib\b|\biban\b|identite bancaire|code banque|code ville|cle rib|\bswift\b|n° ?de compte|numero de compte|" \
+           r"payez contre ce cheque|cheque serie"
 _DIGIT_FIX = str.maketrans({"O": "0", "o": "0", "D": "0", "Q": "0", "I": "1", "l": "1", "|": "1", "!": "1",
                             "S": "5", "s": "5", "B": "8", "Z": "2", "z": "2", "G": "6"})
 
@@ -126,6 +127,38 @@ def candidates(text):
     return out
 
 
+def cheque_candidates(lines, page_text):
+    """Chèque (3.41, D-164, demande de l'utilisateur du 30/12/2026) : la ligne codée du bas (CMC-7) aligne n° du chèque,
+    code banque, code ville, n° de compte et clé, séparés par des signes que l'OCR lit comme des lettres. Les chiffres de
+    chaque lecture de cette ligne, mis bout à bout : une suite de 24 chiffres à clé exacte est un RIB si son code banque est
+    celui de la banque écrite sur le chèque. Le n° de compte imprimé, s'il est lu et contenu dans ce RIB, en est une
+    seconde lecture ; sans banque écrite lisible, il est exigé (une suite à clé exacte peut naître du hasard)."""
+    from . import config as C
+    n = re.sub(r"[ \t]+", " ", E.norm(page_text or ""))
+    groups = {g for pat, g in C.BANK_TEXT if re.search(pat, n)}
+    m = re.search(r"(?:numero|n°) de compte\D{0,40}?(\d[\d ]{8,22}\d)", n)
+    acc = re.sub(r"\D", "", m.group(1)) if m else ""
+    out, seen = [], set()
+    for line in lines or []:
+        d = re.sub(r"\D", "", line or "")
+        for i in range(len(d) - 23):
+            w = d[i:i + 24]
+            if w in seen or not rib_valid(w) or w[:3] not in C.BANK_CODES:
+                continue
+            printed = len(acc) >= 10 and acc in w[6:22]
+            if (groups and C.BANK_GROUP.get(w[:3]) not in groups) or (not groups and not printed):
+                continue
+            seen.add(w)
+            out.append({"rib": w, "kind": "cheque", "corrige": False})
+            if printed:
+                out.append({"rib": w, "kind": "compte", "corrige": False})
+    return out
+
+
+def is_cheque(text):
+    return bool(E.rx(E.CHEQUE).search(re.sub(r"\s+", " ", E.norm(text or ""))))
+
+
 def one_digit_fixes(r):
     """RIB de 24 chiffres à clé fausse : valeurs à clé exacte obtenues en changeant un seul chiffre."""
     if len(r) != 24 or not r.isdigit():
@@ -159,6 +192,11 @@ def check(pages, nom, prenom, tokens, tok_match, si_rib=None):
             for c in candidates(txt):
                 rid = (p["file"], p["page"], pas if p.get("method") == "ocr" else "texte", c["kind"])
                 readings.append((c["rib"], c["corrige"], rid, p))
+        if is_cheque(p.get("text")):                  # 3.41 (D-164) : chèque fourni à la place du RIB
+            lines = list(p.get("cmc7") or []) + (p.get("text") or "").splitlines() + (p.get("alt_text") or "").splitlines()
+            for c in cheque_candidates(lines, p.get("text")):
+                rid = (p["file"], p["page"], "ocr4" if p.get("method") == "ocr" else "texte", c["kind"])
+                readings.append((c["rib"], c["corrige"], rid, p))
     valid = [r for r in readings if r[1] is not None]           # clé exacte (directe ou complétée)
     direct = [r for r in valid if r[1] is False]
     if not valid:
@@ -172,6 +210,9 @@ def check(pages, nom, prenom, tokens, tok_match, si_rib=None):
             notes.insert(0, f"RIB : clé RIB fausse sur la lecture « {fmt(bad[0][0])} » ({bad[0][3]['file'].split('/')[-1]}"
                             f" p.{bad[0][3]['page']}) : à saisir à la main")
             return f"{bad[0][0]} (clé invalide)", 0, notes
+        if rib_doc and any(p["typ"] == "RIB" and is_cheque(p.get("text")) for p in pages):
+            notes.insert(0, "RIB : chèque fourni à la place du RIB, ligne codée du bas illisible : à saisir à la main")
+            return "RIB illisible", 0, notes
         if rib_doc:
             notes.insert(0, "RIB : pièce présente mais numéro illisible : à saisir à la main")
             return "RIB illisible", 0, notes

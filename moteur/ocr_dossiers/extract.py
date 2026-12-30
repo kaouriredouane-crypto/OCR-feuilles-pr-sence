@@ -119,6 +119,9 @@ def declaration_honneur(text, filename=""):
     return "nom" if "dsh" in base and not base & {"autorisation", "autorisations"} else None
 
 
+CHEQUE = r"payez contre ce cheque|cheque serie|ادفعوا مقابل هذا الشيك"
+
+
 def classify(text, filename="", keywords=None, hints=None):
     """keywords / hints : listes à essayer à la place de celles du référentiel (aperçu d'une proposition, 3.20) ;
     la règle de classement est la même."""
@@ -146,6 +149,9 @@ def classify(text, filename="", keywords=None, hints=None):
     dsh = declaration_honneur(text, filename)
     if dsh == "titre" or (dsh == "nom" and (best == "AUTORISATION" or scores[best] < 4)):
         return "ENGAGEMENT", scores
+    # 3.41 (D-164, demande de l'utilisateur du 30/12/2026) : chèque barré ou annulé fourni à la place du RIB : pièce RIB
+    if re.search(CHEQUE, t):
+        return "RIB", scores
     if scores[best] < 4:
         return "AUTRE", scores
     # une décision de l'Ordre cite souvent un diplôme : l'Ordre l'emporte
