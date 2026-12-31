@@ -16,7 +16,8 @@ FACTS = {
     # rangs universitaires (niveau 1)
     # le qualificatif final l'emporte : « أستاذ التعليم العالي المبرز » = agrégé (et non PES),
     # « ... مساعد » = assistant, « ... مؤهل » = habilité ; idem en français
-    "PES": [r"professeur (de l'|d'|de )?enseignement superieur(?!\s*,?\s*(assistant|agrege|habilite))",
+    # 3.42.0 (D-168) : « ENSEIGNEMENT SUPER » / « SUP. » tronqués dans un tableau (attestation de salaire) comptent aussi
+    "PES": [r"professeur (de l'|d'|de )?enseignement (superieur|super|sup)\b\.?(?!\s*,?\s*(assistant|agrege|habilite))",
             r"\brangpes\b", r"استاذ التعليم العالي(?!(\s+\S+){0,2}\s+(ال)?(مبرز|مساعد|مؤهل))",
             r"professeur titulaire"],
     "AGR": [r"professeur agrege", r"maitre de conferences agrege", r"professeur (de l'|d')?enseignement superieur\s*,?\s*agrege",
@@ -84,10 +85,10 @@ SIGNER = r"soussigne|الموقع(ه)? اسفله|" + SIGNATORY
 VERB = r"atteste|certifie|declare|يشهد|تشهد"
 
 PROF = {
-    "DENT": [r"medecine dentaire", r"chirurgien[- ]dentiste", r"\bdentiste\b", r"odontolog",
+    "DENT": [r"\(\s*(dent|md)\s*\)", r"medecine dentaire", r"chirurgien[- ]dentiste", r"\bdentiste\b", r"odontolog",
              r"طب الاسنان", r"طبيب اسنان", r"جراح(ي)? الاسنان"],
-    "PHARM": [r"doctorat en pharmacie", r"docteur en pharmacie", r"\bpharmacien", r"\bصيدلي\b", r"هييه الصيادله"],
-    "MED": [r"doctorat (en|de) medecine(?! dentaire)", r"\bmedecin\b(?! colonel| general de brigade)",
+    "PHARM": [r"\(\s*pharm?\s*\)", r"doctorat en pharmacie", r"docteur en pharmacie", r"\bpharmacien", r"\bصيدلي\b", r"هييه الصيادله"],
+    "MED": [r"\(\s*med\s*\)", r"doctorat (en|de) medecine(?! dentaire)", r"\bmedecin\b(?! colonel| general de brigade)",
             r"ordre national des medecins", r"الطبيبات و ?الاطباء", r"دكتوراه في الطب", r"\bطبيب\b(?! اسنان)"],
 }
 # pièces qui parlent de la personne (pas des signataires ni de la banque)
@@ -102,6 +103,12 @@ SELF_DECLARED = {"CV"}
 # pièces dont la spécialité tranche la filière médecin / dentiste / pharmacien (3.41.3, D-167)
 SPEC_PROOF = {"DIPLOME", "AUTORISATION", "ATT_TRAVAIL", "ATT_ORDRE"}
 RANK_ORDER = ["PES", "HAB", "AGR", "PA", "EC", "CHARGE", "INSP", "ETRANGER"]
+# 3.42.0 (D-168, refonte validée le 31/12/2026) : le CV et les diplômes ne donnent jamais le grade (les diplômes servent
+# seulement à la filière). Le grade vient des attestations (travail, salaire), de l'autorisation, de l'attestation de
+# l'Ordre, de l'engagement ou d'une autre pièce (arrêté…).
+NO_RANK = {"CV", "DIPLOME"}
+# liste fermée des grades que le moteur peut proposer : jamais un diplôme
+PROPOSABLE = {"PES", "AGR", "HAB", "PA"}
 
 
 ISSUER_DENT = [r"faculte de medecine dentaire", r"\bfmd[a-z]?\b", r"كليه طب الاسنان"]
@@ -219,6 +226,8 @@ def detect_facts(pages):
         doctorant_page = any(E.rx(x).search(t) for x in FACTS["DOCTORANT"])
         for f, pats in FACTS.items():
             if f in RANK_ORDER:
+                if p["typ"] == "DIPLOME":
+                    continue                       # un diplôme ne donne jamais le grade (D-168)
                 # rang universitaire : seulement s'il qualifie la personne elle-même
                 if doctorant_page:
                     continue                       # document d'un doctorant : le rang cité est celui de l'encadrant
@@ -482,7 +491,7 @@ class GradeTable:
         top.sort(key=lambda r: -r[5])
         proposed = None
         for r in top:                                     # proposition = ligne la plus précise
-            if "Indemnit" not in r[0]:
+            if "Indemnit" not in r[0] and r[2] and r[2][0] in PROPOSABLE:     # liste fermée (D-168)
                 proposed = r[0]
                 break
         uncertain = bool(facts & {"PROF_INCONNUE", "MED_OR_PHARM"})
@@ -525,9 +534,10 @@ class GradeTable:
                 else "le grade SI n'est pas confirmé par les pièces"
             return {"verdict": f"Non conforme → proposé : {proposed}", "etat": "KO",
                     "note": f"Grade SI « {row[0]} » : {why} ; pièces : {found}", "proposed": proposed}
-        return {"verdict": "Non justifié", "etat": "NJ",
-                "note": f"Grade SI « {row[0]} » : aucune pièce ne le confirme ; pièces : {found}",
-                "proposed": None}
+        # 3.42.0 (D-168) : sans pièce fiable qui donne un grade clair, rien n'est proposé : la fiche est à vérifier
+        return {"verdict": "Non justifié – à vérifier", "etat": "NJ",
+                "note": f"Grade SI « {row[0]} » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; "
+                        f"pièces : {found}", "proposed": None}
 
     @staticmethod
     def _describe(facts, prof, proof):
