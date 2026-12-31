@@ -1,5 +1,12 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.41.3 — la spécialité du diplôme tranche médecin, dentiste ou pharmacien
+- **Filière du grade** (anomalie signalée le 31/12/2026) : un professeur dont le diplôme de spécialité porte
+  « Ophtalmologie » pouvait se voir proposer un grade « médecin dentiste », parce que son CV parlait de médecine dentaire
+  (jury, encadrement). Désormais, la spécialité écrite sur un diplôme de spécialité, une autorisation, une attestation de
+  travail ou une attestation de l'Ordre tranche la filière : médecin, médecin dentiste ou pharmacien.
+- Pensez à relancer l'OCR des enseignants concernés pour recalculer leur contrôle du grade.
+
 ## 3.41.2 — « أستاذ محاضر » lu comme professeur assistant
 - **Grade en arabe** (votre règle du 31/12/2026) : « أستاذ محاضر » (maître de conférences) est lu comme professeur assistant,
   et non plus ignoré. « Maître de conférences » en français aussi ; « maître de conférences agrégé » reste agrégé.
