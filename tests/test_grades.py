@@ -207,3 +207,23 @@ def test_grade_le_plus_eleve_mais_pas_celui_du_cv_seul(analyse):
     files = [("AUT_X.pdf", [page(AUT_AR.format(g="أستاذ محاضر"))]), ("CV_X.pdf", [page(CV_PES)])]
     v, _, _, _ = analyse(files, "Professeur assistant - médecin", "FICTIF", "Youssef")
     assert v["grade_check"].startswith("Conforme"), v["grade_check"]
+
+
+# --- 3.41.3 (D-167, anomalie signalée le 31/12/2026) : la spécialité du diplôme de spécialité tranche la profession
+DIP_OPHTA = ("Royaume du Maroc\nUniversité Fictive\nFaculté de Médecine et de Pharmacie de Fictiveville\n"
+             "DIPLOME DE SPECIALITE MEDICALE\nLe Doyen atteste que FICTIF Youssef\n"
+             "A obtenu le Diplôme de Spécialité Médicale le 24 juin 2004\nSpécialité : OPHTALMOLOGIE\n")
+ATT_PES_SEUL = ("Université Fictive\nATTESTATION DE TRAVAIL\nLe Doyen atteste que\nPr. FICTIF Youssef\n"
+                "Professeur de l'Enseignement Supérieur\nexerce ses fonctions.\nFait le 10/09/2025")
+CV_JURY = ("CURRICULUM VITAE\nPr FICTIF Youssef\nMembre du jury du concours de la Faculté de Médecine Dentaire\n"
+           "Encadrement des chirurgiens-dentistes résidents\nOdontologie et ophtalmologie : travaux communs\n")
+
+
+def test_specialite_du_diplome_tranche_la_profession(analyse):
+    files = [("CV_X.pdf", [page(CV_JURY)]), ("DIP_X.pdf", [page(DIP_OPHTA)]), ("ATT_X.pdf", [page(ATT_PES_SEUL)])]
+    v, _, _, _ = analyse(files, "Professeur de l'enseignement supérieur - médecin dentiste", "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Non conforme → proposé : Professeur de l'enseignement supérieur - médecin"), \
+        v["grade_check"]
+    assert "dentiste" not in v["grade_check"], v["grade_check"]
+    v, _, _, _ = analyse(files, PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]

@@ -99,6 +99,8 @@ OWN = {"ENGAGEMENT", "CV"}
 # 3.41.1 (D-165, règle de l'utilisateur) : un rang qui n'est lu que sur le CV n'est pas justifié (pièces justificatives :
 # autorisation, attestation de travail, attestation de l'Ordre, engagement, diplôme, autre pièce)
 SELF_DECLARED = {"CV"}
+# pièces dont la spécialité tranche la filière médecin / dentiste / pharmacien (3.41.3, D-167)
+SPEC_PROOF = {"DIPLOME", "AUTORISATION", "ATT_TRAVAIL", "ATT_ORDRE"}
 RANK_ORDER = ["PES", "HAB", "AGR", "PA", "EC", "CHARGE", "INSP", "ETRANGER"]
 
 
@@ -278,6 +280,22 @@ def detect_facts(pages):
             if grp == "PARA":
                 facts.add("PARA")
             proof["_prof"] = f"déduit de la spécialité « {sp} »"
+    # 3.41.3 (D-167, anomalie signalée le 31/12/2026) : la spécialité écrite sur un diplôme de spécialité (ou une pièce
+    # justificative qui le cite) tranche la filière : un ophtalmologue est médecin, même si le CV parle de médecine
+    # dentaire (jury, encadrement)
+    if prof in ("MED", "DENT", "PHARM"):
+        for p in sorted((p for p in pages if p["typ"] in SPEC_PROOF), key=lambda p: -_P.get(p["typ"], 0)):
+            t = re.sub(r"\s+", " ", E.norm(p["text"]))
+            if not any(E.rx(x).search(t) for x in FACTS["SPEC"]):
+                continue
+            sp = E.specialite_in(p["text"])
+            if not sp or sp == "Chirurgie (autre)":
+                continue
+            grp = next((g for g, lst in C.SPEC_GROUP.items() if sp in lst), "MED")
+            if grp in ("MED", "DENT", "PHARM") and grp != prof:
+                prof = grp
+                proof["_prof"] = f"déduit de la spécialité « {sp} » du diplôme"
+            break
     # sinon : d'après la faculté / l'établissement
     if not prof:
         alltxt = " ".join(re.sub(r"\s+", " ", E.norm(p["text"])) for p in pages if p["typ"] in SOURCES)

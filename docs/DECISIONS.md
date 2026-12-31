@@ -1774,3 +1774,13 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   OCR de l'utilisateur non consulté).
 - **Grade le plus élevé** (règle de l'utilisateur du 31/12/2026) : parmi les rangs justifiés par les pièces, le plus élevé
   l'emporte (`RANK_ORDER`, déjà en place) ; tests ajoutés sur plusieurs pièces. Le rang lu seulement sur le CV reste exclu (D-165).
+
+### D-167 — La spécialité d'un diplôme de spécialité tranche la filière du grade (3.41.3, 31/12/2026)
+- **Anomalie signalée** : spécialité Ophtalmologie (diplôme de spécialité médicale), grade proposé « … - médecin dentiste ».
+  La profession venait du décompte des mots « dentiste / médecine dentaire » (le CV en citait, le diplôme de spécialité
+  médicale ne contient pas le mot « médecin »), et à égalité dentiste l'emporte.
+- **Règle** : si une pièce justificative (`SPEC_PROOF` : diplôme, autorisation, attestation de travail, attestation de l'Ordre)
+  cite un diplôme de spécialité et une spécialité précise, le groupe de cette spécialité (`config.SPEC_GROUP`, médecin par
+  défaut) fixe la filière médecin / dentiste / pharmacien. « Chirurgie (autre) » ne tranche pas. L'établissement émetteur
+  garde la priorité qu'il avait (hors santé, faculté de médecine dentaire ou de pharmacie quand la filière est inconnue).
+- Origine du niveau PES proposé sur la fiche signalée non vérifiée (texte OCR de l'utilisateur non consulté).
