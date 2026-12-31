@@ -23,8 +23,11 @@ FACTS = {
             r"استاذ(\s+\S+){0,3}\s+(ال)?مبرز", r"استاذ مبرز", r"الاساتذه المبرزين"],
     "HAB": [r"professeur habilite", r"professeur (de l'|d')?enseignement superieur\s*,?\s*habilite",
             r"استاذ(\s+\S+){0,3}\s+(ال)?مؤهل", r"استاذ مؤهل"],
+    # 3.41.2 (D-166, règle de l'utilisateur du 31/12/2026) : « أستاذ محاضر » (maître de conférences) = professeur
+    # assistant ; « maître de conférences agrégé » reste agrégé
     "PA": [r"professeur assistant", r"professeur (de l'|d')?enseignement superieur\s*,?\s*assistant",
-           r"استاذ(\s+\S+){0,3}\s+(ال)?مساعد", r"استاذ مساعد"],
+           r"استاذ(\s+\S+){0,3}\s+(ال)?مساعد", r"استاذ مساعد",
+           r"استاذ(\s+\S+){0,2}\s+(ال)?محاضر(?!(\s+\S+){0,1}\s+(ال)?مبرز)", r"maitre de conferences(?!\s+agrege)"],
     "EC": [r"enseignant[- ]chercheur\b", r"استاذ باحث\b"],
     "CHARGE": [r"charge(e)? d'enseignement", r"مكلف(ه)? بالتدريس"],
     "INSP": [r"inspecteur pedagogique", r"مفتش تربوي"],
@@ -189,7 +192,14 @@ _PES = re.compile(r"(?<![A-Za-z])P\.?E\.?S\.?(?![A-Za-z])")
 
 
 def _acronym(text, typ):
-    return _PES.sub(" rangpes ", text or "") if typ != "AUTRE" else (text or "")
+    if typ == "AUTRE" or not text:
+        return text or ""
+    # 3.41.2 (D-166) : une page qui écrit le rang en toutes lettres (« أستاذ محاضر », « Professeur assistant »…) le donne ;
+    # un « PES » isolé sur la même page (bruit de lecture d'une écriture manuscrite) ne le contredit pas
+    t = re.sub(r"\s+", " ", E.norm(text))
+    if any(E.rx(x).search(t) for f in ("AGR", "HAB", "PA") for x in FACTS[f]):
+        return text
+    return _PES.sub(" rangpes ", text)
 
 
 def detect_facts(pages):
