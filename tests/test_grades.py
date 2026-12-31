@@ -46,6 +46,12 @@ CASES = [
     ("أستاذ التعليم العالي seul = PES", AUT_AR.format(g="أستاذ التعليم العالي"), PES_MED, "Conforme"),
     ("أستاذ مبرز", AUT_AR.format(g="أستاذ مبرز"), "Professeur agrégé - médecin", "Conforme"),
     ("أستاذ التعليم العالي مساعد = assistant", AUT_AR.format(g="أستاذ التعليم العالي مساعد"), "Professeur assistant - médecin", "Conforme"),
+    # --- 3.41.2 (D-166) : « أستاذ محاضر » = maître de conférences = professeur assistant
+    ("أستاذ محاضر = assistant", AUT_AR.format(g="أستاذ محاضر"), "Professeur assistant - médecin", "Conforme"),
+    ("أستاذ محاضر, SI PES → assistant proposé", AUT_AR.format(g="أستاذ محاضر"), PES_MED, "Non conforme → proposé : Professeur assistant - médecin"),
+    ("الأستاذ المحاضر = assistant", AUT_AR.format(g="الأستاذ المحاضر"), "Professeur assistant - médecin", "Conforme"),
+    ("FR : Maître de conférences = assistant", AUT_AR.format(g="Maître de conférences"), "Professeur assistant - médecin", "Conforme"),
+    ("FR : Maître de conférences agrégé reste agrégé", AUT_AR.format(g="Maître de conférences agrégé"), "Professeur agrégé - médecin", "Conforme"),
     ("أستاذ التعليم العالي مؤهل = habilité", AUT_AR.format(g="أستاذ التعليم العالي مؤهل"), "Professeur habilité", "Conforme"),
     ("FR : Professeur agrégé de l'enseignement supérieur", AUT_AR.format(g="Professeur agrégé de l'enseignement supérieur"), "Professeur agrégé - médecin", "Conforme"),
     ("FR : Professeur de l'enseignement supérieur assistant", AUT_AR.format(g="Professeur de l'enseignement supérieur assistant"), "Professeur assistant - médecin", "Conforme"),
@@ -169,4 +175,35 @@ def test_rang_du_cv_appuye_par_une_attestation(analyse):
     att_t = ("Université Fictive\nFaculté de Médecine et de Pharmacie\nATTESTATION DE TRAVAIL\nLe Doyen atteste que\n"
              "Pr. FICTIF Youssef\nProfesseur de l'Enseignement Supérieur\nexerce ses fonctions.\nFait le 10/09/2025")
     v, _, _, _ = analyse([("CV_X.pdf", [page(CV_PES)]), ("ATT_X.pdf", [page(att_t)])], PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]
+
+
+def test_sigle_pes_isole_sur_une_page_qui_ecrit_le_rang(analyse):
+    """3.41.2 (D-166) : « أستاذ محاضر » écrit à la main, et un « PES » sorti du bruit de lecture sur la même page."""
+    texte = AUT_AR.format(g="أستاذ محاضر") + "\nID PES 22"
+    v, _, _, _ = analyse(att(texte), "Professeur assistant - médecin")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]
+
+
+# --- règle de l'utilisateur du 31/12/2026 (D-166) : plusieurs pièces justifient des grades successifs : le plus élevé l'emporte
+ATT_PES = ("Université Fictive\nFaculté de Médecine et de Pharmacie\nATTESTATION DE TRAVAIL\nLe Doyen atteste que\n"
+           "Pr. FICTIF Youssef\nProfesseur de l'Enseignement Supérieur\nSpécialité : Pédiatrie\nexerce ses fonctions.\n"
+           "Fait le 10/09/2025")
+
+
+@pytest.mark.parametrize("ordre", ["autorisation d'abord", "attestation d'abord"])
+def test_grade_le_plus_eleve_parmi_les_pieces(analyse, ordre):
+    files = [("AUT_X.pdf", [page(AUT_AR.format(g="أستاذ مساعد"))]), ("ATT_X.pdf", [page(ATT_PES)])]
+    if ordre == "attestation d'abord":
+        files.reverse()
+    v, _, _, _ = analyse(files, "Professeur assistant - médecin", "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Non conforme → proposé : Professeur de l'enseignement supérieur - médecin"), \
+        v["grade_check"]
+    v, _, _, _ = analyse(files, PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]
+
+
+def test_grade_le_plus_eleve_mais_pas_celui_du_cv_seul(analyse):
+    files = [("AUT_X.pdf", [page(AUT_AR.format(g="أستاذ محاضر"))]), ("CV_X.pdf", [page(CV_PES)])]
+    v, _, _, _ = analyse(files, "Professeur assistant - médecin", "FICTIF", "Youssef")
     assert v["grade_check"].startswith("Conforme"), v["grade_check"]

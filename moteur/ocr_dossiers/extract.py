@@ -444,11 +444,13 @@ GRADE_PATTERNS = [
     r"((?:medecin|pharmacien|chirurgien[- ]dentiste|infirmier)\s+(?:de\s+)?grade\s+(?:principal|exceptionnel|hors grade|[a-d]\b|[0-9]))",
     r"(professeur\s+(?:de\s+l'|d')?enseignement\s+superieur(?:\s+(?:assistant|habilite))?(?:\s*,?\s*grade\s+[a-d])?)",
     r"(professeur\s+(?:agrege|assistant|habilite)(?:\s*,?\s*grade\s+[a-d])?)",
+    r"(maitre\s+de\s+conferences(?:\s+agrege)?)",
     r"((?:dentiste|medecin|pharmacien)\s+(?:colonel(?:-major)?|commandant|lieutenant-colonel|capitaine))",
     r"(medecin\s+(?:specialiste|generaliste|resident|interne|chef)[^\n,;]{0,30})",
 ]
 AR_GRADES = {"أستاذ التعليم العالي": "Professeur de l'enseignement supérieur",
              "أستاذ مؤهل": "Professeur habilité", "أستاذ مساعد": "Professeur assistant",
+             "أستاذ محاضر": "Professeur assistant",
              "أستاذ مبرز": "Professeur agrégé", "طبيب رئيس": "Médecin principal",
              "طبيب ممتاز": "Médecin grade exceptionnel"}
 
@@ -491,7 +493,8 @@ def grade_in(text):
     # arabe : le qualificatif final l'emporte (« أستاذ التعليم العالي المبرز » = agrégé)
     for pat, fr in ((r"استاذ(\s+\S+){0,3}\s+(ال)?مبرز", "Professeur agrégé"),
                     (r"استاذ(\s+\S+){0,3}\s+(ال)?مؤهل", "Professeur habilité"),
-                    (r"استاذ(\s+\S+){0,3}\s+(ال)?مساعد", "Professeur assistant")):
+                    (r"استاذ(\s+\S+){0,3}\s+(ال)?مساعد", "Professeur assistant"),
+                    (r"استاذ(\s+\S+){0,2}\s+(ال)?محاضر", "Professeur assistant")):
         if rx(pat).search(t):
             return fr
     for ar, fr in AR_GRADES.items():

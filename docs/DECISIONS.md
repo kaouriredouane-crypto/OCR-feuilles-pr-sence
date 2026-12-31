@@ -1764,3 +1764,13 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
 - **Boutons** : `bundles.confirm_link` et `profiles.move_document` acceptent un exemplaire écarté comme doublon (copies=True,
   D-159) ; avant, « Cette pièce n'est plus rattachée à ce dossier ».
 
+
+### D-166 — « أستاذ محاضر » = professeur assistant ; sigle PES isolé sans effet sur une page qui écrit le rang (3.41.2, 31/12/2026)
+- **Règle de l'utilisateur (31/12/2026)** : « أستاذ محاضر » (maître de conférences) correspond à professeur assistant, et non à
+  professeur de l'enseignement supérieur. Ajouté au fait `PA` (`grades.FACTS`) et à la lecture du grade (`extract.grade_in`,
+  `AR_GRADES`), en arabe et en français (« maître de conférences »). « Maître de conférences agrégé » reste agrégé.
+- **Sigle PES** : sur une page qui écrit en toutes lettres un rang agrégé, habilité ou assistant, un « PES » isolé (bruit de
+  lecture d'une écriture manuscrite) ne compte plus. Origine exacte du « PES » sur la fiche signalée non vérifiée (texte
+  OCR de l'utilisateur non consulté).
+- **Grade le plus élevé** (règle de l'utilisateur du 31/12/2026) : parmi les rangs justifiés par les pièces, le plus élevé
+  l'emporte (`RANK_ORDER`, déjà en place) ; tests ajoutés sur plusieurs pièces. Le rang lu seulement sur le CV reste exclu (D-165).

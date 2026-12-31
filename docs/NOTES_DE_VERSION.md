@@ -1,5 +1,15 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.41.2 — « أستاذ محاضر » lu comme professeur assistant
+- **Grade en arabe** (votre règle du 31/12/2026) : « أستاذ محاضر » (maître de conférences) est lu comme professeur assistant,
+  et non plus ignoré. « Maître de conférences » en français aussi ; « maître de conférences agrégé » reste agrégé.
+- **Sigle « PES »** : sur une page qui écrit le rang en toutes lettres (assistant, habilité, agrégé), un « PES » isolé sorti
+  du bruit de lecture ne fait plus proposer « Professeur de l'enseignement supérieur ».
+- **Grade le plus élevé** (votre règle du 31/12/2026) : quand plusieurs pièces justifient des grades successifs (assistant
+  puis professeur de l'enseignement supérieur, par exemple), le moteur retient le plus élevé. C'était déjà le cas ; c'est
+  maintenant vérifié par des tests. Un grade lu seulement sur le CV reste non justifié.
+- Pensez à relancer l'OCR des enseignants concernés pour recalculer leur contrôle du grade.
+
 ## 3.41.1 — grade du CV justifié par une pièce, profil « Prénom Prénom », boutons de rattachement
 - **Grade lu sur le CV** (votre règle du 30/12/2026) : un rang lu seulement sur le CV (par exemple « Professeur de
   l'enseignement supérieur ») n'est plus pris en compte. Il doit être appuyé par une pièce justificative : autorisation,
