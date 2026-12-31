@@ -1784,3 +1784,16 @@ Règles métier modifiées **avec l'accord explicite de l'utilisateur** (Annexe 
   défaut) fixe la filière médecin / dentiste / pharmacien. « Chirurgie (autre) » ne tranche pas. L'établissement émetteur
   garde la priorité qu'il avait (hors santé, faculté de médecine dentaire ou de pharmacie quand la filière est inconnue).
 - Origine du niveau PES proposé sur la fiche signalée non vérifiée (texte OCR de l'utilisateur non consulté).
+
+### D-168 — Refonte du contrôle du grade (3.42.0, validée par l'utilisateur le 31/12/2026)
+- **Liste fermée** (`grades.PROPOSABLE`) : seuls les rangs PES, AGR, HAB, PA (lignes de la table correspondantes) peuvent
+  être proposés. Les lignes de niveau 2 et 3 (santé publique, diplômes, métiers) confirment encore un grade SI identique,
+  mais ne sont jamais proposées. Sans proposition : « Non justifié – à vérifier » (état NJ).
+- **Sources du rang** : le diplôme ne donne jamais un rang (le rang écrit sur un diplôme est celui du doyen) ; le CV seul
+  reste exclu (D-165). Le grade le plus élevé parmi les pièces retenues l'emporte (déjà le cas, règle confirmée D-166).
+- **Lecture** : `PES` accepte « enseignement super / sup » tronqué ; « (MED) / (PHARM) / (DENT) » comptent pour la filière.
+- **Écarts** : indicateur `grade_ecarts` (non conformes + non justifiés) et modèle d'export « Écarts de grade » ajouté une
+  fois (réglage `export_template_ecarts_grade`), aussi sur une base existante.
+- **Tests modifiés avec cet accord** : infirmière doctorante, grade SI PES ou Doctorat → « Non justifié – à vérifier » au lieu
+  d'une proposition « Infirmier » ; instantané de référence régénéré (libellé « Non justifié – à vérifier » seulement) ;
+  liste des modèles d'export d'origine (+ « Écarts de grade »).

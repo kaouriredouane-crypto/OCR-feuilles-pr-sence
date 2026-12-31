@@ -52,7 +52,7 @@ def test_modeles_seed_et_renommage_colonne_si(unlocked, tmp_path):
     db = unlocked.db
     _three(db, tmp_path)
     names = [t["name"] for t in X.templates(db)]
-    assert names == ["COMEX", "Dossiers incomplets", "Paie"]
+    assert names == ["COMEX", "Dossiers incomplets", "Paie", "Écarts de grade"]     # 3.42.0 (D-168) : écarts de grade
     tid = X.save_template(db, "Mon export", ["nom", "si.N CNIE", "rib"], {"kpi": "incomplets", "x": 1}, "csv", True)
     t = next(t for t in X.templates(db) if t["id"] == tid)
     assert t["fields"] == ["nom", "si.N CNIE", "rib"] and t["filters"] == {"kpi": "incomplets"}
@@ -78,7 +78,8 @@ def test_api_export_et_modeles(client, tmp_path):
     from server.state import get_state
     _three(get_state().db, tmp_path)
     c = client.get("/api/exports/custom/catalog").json()
-    assert len(c["templates"]) == 3 and any(f["field"] == "si.N CNIE" for f in c["fields"])
+    # 3.42.0 (D-168) : 4 modèles d'origine avec « Écarts de grade »
+    assert len(c["templates"]) == 4 and any(f["field"] == "si.N CNIE" for f in c["fields"])
     r = client.post("/api/exports/custom", json={"name": "Liste été", "fields": ["nom", "prenom"], "format": "csv"}, headers=hd)
     assert r.status_code == 200 and "Liste_%C3%A9t%C3%A9_" in r.headers["content-disposition"]
     assert client.post("/api/exports/custom", json={"fields": [], "format": "csv"}, headers=hd).status_code == 400
@@ -91,3 +92,19 @@ def test_api_export_et_modeles(client, tmp_path):
     assert client.delete(f"/api/exports/custom/templates/{tid}", headers=hd).status_code == 400
     log = client.get("/api/audit").json()
     assert any(e["action"] == "export personnalisé" for e in log["rows"])
+
+
+def test_tableau_des_ecarts_de_grade(unlocked, tmp_path):
+    """3.42.0 (D-168) : modèle « Écarts de grade » (ajouté une fois, aussi sur une base existante) et indicateur."""
+    from server.services import dashboard as D
+    from server.services import export_custom as X
+    db = unlocked.db
+    _three(db, tmp_path)
+    db.set_setting("export_templates_seeded", True)            # base d'une version précédente : modèles déjà créés
+    t = next(t for t in X.templates(db) if t["name"] == "Écarts de grade")
+    assert t["filters"] == {"kpi": "grade_ecarts"} and "grade_check" in t["fields"] and "grade_si" in t["fields"]
+    X.delete_template(db, t["id"])
+    assert all(x["name"] != "Écarts de grade" for x in X.templates(db))       # supprimé : il ne revient pas
+    rows = [{"grade_check": "Conforme"}, {"grade_check": "Non conforme → proposé : PES"},
+            {"grade_check": "Non justifié – à vérifier"}]
+    assert [D.KPIS["grade_ecarts"][2](r, {}) for r in rows] == [False, True, True]

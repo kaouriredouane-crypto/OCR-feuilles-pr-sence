@@ -58,6 +58,9 @@ KPIS = {
                  and "Non" not in str(r["grade_check"])),
     "grade_ko": ("Grades non conformes", "Grades", lambda r, c: str(r["grade_check"]).startswith("Non conforme")),
     "grade_nj": ("Grades non justifiés", "Grades", lambda r, c: str(r["grade_check"]).startswith("Non justifié")),
+    # 3.42.0 (D-168) : écarts entre le grade SI et le grade justifié, pour tout le lot (non conformes + à vérifier)
+    "grade_ecarts": ("Écarts de grade (SI ↔ pièces)", "Grades",
+                     lambda r, c: str(r["grade_check"]).startswith(("Non conforme", "Non justifié"))),
     "rib_100": ("RIB certains (100 %)", "RIB", lambda r, c: _num(r["rib_score"]) == 100),
     "rib_70": ("RIB à vérifier (70 %)", "RIB", lambda r, c: 0 < _num(r["rib_score"]) < 100),
     "rib_0": ("RIB absents ou illisibles", "RIB", lambda r, c: bool(r["traite_le"]) and _num(r["rib_score"]) == 0),

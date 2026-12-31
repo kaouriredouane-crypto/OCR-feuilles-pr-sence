@@ -22,6 +22,9 @@ SEEDS = [
     ("Dossiers incomplets", ["nom", "prenom", "departement", "sif:email", "sif:telephone", "obs", "contrat", "score"],
      {"kpi": "incomplets"}, "xlsx", 1),
 ]
+# 3.42.0 (D-168) : tableau des écarts de grade, ajouté une seule fois, aussi aux installations existantes
+SEED_ECARTS = ("Écarts de grade", ["nom", "prenom", "departement", "grade_si", "grade_check", "obs"],
+               {"kpi": "grade_ecarts"}, "xlsx", 1)
 FILTER_KEYS = ("status", "segment", "departement", "pole", "periode", "kpi")
 
 
@@ -201,15 +204,22 @@ def render(db, spec):
 
 # ----------------------------------------------------------------------- modèles enregistrés
 def _seed(db):
-    if db.get_setting("export_templates_seeded"):
+    todo = []
+    if not db.get_setting("export_templates_seeded"):
+        todo += [(SEEDS, "export_templates_seeded")]
+    if not db.get_setting("export_template_ecarts_grade"):
+        todo += [([SEED_ECARTS], "export_template_ecarts_grade")]
+    if not todo:
         return
     ts = now_iso()
     with db.tx() as c:
-        for name, fields, filters, fmt, mask in SEEDS:
-            c.execute("INSERT OR IGNORE INTO export_template(name, fields_json, filters_json, format, mask_sensitive, "
-                      "created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
-                      (name, dumps(fields), dumps(filters), fmt, mask, ts, ts))
-    db.set_setting("export_templates_seeded", True)
+        for seeds, _key in todo:
+            for name, fields, filters, fmt, mask in seeds:
+                c.execute("INSERT OR IGNORE INTO export_template(name, fields_json, filters_json, format, "
+                          "mask_sensitive, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
+                          (name, dumps(fields), dumps(filters), fmt, mask, ts, ts))
+    for _seeds, key in todo:
+        db.set_setting(key, True)
 
 
 def templates(db):

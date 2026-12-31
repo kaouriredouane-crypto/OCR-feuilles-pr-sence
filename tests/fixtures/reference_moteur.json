@@ -26,7 +26,7 @@
     ],
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Autorisation, Attestation Ordre/travail, RIB",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée",
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée",
      "Contrat : signé ; légalisation à vérifier (cachet ou mention peu lisible, Contrat_ESSAI_Omar_ar.pdf p.2)"
     ],
     "valeurs": {
@@ -44,7 +44,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -93,7 +93,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_EXEMPLE_Salma_inst.pdf p.2) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -110,7 +110,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -159,7 +159,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_EXEMPLE_Salma_inst_NB.pdf p.2) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -176,7 +176,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -225,7 +225,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_EXEMPLE_Salma_inst_gris.pdf p.2) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -242,7 +242,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -292,7 +292,7 @@
     ],
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Autorisation, Attestation Ordre/travail, RIB",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée",
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée",
      "Contrat : signé ; légalisation à vérifier (cachet ou mention peu lisible, Contrat_FICTIF_Youssef_both.pdf p.2)"
     ],
     "valeurs": {
@@ -310,7 +310,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -359,7 +359,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Contrat_FICTIF_Youssef_both_NB.pdf p.2) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -376,7 +376,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -425,7 +425,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Contrat_FICTIF_Youssef_both_gris.pdf p.2) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -442,7 +442,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -491,7 +491,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Contrat_MODELE_Hind_vac_black.pdf p.2) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -508,7 +508,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -557,7 +557,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_TESTEUR_Karim_none.pdf p.2) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -574,7 +574,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -623,7 +623,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_TESTEUR_Karim_none_NB.pdf p.2) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -640,7 +640,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -682,7 +682,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Contrat_numerique_esign.pdf p.1) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -699,7 +699,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -736,7 +736,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Contrat_numerique_vide.pdf p.1) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -753,7 +753,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -811,7 +811,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Convention_UPM_FICTIF_Nadia_aucun.pdf p.4) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -828,7 +828,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -900,7 +900,7 @@
     "douteuses": [],
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Autorisation, Attestation Ordre/travail, RIB",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -917,7 +917,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -990,7 +990,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT SIGNÉ MAIS SIGNATURE NON LÉGALISÉE (Convention_UPM_FICTIF_Nadia_sans_legalisation.pdf p.4) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -1007,7 +1007,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",
@@ -1080,7 +1080,7 @@
     "notes": [
      "Pièces manquantes : CIN, CV, Diplôme, Contrat signé et légalisé, Autorisation, Attestation Ordre/travail, RIB",
      "CONTRAT NON SIGNÉ PAR LE VACATAIRE (Convention_UPM_FICTIF_Nadia_sans_signature.pdf p.4) : contrat non valide",
-     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce ne le confirme ; pièces : profession non déterminée"
+     "GRADE NON JUSTIFIÉ : Grade SI « Infirmier (Bac+3) » : aucune pièce fiable (attestation, autorisation…) ne le confirme ; pièces : profession non déterminée"
     ],
     "valeurs": {
      "_banque_etat": null,
@@ -1097,7 +1097,7 @@
      "diplomes": null,
      "etab": null,
      "grade": null,
-     "grade_check": "Non justifié",
+     "grade_check": "Non justifié – à vérifier",
      "h_sem": null,
      "piece_i": "Non",
      "rib": "Non",

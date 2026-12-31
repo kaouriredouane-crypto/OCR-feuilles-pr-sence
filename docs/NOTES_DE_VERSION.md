@@ -1,5 +1,20 @@
 # Notes de version — Contrôle des dossiers vacataires
 
+## 3.42.0 — refonte du contrôle du grade
+- **Liste fermée** (votre demande du 31/12/2026 : régler le grade une fois pour toutes) : le moteur ne propose plus que des grades universitaires (professeur de l'enseignement supérieur,
+  agrégé, habilité, assistant / maître de conférences), chacun en médecin, médecin dentiste ou pharmacien selon la table.
+  Il ne propose jamais un diplôme ni un métier (« Doctorat spécialité en médecine et pharmacie », « Infirmier »…).
+- **Pièces qui donnent le grade** : attestation de travail ou de salaire, autorisation, attestation de l'Ordre, engagement,
+  autre pièce (arrêté…). Le CV et les diplômes ne donnent jamais le grade ; les diplômes servent à la filière (médecin,
+  dentiste, pharmacien). Parmi les pièces, le grade le plus élevé l'emporte.
+- **Sans pièce fiable** qui donne le grade : « Non justifié – à vérifier », au lieu d'une proposition.
+- **Lecture** : « PROFESSEUR DE L'ENSEIGNEMENT SUPER GRADE A (MED) », tronqué dans le tableau d'une attestation de
+  salaire, est reconnu, et « (MED) », « (PHARM) », « (DENT) » donnent la filière.
+- **Tableau des écarts** : nouveau modèle d'export « Écarts de grade » (Exports) et indicateur du tableau de bord : tous
+  les enseignants dont le grade SI n'est pas confirmé (non conformes et à vérifier), avec la note du moteur.
+- Les cas que vous avez signalés (grade lu seulement sur le CV, « أستاذ محاضر », ophtalmologue proposé dentiste,
+  attestation de salaire tronquée) sont des tests. Relancez l'OCR du lot pour recalculer tous les grades.
+
 ## 3.41.3 — la spécialité du diplôme tranche médecin, dentiste ou pharmacien
 - **Filière du grade** (anomalie signalée le 31/12/2026) : un professeur dont le diplôme de spécialité porte
   « Ophtalmologie » pouvait se voir proposer un grade « médecin dentiste », parce que son CV parlait de médecine dentaire

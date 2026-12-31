@@ -75,8 +75,10 @@ NURSE = [
 @pytest.mark.parametrize("si,attendu", [
     ("Master/DESA/DEA/Doctorant", "Conforme"),
     ("Infirmier (Bac+3)", "Conforme"),
-    (PES_MED, "Non conforme → proposé : Infirmier (Bac+3)"),
-    ("Doctorat", "Non conforme"),
+    # 3.42.0 (D-168, refonte validée le 31/12/2026) : liste fermée, le moteur ne propose plus un diplôme ou un métier
+    # comme grade ; le grade SI non confirmé est « à vérifier »
+    (PES_MED, "Non justifié – à vérifier"),
+    ("Doctorat", "Non justifié – à vérifier"),
 ])
 def test_infirmiere_doctorante(analyse, si, attendu):
     v, _, _, _ = analyse(NURSE, si, "FICTIVE", "Samira")
@@ -225,5 +227,55 @@ def test_specialite_du_diplome_tranche_la_profession(analyse):
     assert v["grade_check"].startswith("Non conforme → proposé : Professeur de l'enseignement supérieur - médecin"), \
         v["grade_check"]
     assert "dentiste" not in v["grade_check"], v["grade_check"]
+    v, _, _, _ = analyse(files, PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]
+
+
+# --- 3.42.0 (D-168, refonte validée le 31/12/2026) : les cas signalés, en valeurs fictives
+SALAIRE = ("Université Fictive -La Présidence\nATTESTATION DE SALAIRE\nLe Président de l'Université Fictive atteste que "
+           "les émoluments ci-dessous sont servis\nMatricule Nom et Prénom Résidence\n0000000 FICTIF YOUSSEF FICTIVEVILLE\n"
+           "CIN Grade Organisme\nX000000 PROFESSEUR DE L'ENSEIGNEMENT SUPER GRADE A (MED) 0000\n")
+DIP_DOC = ("Université Fictive\nFaculté de Médecine et de Pharmacie\nDIPLOME DE DOCTORAT EN MEDECINE\n"
+           "décerné à FICTIF Youssef\n")
+DIP_SPEC_NEURO = ("Université Fictive\nFaculté de Médecine et de Pharmacie\nDIPLOME DE SPECIALITE MEDICALE\n"
+                  "FICTIF Youssef a obtenu le Diplôme de Spécialité Médicale\nSpécialité : NEUROCHIRURGIE\n")
+
+
+def test_cas_attestation_de_salaire_tronquee(analyse):
+    """Grade écrit « PROFESSEUR DE L'ENSEIGNEMENT SUPER GRADE A (MED) » dans le tableau d'une attestation de salaire,
+    diplômes de doctorat et de spécialité : le grade SI PES médecin est confirmé, aucun diplôme n'est proposé."""
+    files = [("DIP1_X.pdf", [page(DIP_SPEC_NEURO)]), ("DIP2_X.pdf", [page(DIP_DOC)]),
+             ("ATT_X.pdf", [page(SALAIRE)])]
+    v, _, _, _ = analyse(files, PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Conforme"), v["grade_check"]
+
+
+def test_cas_diplomes_seuls_jamais_proposes(analyse):
+    """Seulement des diplômes (le grade de l'attestation illisible) : « à vérifier », jamais « Doctorat … » proposé."""
+    files = [("DIP1_X.pdf", [page(DIP_SPEC_NEURO)]), ("DIP2_X.pdf", [page(DIP_DOC)])]
+    v, _, _, _ = analyse(files, PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Non justifié – à vérifier"), v["grade_check"]
+    assert "Doctorat" not in v["grade_check"]
+
+
+def test_cas_rang_ecrit_sur_un_diplome_ignore(analyse):
+    """Le rang du doyen signataire d'un diplôme ne donne pas le grade de la personne."""
+    dip = DIP_DOC + "Le Doyen\nPr. AUTRE Karim\nProfesseur de l'Enseignement Supérieur\n"
+    v, _, _, _ = analyse([("DIP_X.pdf", [page(dip)])], PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Non justifié – à vérifier"), v["grade_check"]
+
+
+def test_cas_cv_seul(analyse):
+    v, _, _, _ = analyse([("CV_X.pdf", [page(CV_PES)])], PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Non justifié – à vérifier"), v["grade_check"]
+
+
+def test_cas_autorisation_ostad_mohadir(analyse):
+    v, _, _, _ = analyse([("AUT_X.pdf", [page(AUT_AR.format(g="أستاذ محاضر"))])], PES_MED, "FICTIF", "Youssef")
+    assert v["grade_check"].startswith("Non conforme → proposé : Professeur assistant - médecin"), v["grade_check"]
+
+
+def test_cas_ophtalmologue_jamais_dentiste(analyse):
+    files = [("CV_X.pdf", [page(CV_JURY)]), ("DIP_X.pdf", [page(DIP_OPHTA)]), ("ATT_X.pdf", [page(ATT_PES_SEUL)])]
     v, _, _, _ = analyse(files, PES_MED, "FICTIF", "Youssef")
     assert v["grade_check"].startswith("Conforme"), v["grade_check"]
